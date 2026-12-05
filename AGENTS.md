@@ -5,9 +5,11 @@ This file is the single source of truth for all AI coding agents working on the 
 ## 1. Project Overview
 
 * **Name:** Street Bridge
-* **Type:** Mobile card game built with **Flutter** and **Flame** (Android & iOS)
+* **Type:** Cross-platform card game built with **Flutter** and **Flame** (`Android`, `iOS`, `Web`, `Linux`) with an integrated **Supabase (TypeScript / Postgres / Realtime)** backend in the same monorepo
 * **Application / Bundle ID:** `io.github.dkutko.streetbridge`
-* **Architecture:** Clean Architecture (`presentation` → `domain` → `data`) with BLoC, UseCases, Repositories, and Local/Remote Data Sources
+* **Environments / Flavors:** `dev` (local Docker Supabase + `lib/main_dev.dart`) and `prod` (hosted Supabase Cloud + `lib/main_prod.dart`)
+* **Client Architecture:** Feature-First Clean Architecture (`lib/core/`, `lib/features/<feature>/{analytics,data,domain,presentation}`) with Single-State `@freezed` BLoCs (`@injectable` factories scoped via `BlocProvider`), UseCases, `fpdart` `Either<Failure, T>`, `@JsonSerializable` DTOs, `GetIt` + `Injectable`, `GoRouter`, and `easy_localization`
+* **Backend Architecture:** Clean Architecture inside `supabase/` (Postgres migrations + RLS, `seed.sql` for local `dev`, TypeScript Edge Functions with `index.ts → domain/ → data/`, and a dedicated modular authoritative multiplayer rules module in `supabase/functions/_shared/game_rules/` paired with `lib/features/game/domain/rules/`)
 
 ## 2. Core Rules
 
@@ -23,9 +25,10 @@ This file is the single source of truth for all AI coding agents working on the 
 4. **Zero Harness Zoo:**
    * Do not commit tool-specific hidden directories (`.claude/`, `.gemini/`, `.codex/`, `.qwen/`, `.cursor/`, `.windsurf/`) into the repository. Keep shared instructions in `AGENTS.md` and `skills/`.
 5. **Clean Architecture Boundaries:**
-   * Keep business logic out of UI widgets and keep data sources (Drift, Supabase, Secure Storage, Sockets) behind Repositories and UseCases.
+   * Keep business logic out of Flutter UI widgets and Flame components, and keep data sources (Drift, Supabase, Firebase, SharedPreferences, Secure Storage, Realtime) behind Repositories and UseCases.
+   * Keep Street Bridge game rules modular inside `lib/features/game/domain/rules/` (client/bot) and `supabase/functions/_shared/game_rules/` (authoritative multiplayer backend).
 6. **Protect Secrets:**
-   * Never commit `.env*`, Firebase config keys, API keys, or auth tokens.
+   * Never commit `.env*` (other than tracked `*.example` templates), `supabase/.env.local`, `supabase/.temp/`, Firebase config keys, `service_role` keys, API keys, or auth tokens.
 
 ## 3. Skill Routing Table
 
@@ -33,8 +36,12 @@ Read the relevant skill file **before** starting work in that area:
 
 | Task / Area | Skill File |
 | --- | --- |
+| Flutter Clean Architecture, naming, DI, Single-State BLoC, errors, flavors, testing | [`skills/project/architecture.md`](skills/project/architecture.md) |
+| Flame game loop, `flame_bloc`, animations, audio, overlays, FPS, `flame_test` | [`skills/project/flame-engine.md`](skills/project/flame-engine.md) |
+| Supabase TypeScript backend, Edge Functions, Postgres migrations, RLS, `game_rules` | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
+| Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
 | Git branching, Conventional Commits, PRs, tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
 | Pre-commit and Pull Request self-review | [`skills/personal/code-review.md`](skills/personal/code-review.md) |
 | Penpot MCP server connection & canvas automation | [`skills/personal/penpot-mcp.md`](skills/personal/penpot-mcp.md) |
 
-*(Project-wide skills under `skills/project/` — design system, architecture, Flame engine, dependency maintenance, and QA smoke runner — will be registered here as their stages are implemented.)*
+*(Additional project-wide skills under `skills/project/` — design system and QA smoke runner — will be registered here as their stages are implemented.)*
