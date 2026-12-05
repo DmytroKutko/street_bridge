@@ -21,6 +21,7 @@ This skill defines the branching model, commit conventions, Pull Request flow, a
    git checkout -b feature/<stage-or-task-name>
    ```
 3. Push the working branch to `origin` and open a **Pull Request into `develop`** on GitHub.
+   * When asked to create a Pull Request, create the PR directly, assign **`DmytroKutko`** (`--assignee @me`) as the **assignee**, share the direct link to the created PR for file review, and leave it open for the user to review and merge (never auto-merge unless explicitly asked).
    * Keep PR descriptions concise and focused strictly on the concrete changes and technical verifications for that branch (do not add boilerplate workflow or language checklists).
 4. **Preserve stage branches:** Do **not** delete stage branches (`feature/01-*`, `feature/02-*`, etc.) after merging the Pull Request so milestone history stays visible in the repository.
 5. **Milestone releases to `main`:** Merge `develop` → `main` via Pull Request only when reaching a verified milestone release (e.g., `v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`, `v1.0.0`).
