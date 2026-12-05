@@ -21,6 +21,7 @@ This skill defines the branching model, commit conventions, Pull Request flow, a
    git checkout -b feature/<stage-or-task-name>
    ```
 3. Push the working branch to `origin` and open a **Pull Request into `develop`** on GitHub.
+   * Keep PR descriptions concise and focused strictly on the concrete changes and technical verifications for that branch (do not add boilerplate workflow or language checklists).
 4. **Preserve stage branches:** Do **not** delete stage branches (`feature/01-*`, `feature/02-*`, etc.) after merging the Pull Request so milestone history stays visible in the repository.
 5. **Milestone releases to `main`:** Merge `develop` → `main` via Pull Request only when reaching a verified milestone release (e.g., `v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`, `v1.0.0`).
 
@@ -52,7 +53,4 @@ git push origin v0.1-design
 
 ## 5. Pre-Push Safety Check
 
-Before committing or pushing, always verify `git status --short`:
-* No secrets (`.env*`, credentials, API keys) are staged.
-* No private local files (`AI_PROJECT_ROADMAP.md`, `PRIVATE_DEVLOG.md`) are staged.
-* All tracked changes are strictly in English.
+Before committing or pushing, always verify `git status --short` to ensure no secrets (`.env*`, credentials, API keys) or unintended local files are staged.

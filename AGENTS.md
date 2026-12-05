@@ -24,8 +24,8 @@ This file is the single source of truth for all AI coding agents working on the 
    * Do not commit tool-specific hidden directories (`.claude/`, `.gemini/`, `.codex/`, `.qwen/`, `.cursor/`, `.windsurf/`) into the repository. Keep shared instructions in `AGENTS.md` and `skills/`.
 5. **Clean Architecture Boundaries:**
    * Keep business logic out of UI widgets and keep data sources (Drift, Supabase, Secure Storage, Sockets) behind Repositories and UseCases.
-6. **Protect Secrets & Private Files:**
-   * Never commit `.env*`, Firebase config keys, tokens, or local private notes listed in `.gitignore`.
+6. **Protect Secrets:**
+   * Never commit `.env*`, Firebase config keys, API keys, or auth tokens.
 
 ## 3. Skill Routing Table
 
