@@ -14,10 +14,14 @@ This document explains why **Penpot** is connected to the Street Bridge reposito
 
 ## 2. Working in Penpot Without AI (Manual Contributors)
 
-You do **not** need Node.js, the MCP server, or any local scripts to view or edit designs manually:
+You do **not** need Node.js, the MCP server, or any local scripts to view or work with the design:
+
+* **Public read-only design link:** [Street Bridge - Main Design](https://design.penpot.app/?screen=viewer&file-id=eefcddd4-c46e-813b-8009-0c8d046717db&page-id=eefcddd4-c46e-813b-8009-0c8d046717dc&section=interactions&index=0&share-id=cf2f0c14-6a86-4a2c-9d65-0d5eab6f121a)
+
+For project editors contributing directly in Penpot:
 
 1. Sign in to [https://design.penpot.app](https://design.penpot.app).
-2. Open the **Street Bridge** project (or create a duplicate/branch file if you are proposing new UI changes).
+2. Open the **Street Bridge** project and the **Street Bridge - Main Design** file.
 3. Add or update pages, boards, components, and typography directly in the Penpot web editor.
 4. Keep all UI labels, component names, and annotations in **English** (matching the repository language rule).
 5. Export updated reference screens when ready to sync with the repository (`design/screens/` will be added during the UI design milestone).
