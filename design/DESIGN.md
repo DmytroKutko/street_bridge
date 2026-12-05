@@ -9,12 +9,11 @@ This document is the repository source of truth for **Street Bridge** visual tok
 
 ## 1. App Icon Specification
 
-* **Source Vector:** [`design/assets/app_icon.svg`](assets/app_icon.svg)
-* **Exported Raster Master:** [`design/assets/app_icon_1024.png`](assets/app_icon_1024.png)
-* **Concept:** Minimalist Twin Card Contours (`W3-A`) — two crisp overlapping playing card outlines (`#0F172A`, `38 px` stroke) on a pure flat white background, featuring a crimson Heart (`#DC2626`) on the back card and a clean solid Spade (`#0F172A`) on the front card.
+* **Master Asset:** [`design/assets/app_icon_1024.png`](assets/app_icon_1024.png)
+* **Concept:** Neon Pixel Four Aces — four fanned pixel-art neon cyan Aces (`♦ ♥ ♠ ♣`) glowing against a deep midnight-navy background (`#0C1421`), unified with the Street Bridge evening club visual identity.
 * **Master Dimensions:** `1024 × 1024` px, full-bleed square (`0 px` corner radius). Platform masks (iOS squircle, Android adaptive circle, desktop/web icons) are applied downstream during asset generation.
-* **Background:** Uniform flat `#FFFFFF` (no gradients, no shadows, no yellow/cyan accents).
-* **Safe Zone:** All foreground elements remain centered within the inner `66%` adaptive safe circle.
+* **Background:** Uniform deep midnight navy `#0C1421`.
+* **Safe Zone:** All four cards remain centered within the adaptive safe area.
 
 ---
 
@@ -25,7 +24,7 @@ This document is the repository source of truth for **Street Bridge** visual tok
 | Token | Hex / Value | Usage |
 | --- | --- | --- |
 | `bg.abyss` | `#080D1A` | Deepest application canvas / scaffold background |
-| `bg.icon` | `#FFFFFF` | App icon uniform flat background |
+| `bg.icon` | `#0C1421` | App icon uniform midnight-navy background |
 | `bg.dusk` | `#0E172A` | Primary screen surface |
 | `surface.card` | `#16223D` | Cards, dialogs, lobby table rows |
 | `surface.elevated` | `#1F3056` | Hovered states, active panels, sheets |
@@ -120,7 +119,7 @@ All families are available in both **Google Fonts** (`google_fonts` in Flutter) 
 All design categories and screens live on a **single Penpot page (`Overview`)**, organized into dedicated top-level container Boards (layers):
 
 * **`Cover`** — Project cover board.
-* **`Icons`** — Dedicated category board containing `App Icon - 1024x1024` (full-bleed square, `0 px` radius, flat `#FFFFFF` background, Twin Card Contours `W3-A` vector artwork) and future game/app icons.
+* **`Icons`** — Dedicated category board containing `App Icon - 1024x1024` (full-bleed square, `0 px` radius, `#0C1421` midnight-navy background, Neon Pixel Four Aces artwork) and future game/app icons.
 * **`Styles`** — Dedicated category board containing Color Palette swatches, Typography Scale specimens, Spacing Scale, Corner Radii, and Responsive Breakpoints.
 * **Penpot Local Library:** `23` color assets (`Surface`, `Accent`, `Text`, `Status`, `Card`, `Suit`) and `9` typography styles (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`).
 * *(Upcoming category/screen boards on the same page)*: `Moodboard` (Stage 4.1), `UI Kit & Modals` (Stage 4.2), individual `Screen - *` boards (Stage 4.3 & Stage 4.4).
