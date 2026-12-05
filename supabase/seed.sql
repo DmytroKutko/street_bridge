@@ -1,0 +1,3 @@
+-- Local development seed data for Street Bridge (`dev` flavor only).
+-- Executed automatically by `npx supabase db reset` / `./scripts/supabase-dev-reset.sh`.
+-- Never executed automatically against the hosted production database.

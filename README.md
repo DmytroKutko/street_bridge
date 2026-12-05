@@ -1,8 +1,87 @@
 # Street Bridge
 
-**Street Bridge** is a mobile card game built with **Flutter** and **Flame** for Android and iOS.
+**Street Bridge** is a cross-platform card game built with **Flutter** and **Flame** (Android, iOS, Web, and Linux) with an integrated **Supabase (TypeScript / Postgres / Realtime)** backend in the same repository.
 
-> This repository is in early active development. Documentation, UI design, and gameplay features are being added iteratively.
+> This repository is in early active development. Architecture, UI design, backend services, and gameplay features are being added iteratively.
+
+## Repository Structure
+
+```text
+street_bridge/
+├── lib/                 # Flutter + Flame client (Clean Architecture)
+├── supabase/            # Supabase backend (config, SQL migrations, seed, TypeScript Edge Functions)
+├── scripts/             # Local helper scripts (Supabase dev stack, Penpot MCP)
+├── skills/              # Shared project & personal AI agent instructions
+├── docs/                # Setup guides and QA documentation
+├── .env.dev.example     # Client environment template for local `dev` flavor
+└── .env.prod.example    # Client environment template for hosted `prod` flavor
+```
+
+## Environments & Flavors (`dev` / `prod`)
+
+Both the Flutter client and the Supabase backend are split into two flavors:
+
+| Flavor | Supabase Backend | Flutter Client Entrypoint | Env File (gitignored) |
+| --- | --- | --- | --- |
+| **`dev`** | Local Docker stack (`npx supabase start`, `seed.sql` enabled) | `lib/main_dev.dart` (also default for `lib/main.dart`) | `.env.dev` + `supabase/.env.local` |
+| **`prod`** | Hosted Supabase Cloud project (`npx supabase link` / `db push` / `functions deploy`) | `lib/main_prod.dart` | `.env.prod` |
+
+### 1. Local Supabase Backend (`dev` flavor)
+
+Prerequisites: **Docker** and **Node.js (`npx`)**.
+
+```bash
+# Copy local Edge Functions environment template
+cp supabase/.env.local.example supabase/.env.local
+
+# Start local Supabase stack (Postgres, Realtime, Auth, Studio, Edge Functions)
+./scripts/supabase-dev-up.sh
+
+# Serve local TypeScript Edge Functions (e.g., /functions/v1/health)
+./scripts/supabase-dev-functions.sh
+
+# Reset local database (re-applies migrations + seed.sql)
+./scripts/supabase-dev-reset.sh
+
+# Stop local Supabase stack
+./scripts/supabase-dev-down.sh
+```
+
+Local defaults:
+* **API / Realtime:** `http://127.0.0.1:54321` (use `http://10.0.2.2:54321` on an Android emulator)
+* **Supabase Studio:** `http://127.0.0.1:54323`
+
+### 2. Hosted Supabase Backend (`prod` flavor)
+
+Link the repository to the hosted Supabase project (credentials stay local in gitignored `supabase/.temp/`):
+
+```bash
+npx --yes supabase link --project-ref <PROD_PROJECT_REF>
+npx --yes supabase db push
+npx --yes supabase functions deploy health
+```
+
+### 3. Flutter Client (`dev` & `prod`)
+
+Create local environment files from the tracked templates (never commit `.env.dev` or `.env.prod`, and never put a `service_role` or secret key in client env files):
+
+```bash
+cp .env.dev.example .env.dev
+cp .env.prod.example .env.prod
+```
+
+Run the client against local `dev` or hosted `prod`:
+
+```bash
+# Dev flavor (connects to local Supabase)
+flutter run -t lib/main_dev.dart --dart-define-from-file=.env.dev
+
+# Prod flavor (connects to hosted Supabase)
+flutter run -t lib/main_prod.dart --dart-define-from-file=.env.prod
+
+# Prod Web build
+flutter build web -t lib/main_prod.dart --dart-define-from-file=.env.prod
+```
 
 ## Design
 
@@ -17,7 +96,7 @@ All AI agent rules and workflows are routed from [`AGENTS.md`](AGENTS.md) (with 
 
 ```text
 skills/
-├── project/    # Shared project-wide guidelines (design system, architecture, Flame, QA)
+├── project/    # Shared project-wide guidelines (design system, architecture, Flame, Supabase, QA)
 └── personal/   # Individual developer workflow habits (Git workflow, code review, local tooling)
 ```
 
