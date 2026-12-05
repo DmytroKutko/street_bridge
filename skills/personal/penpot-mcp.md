@@ -37,3 +37,17 @@ Before calling any `penpot` MCP tool:
 3. **Use `resize(width, height)` for dimensions:** `width` and `height` are read-only; for `Text` elements, adjust `fontSize` rather than `resize()`.
 4. **Avoid duplicate output:** Never `console.log()` data that you also `return` from `execute_code`.
 5. **English-only design artifacts:** All page names, board names, layer names, and UI copy created in Penpot must be strictly in English.
+6. **Use nested Boards for cards and panels:** Always place card/panel contents inside a nested `Board` (and call `bringToFront()` on foreground overlays) so background shapes never occlude child text or icons.
+7. **Always visually verify via `export_shape`:** After creating or modifying boards, export PNG previews and inspect them to catch alignment, spacing, or z-order issues before handing off.
+
+## 4. Canvas Architecture (Single-Page Category & Screen Layers)
+
+All categories and screens live on a **single Penpot page (`Overview`)**, organized into dedicated top-level container Boards (layers):
+
+* **Category layers:** `Cover`, `Icons`, `Styles`, `UI Kit & Modals`.
+* **Per-screen layers:** Every application screen MUST have its own dedicated top-level container Board (`Screen - Main Menu`, `Screen - Create Table`, `Screen - Active Tables`, `Screen - Game Table`, etc.) holding all responsive artboards and state references for that screen.
+* **Responsive screen artboards inside each `Screen - *` layer:**
+  * **Web / Desktop (`1440 × 900`)** — single unified wide layout.
+  * **Tablet Landscape (`1194 × 834`)** & **Tablet Portrait (`834 × 1194`)**.
+  * **Phone (`390 × 844`)** — strictly **Portrait-Locked** (no phone landscape layout).
+* **Canvas labels vs. In-Game typography:** Use a clean, readable sans-serif (`Space Grotesk`) for all Penpot board titles, subtitles, artboard labels, and design annotations. Reserve `Science Gothic` (`Game UI/*` typographies) for in-game UI text inside screen artboards and UI Kit game components, and `Roboto` Bold for procedural playing card ranks.
