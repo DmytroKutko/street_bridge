@@ -7,8 +7,9 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 ## 1. Automated Checks & Codegen
 
 * [ ] `dart run build_runner build --delete-conflicting-outputs` was run if `@freezed`, `@JsonSerializable`, `@injectable`, Drift tables, `envied`, or `assets/` changed, and generated files are up to date.
-* [ ] `flutter analyze` passes with **0 issues** (`very_good_analysis` + `bloc_lint`).
-* [ ] `flutter test` passes **100%**, and new logic/BLoCs/UseCases/rules/components include deterministic tests.
+* [ ] `flutter analyze` passes with **0 issues** (`very_good_analysis` + `bloc_lint` + strict async/leak errors).
+* [ ] `./scripts/check-file-sizes.sh` passes with **0 hard violations** (UI files `<= 300` lines, logic files `<= 400` lines, excluding DI/router/generated files).
+* [ ] `flutter test` passes **100%**, and new logic/BLoCs/UseCases/rules/components include deterministic tests (including `bloc_concurrency` edge cases where used).
 * [ ] If `supabase/` changed: SQL migrations are valid, Deno/TypeScript code type-checks cleanly, and `npx --yes supabase db advisors` (or MCP `get_advisors`) reports no unresolved security/performance issues.
 
 ---
@@ -19,14 +20,19 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 * [ ] `domain/` stays pure Dart (zero Flutter, Flame, Drift, Supabase, Firebase, or `json_annotation` imports).
 * [ ] UI widgets and Flame components contain no business logic and never call Data Sources or Repositories directly.
 * [ ] Feature BLoCs use **Single-State `@freezed`** architecture, are annotated with **`@injectable`** (never `@singleton`/`@lazySingleton`), and are scoped via `BlocProvider` (widgets never call `getIt<SomeBloc>()`).
-* [ ] Domain entities use `@freezed`; DTOs use `@JsonSerializable()` with explicit `toEntity()` / `fromEntity()` mappers.
+* [ ] Async BLoC event handlers specify appropriate `bloc_concurrency` transformers (`droppable()`, `restartable()`, `sequential()`) and consume streams via `emit.forEach` / `emit.onEach` instead of unmanaged `StreamSubscription`s.
+* [ ] Concrete UseCases follow the single-file contract (`abstract interface class` + `@LazySingleton(as: ...)` `Impl` + optional co-located `Params` / `NoParams` from `core/usecases/use_case.dart`).
+* [ ] Domain entities use `@freezed` (or `sealed class`); DTOs use `@JsonSerializable(fieldRename: FieldRename.snake)` with explicit `toEntity()` / `fromEntity()` mappers; DataSources are thin I/O adapters throwing typed `AppException`s.
+* [ ] CPU-heavy background work (`> 8–10 ms`) uses DI-injected `ComputeRunner` (`compute()`) rather than direct `dart:isolate` `Isolate.run()` (keeping Flutter Web safe).
 * [ ] Repository methods return `Either<Failure, T>` (`fpdart`); exceptions are caught, logged via `Talker`, and mapped to `Failure` subclasses inside repositories (no `try/catch` around repo calls in BLoCs/UI).
+* [ ] Non-obvious `core/`/`domain/` contracts and `features/game/domain/rules/` use concise Effective Dart `///` docs; inline `//` comments explain **why** (not what).
 
 ---
 
 ## 3. Design System, Responsiveness & Accessibility
 
 * [ ] Colors, typography (`Science Gothic`, `Roboto`, `JetBrains Mono`), spacing, and pixel-notched borders come from `lib/core/theme/` tokens synced with `skills/project/design-system.md` (no hardcoded hex colors in feature widgets).
+* [ ] UI sub-trees are decomposed into `const` `StatelessWidget` classes — **zero** helper methods returning `Widget` (`Widget _build*()`), and `build()` stays concise (`<= 60–80` lines).
 * [ ] Runtime assets live under `assets/` and are accessed through `flutter_gen` (`Assets.*`), never directly from `design/`.
 * [ ] User-facing UI copy uses `easy_localization` keys in `assets/translations/en.json` once localization is wired.
 * [ ] Interactive Flutter controls define stable `ValueKey` and `Semantics(identifier: ...)` values for UI-tree inspection and smoke testing.

@@ -64,9 +64,10 @@ Before asking the user to test on a device or open a PR, verify all applicable c
    dart run build_runner build --delete-conflicting-outputs
    ```
 2. **Static Analysis:** `flutter analyze` → **0 issues**.
-3. **Automated Tests:** `flutter test` → **100% pass** (add/update unit, BLoC, Flame, or widget tests for new behavior).
-4. **Backend Verification (if `supabase/` changed):** verify migrations, Deno/TypeScript checks, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
-5. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
+3. **File Size & Decomposition Check:** `./scripts/check-file-sizes.sh` → **0 hard violations**.
+4. **Automated Tests:** `flutter test` → **100% pass** (add/update unit, BLoC, Flame, or widget tests for new behavior).
+5. **Backend Verification (if `supabase/` changed):** verify migrations, Deno/TypeScript checks, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
+6. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
 
 ---
 
@@ -102,7 +103,7 @@ Once the user finishes manual testing (keeping the emulator open):
    * Android `adb shell dumpsys gfxinfo io.github.dkutko.streetbridge` (janky frames %, `p50`/`p90`/`p95`/`p99` frame render times)
    * Web console / error summary (when testing in Chrome)
 3. **Evaluate & Fix Loop:**
-   * **If issues, crashes, errors, or frame-drop/jank spikes exist:** Report the findings clearly and propose fixes. Apply fixes (solo or via `worker-coder`), re-run Stage 4 Quality Gate, relaunch the `--profile` build, and repeat manual verification + log inspection until clean.
+   * **If issues, crashes, errors, or frame-drop/jank spikes exist:** Follow `skills/personal/debugging.md` to diagnose root causes clearly and propose fixes. Apply fixes (solo or via `worker-coder`), re-run Stage 4 Quality Gate, relaunch the `--profile` build, and repeat manual verification + log inspection until clean.
    * **If manual QA and performance logs are clean:** Proceed to Stage 7.
 
 ---
@@ -114,3 +115,10 @@ Once the user finishes manual testing (keeping the emulator open):
    * Commit cleanly using Conventional Commits (`skills/personal/git-workflow.md`), push the branch, and open a Pull Request into `develop` with `--assignee @me`.
    * Write a concise PR description containing strictly the implemented changes and concrete verification results.
    * Share the direct PR link and leave the PR open for the user to review and merge.
+
+---
+
+## PR Sizing & Context Hygiene
+
+* Keep each PR scoped to a single coherent stage or feature slice (avoid mixing large unrelated refactors into feature PRs).
+* When transitioning between distinct multi-step stages in a long session, keep context lean by delegating noisy discovery/log reads to `worker-lite` (and suggesting `/compact` when conversation history grows large).

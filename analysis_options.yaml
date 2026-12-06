@@ -15,9 +15,23 @@ analyzer:
     - lib/gen/**
   errors:
     invalid_annotation_target: ignore
+    missing_required_param: error
+    missing_return: error
+    unawaited_futures: error
+    cancel_subscriptions: error
+    close_sinks: error
 
 linter:
   rules:
     public_member_api_docs: false
     lines_longer_than_80_chars: false
     unnecessary_type_name_in_constructor: false
+    avoid_catches_without_on_clauses: true
+    avoid_dynamic_calls: true
+    cancel_subscriptions: true
+    close_sinks: true
+    discarded_futures: true
+    sized_box_for_whitespace: true
+    unawaited_futures: true
+    use_colored_box: true
+    use_decorated_box: true

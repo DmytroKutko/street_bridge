@@ -36,13 +36,14 @@ Read the relevant skill file **before** starting work in that area:
 | Task / Area | Skill File |
 | --- | --- |
 | Design system tokens, typography, procedural cards, breakpoints, Penpot handoff | [`skills/project/design-system.md`](skills/project/design-system.md) |
-| Flutter Clean Architecture, naming, DI, Single-State BLoC, errors, `Semantics`, `FrameTiming`, flavors, testing | [`skills/project/architecture.md`](skills/project/architecture.md) |
+| Flutter Clean Architecture, UI decomposition, DI, Single-State BLoC, `bloc_concurrency`, `UseCase`, `ComputeRunner`, reactive preferences, comments, testing | [`skills/project/architecture.md`](skills/project/architecture.md) |
 | Flame game loop, `flame_bloc`, animations, audio, overlays, FPS, `flame_test` | [`skills/project/flame-engine.md`](skills/project/flame-engine.md) |
 | Supabase TypeScript backend, Edge Functions, Postgres migrations, RLS, `game_rules` | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
 | End-to-end Orchestrator development pipeline (plan, execute, verify, `--profile` QA, PR) | [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) |
 | Subagent worker roles (`worker-coder`, `worker-lite`), solo vs. delegation, parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |
 | Target selection (Phone/Tablet AVD, Chrome, Linux), `--profile` launch, `logcat` & `dumpsys gfxinfo` | [`skills/personal/my-emulator.md`](skills/personal/my-emulator.md) |
+| Root-cause debugging & runtime triage protocol | [`skills/personal/debugging.md`](skills/personal/debugging.md) |
 | Git branching, Conventional Commits, PRs, tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
 | Pre-commit and Pull Request self-review checklist | [`skills/personal/code-review.md`](skills/personal/code-review.md) |
 | Penpot MCP server connection & canvas automation | [`skills/personal/penpot-mcp.md`](skills/personal/penpot-mcp.md) |
