@@ -48,10 +48,11 @@ Immediately after plan confirmation (before the first file edit):
 Follow `skills/personal/subagents.md` to decide execution mode:
 
 * **Work Solo** when the task is small and localized (1–3 files, quick bug fix, minor config/doc update) so delegation overhead is avoided.
-* **Delegate to Workers (max 3 in parallel)** when the task is large, spans independent features/layers, or benefits from offloading research/builds/device ops:
-  * **`worker-coder`** — writes production code, unit/BLoC/Flame/widget tests, and complex bug/performance fixes.
-  * **`worker-lite`** — handles non-coding tasks: codebase/doc/skill research, emulator startup, builds, `build_runner`, test runs, UI-tree checks, and log/performance collection.
-* **Conflict Prevention:** Parallel `worker-coder` instances MUST own disjoint files/directories. The Orchestrator owns all shared/generated files (`pubspec.yaml`, `injection.config.dart`, `app_router.dart`, `assets/translations/en.json`, `AGENTS.md`) and integrates worker outputs.
+* **Delegate to Workers (max 3 in parallel)** when the task is large, spans independent features/layers, or benefits from offloading research/builds/docs:
+  * **`worker-coder`** (`inherit`) — writes production code, unit/BLoC/Flame/widget tests, and complex bug/performance fixes.
+  * **`worker-lite`** (`flash_lite`) — handles non-coding tasks: targeted codebase/doc/skill research, emulator startup, builds, `build_runner`, test runs, UI-tree checks, and compact log/performance summaries.
+  * **`worker-docs`** (`flash`) — handles Markdown docs, skills, `en.json` keys, `///` Dartdoc comments, and low-risk mechanical boilerplate (after Orchestrator verifies low complexity/risk).
+* **Conflict Prevention:** Parallel writing workers (`worker-coder` / `worker-docs`) MUST own disjoint files/directories. The Orchestrator owns shared/generated files (`pubspec.yaml`, `injection.config.dart`, `app_router.dart`, `AGENTS.md`, `build_runner` regeneration) and integrates worker outputs.
 
 ---
 

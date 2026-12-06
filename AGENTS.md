@@ -14,7 +14,7 @@ This file is the single source of truth for all AI coding agents working on the 
 ## 2. Core Rules
 
 1. **Development Pipeline & Orchestration:**
-   * Follow [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) for every change task: present an execution plan and wait for user confirmation before editing files, branch from `develop`, execute solo or with up to 3 parallel workers (`worker-coder` / `worker-lite` per [`skills/personal/subagents.md`](skills/personal/subagents.md)), pass all automated quality gates, run `--profile` manual QA + post-QA log & performance audits for runtime/UI changes, and confirm before opening a PR.
+   * Follow [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) for every change task: present an execution plan and wait for user confirmation before editing files, branch from `develop`, execute solo or with up to 3 parallel workers (`worker-coder` / `worker-lite` / `worker-docs` per [`skills/personal/subagents.md`](skills/personal/subagents.md)), pass all automated quality gates, run `--profile` manual QA + post-QA log & performance audits for runtime/UI changes, and confirm before opening a PR.
 2. **Git Workflow (`main` + `develop` + `feature/*` / `bug/*`):**
    * Never commit directly to `main` or `develop`.
    * Create working branches from `develop` using `feature/*` or `bug/*` prefixes and merge via GitHub Pull Request into `develop`.
@@ -41,7 +41,7 @@ Read the relevant skill file **before** starting work in that area:
 | Supabase TypeScript backend, Edge Functions, Postgres migrations, RLS, `game_rules` | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
 | End-to-end Orchestrator development pipeline (plan, execute, verify, `--profile` QA, PR) | [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) |
-| Subagent worker roles (`worker-coder`, `worker-lite`), solo vs. delegation, parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |
+| Subagent worker roles (`worker-coder`, `worker-lite`, `worker-docs`), solo vs. delegation, cost/parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |
 | Target selection (Phone/Tablet AVD, Chrome, Linux), `--profile` launch, `logcat` & `dumpsys gfxinfo` | [`skills/personal/my-emulator.md`](skills/personal/my-emulator.md) |
 | Root-cause debugging & runtime triage protocol | [`skills/personal/debugging.md`](skills/personal/debugging.md) |
 | Git branching, Conventional Commits, PRs, tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
