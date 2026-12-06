@@ -32,10 +32,7 @@ class StreetBridgeApp extends StatelessWidget {
 
 /// Temporary starter screen used to verify client-to-Supabase connectivity.
 class _DevSmokeHomePage extends StatefulWidget {
-  const _DevSmokeHomePage({
-    required this.config,
-    this.healthCheckFetcher,
-  });
+  const _DevSmokeHomePage({required this.config, this.healthCheckFetcher});
 
   final AppConfig config;
   final HealthCheckFetcher? healthCheckFetcher;
@@ -93,9 +90,7 @@ class _DevSmokeHomePageState extends State<_DevSmokeHomePage> {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.config.flavor.displayName),
-      ),
+      appBar: AppBar(title: Text(widget.config.flavor.displayName)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
@@ -104,10 +99,7 @@ class _DevSmokeHomePageState extends State<_DevSmokeHomePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Street Bridge',
-                  style: textTheme.headlineMedium,
-                ),
+                Text('Street Bridge', style: textTheme.headlineMedium),
                 const SizedBox(height: 8),
                 Text('Flavor: ${widget.config.flavor.name}'),
                 if (widget.config.supabaseUrl.isNotEmpty) ...[
@@ -167,10 +159,7 @@ class _DevSmokeHomePageState extends State<_DevSmokeHomePage> {
         const SizedBox(height: 8),
         Text('Status: ${status.status} (${status.environment})'),
         const SizedBox(height: 4),
-        Text(
-          'Timestamp: ${status.timestamp}',
-          style: textTheme.bodySmall,
-        ),
+        Text('Timestamp: ${status.timestamp}', style: textTheme.bodySmall),
       ],
     );
   }

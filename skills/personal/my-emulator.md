@@ -6,42 +6,51 @@ Read this skill before launching emulators, running `--profile` builds, or audit
 
 ---
 
-## 1. Dynamic Target Selection
+## 1. Local Toolchain & Registered Targets
 
-The Orchestrator selects the appropriate target device(s) based on the feature under test rather than locking to a single emulator:
+In non-interactive agent shells, prepend local Flutter and Android SDK paths if they are not already in `$PATH`:
 
-| Target | Form Factor / Breakpoint | When to Choose |
-| --- | --- | --- |
-| **Android Phone AVD** | `< 600 px` (`390 × 844`, Portrait-Locked) | Default mobile QA, portrait lock verification, touch ergonomics, Splash/Main Menu/Lobby, mobile Game Table |
-| **Android Tablet AVD** | `600–1280 px` (Portrait & Landscape) | Responsive tablet layouts, orientation changes, multi-player Game Table layout |
-| **Web (Chrome)** | `> 1024 px` (`1440 × 900` wide desktop) | Desktop responsive layout, mouse hover/click input, Web CORS & `!kIsWeb` safety checks |
-| **Linux Desktop** | Wide desktop native window | Fast local native desktop sanity checks when applicable |
+```bash
+export PATH="$HOME/.local/opt/flutter/bin:$HOME/Android/Sdk/platform-tools:$HOME/Android/Sdk/emulator:$PATH"
+```
+
+| Target | Local ID / Device | Form Factor / Breakpoint | When to Choose |
+| --- | --- | --- | --- |
+| **Android Phone AVD** | `Medium_Phone` (`~/.android/avd/Medium_Phone.avd`) | `< 600 px` (`390 × 844`, Portrait-Locked) | Default mobile QA, portrait lock verification, touch ergonomics, Splash/Main Menu/Lobby, mobile Game Table |
+| **Android Tablet AVD** | *(create Tablet AVD in Android Studio / `android emulator create` when needed)* | `600–1280 px` (Portrait & Landscape) | Responsive tablet layouts, orientation changes, multi-player Game Table layout |
+| **Web (Chrome)** | `chrome` | `> 1024 px` (`1440 × 900` wide desktop) | Desktop responsive layout, mouse hover/click input, Web CORS & `!kIsWeb` safety checks (also fallback for tablet viewport sizing) |
+| **Linux Desktop** | `linux` | Wide desktop native window | Fast local native desktop sanity checks when applicable |
 
 ---
 
-## 2. Discovering & Starting Emulators (`android` CLI + `adb` + Device Hub)
+## 2. Discovering & Starting Emulators (`flutter emulators` / `android` CLI / `adb`)
 
-Always check running devices first to avoid starting an AVD that is already online:
+Always check already-running devices first to avoid double-booting an online AVD:
 
 ```bash
 adb devices
-android emulator list
 flutter devices
+flutter emulators
 ```
+*(If `android` CLI is installed, `android emulator list` also lists all AVDs.)*
 
 ### Starting an Offline AVD
-1. Pick the matching Phone or Tablet AVD name from `android emulator list`.
-2. Start the emulator and wait for full Android boot:
+1. Launch the selected AVD (e.g., `Medium_Phone`):
    ```bash
-   android emulator start <avd_name>
+   flutter emulators --launch Medium_Phone
+   # Or, if android CLI is installed:
+   # android emulator start Medium_Phone
+   ```
+2. Wait until Android finishes booting (`sys.boot_completed = 1`):
+   ```bash
    adb -s <serial> wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
    ```
-3. Inform the user that they can open the **Android Device Hub** pane in Antigravity and click **Mirror** on the online emulator to view and interact with the screen live.
+3. Inform the user that they can open the **Android Device Hub** pane in Antigravity and click **Mirror** on the online emulator to view and interact with the screen live (or interact with the emulator window directly).
 
 ### Local Supabase Host Mapping
 When testing `dev` flavor features connected to local Docker Supabase (`./scripts/supabase-dev-up.sh`):
 * **Web (Chrome) / Linux:** `http://127.0.0.1:54321`
-* **Android Emulator:** `http://10.0.2.2:54321` (or configure reverse port forwarding with `adb -s <serial> reverse tcp:54321 tcp:54321` so `127.0.0.1:54321` works seamlessly inside the emulator without changing `.env.dev`).
+* **Android Emulator:** run `adb -s <serial> reverse tcp:54321 tcp:54321` so `http://127.0.0.1:54321` works directly inside the emulator without editing `.env.dev` (otherwise Android emulators map host loopback to `http://10.0.2.2:54321`).
 
 ---
 
@@ -77,7 +86,7 @@ flutter run --profile -d linux -t lib/main_dev.dart --dart-define-from-file=.env
 
 ## 4. Post-QA Log & Performance Inspection (Before PR)
 
-Do **not** kill the emulator when the user finishes manual testing. While the session is still open, `worker-lite` collects all three telemetry sources and reports a concise summary to the Orchestrator:
+Do **not** kill the emulator when the user finishes manual testing. While the session is still open, `worker-lite` collects all three telemetry sources and reports a concise summary (max 15–20 bullets) to the Orchestrator:
 
 ### 4.1 Flutter Session Log
 Inspect `/tmp/street_bridge_profile.log` (or the Web/Linux log) for:
@@ -109,7 +118,7 @@ Flag for immediate investigation/fix (delegate to `worker-coder` if non-trivial)
 
 ## 5. UI-Tree & Visual Inspection (Without Coordinate Guessing)
 
-When the agent needs to inspect or verify live UI structure on an Android emulator:
+When `android` CLI is installed and the agent needs to inspect or verify live UI structure on an Android emulator:
 
 1. **Prefer UI-Tree Inspection first (`android layout`):**
    ```bash

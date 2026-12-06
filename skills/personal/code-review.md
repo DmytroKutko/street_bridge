@@ -7,9 +7,8 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 ## 1. Automated Checks & Codegen
 
 * [ ] `dart run build_runner build --delete-conflicting-outputs` was run if `@freezed`, `@JsonSerializable`, `@injectable`, Drift tables, `envied`, or `assets/` changed, and generated files are up to date.
-* [ ] `flutter analyze` passes with **0 issues** (`very_good_analysis` + `bloc_lint` + strict async/leak errors).
-* [ ] `./scripts/check-file-sizes.sh` passes with **0 hard violations** (UI files `<= 300` lines, logic files `<= 400` lines, excluding DI/router/generated files).
-* [ ] `flutter test` passes **100%**, and new logic/BLoCs/UseCases/rules/components include deterministic tests (including `bloc_concurrency` edge cases where used).
+* [ ] `./scripts/verify.sh` passes cleanly (`dart format`, `flutter analyze` = **0 issues**, `./scripts/check-file-sizes.sh` = **0 hard violations**, `flutter test` = **100% pass**).
+* [ ] New logic, BLoCs (`bloc_concurrency` edge cases), UseCases, rules, and components follow `skills/project/testing.md`.
 * [ ] If `supabase/` changed: SQL migrations are valid, Deno/TypeScript code type-checks cleanly, and `npx --yes supabase db advisors` (or MCP `get_advisors`) reports no unresolved security/performance issues.
 
 ---

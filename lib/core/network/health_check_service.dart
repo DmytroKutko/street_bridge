@@ -53,6 +53,8 @@ class SupabaseHealthCheckService {
       }
     }
 
-    throw const FormatException('Unexpected response payload from health endpoint.');
+    throw const FormatException(
+      'Unexpected response payload from health endpoint.',
+    );
   }
 }
