@@ -20,7 +20,7 @@ Use this protocol whenever investigating a bug, test failure, runtime crash, ANR
 4. **Write a Failing Regression Test First:** Whenever feasible, reproduce the bug in a deterministic `flutter_test`, `bloc_test`, `flame_test`, or Deno test before applying the fix.
 5. **Apply the Minimal Root-Cause Fix:** Fix the underlying cause (delegate deep fixes to `worker-coder` when appropriate) without introducing unrelated refactors.
 6. **Verify End-to-End:**
-   * Run `flutter analyze`, `flutter test`, and `./scripts/check-file-sizes.sh`.
+   * Run `./scripts/verify.sh` (and `./scripts/verify-backend.sh` if `supabase/` changed).
    * For runtime/jank bugs, relaunch in `--profile` mode and confirm both the symptom and `logcat` / `dumpsys gfxinfo` telemetry are clean.
 
 ---

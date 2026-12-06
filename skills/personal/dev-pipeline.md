@@ -15,7 +15,7 @@ Follow this pipeline for every implementation, architecture, design, backend, co
            └── 4. Automated Quality Gate (codegen, analyze, tests, self-review)
                └── 5. Target Selection, --profile Run & Manual Test Cases (if runtime/UI)
                    └── 6. Post-QA Log & Performance Audit (+ Fix Loop if issues found)
-                       └── 7. PR Confirmation & Creation (--assignee @me → develop)
+                       └── 7. PR Confirmation, Creation & CI Watch (--assignee @me → develop)
 ```
 
 ---
@@ -28,7 +28,7 @@ Before modifying any tracked files or creating a branch for a change task:
 2. Present a concise execution plan to the user covering:
    * **Goal & Scope:** What will change and what stays out of scope.
    * **Git Branch:** Target `feature/<name>` or `bug/<name>` branch name from `develop`.
-   * **Execution Plan:** Key files/modules to create or modify and whether the Orchestrator will execute solo or delegate to workers (`worker-coder`, `worker-lite`).
+   * **Execution Plan:** Key files/modules to create or modify and whether the Orchestrator will execute solo or delegate to workers (`worker-coder`, `worker-lite`, `worker-docs`).
    * **Verification Plan:** Static checks, unit/widget/Flame tests, and target device(s) for `--profile` manual QA (if applicable).
 3. **Wait for explicit user confirmation** before writing code or modifying files.
 
@@ -69,7 +69,7 @@ Before asking the user to test on a device or open a PR, verify all applicable c
    ./scripts/verify.sh
    ```
    Runs `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` (**0 issues**), `./scripts/check-file-sizes.sh` (**0 hard violations**), and `flutter test` (**100% pass**).
-3. **Backend Verification (if `supabase/` changed):** run `./scripts/verify-backend.sh` (`deno fmt --check`, `deno lint`, `deno check`, `deno test`), verify migrations, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
+3. **Backend Verification (if `supabase/` changed):** run `./scripts/verify-backend.sh` (`deno fmt --check`, `deno lint`, TS file-size guard, workspace-enforced `deno check`, `deno test`), verify migrations, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
 4. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
 
 ---

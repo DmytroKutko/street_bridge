@@ -10,9 +10,9 @@
 street_bridge/
 ├── lib/                 # Flutter + Flame client (Clean Architecture)
 ├── supabase/            # Supabase backend (config, SQL migrations, seed, TypeScript Edge Functions)
-├── scripts/             # Local helper scripts (Supabase dev stack, Penpot MCP)
+├── scripts/             # Local helper & verification scripts (Flutter, Deno 2, Supabase dev stack, Penpot MCP)
 ├── skills/              # Shared project & personal AI agent instructions
-├── docs/                # Setup guides and QA documentation
+├── docs/                # Game rules specification, setup guides, and QA documentation
 ├── .env.dev.example     # Client environment template for local `dev` flavor
 └── .env.prod.example    # Client environment template for hosted `prod` flavor
 ```
@@ -28,7 +28,7 @@ Both the Flutter client and the Supabase backend are split into two flavors:
 
 ### 1. Local Supabase Backend (`dev` flavor)
 
-Prerequisites: **Docker** and **Node.js (`npx`)**.
+Prerequisites: **Docker**, **Node.js (`npx`)**, and **Deno 2** (for local Edge Function formatting, linting, type checking, and unit tests).
 
 ```bash
 # Copy local Edge Functions environment template
@@ -48,7 +48,7 @@ cp supabase/.env.local.example supabase/.env.local
 ```
 
 Local defaults:
-* **API / Realtime:** `http://127.0.0.1:54321` (use `http://10.0.2.2:54321` on an Android emulator)
+* **API / Realtime:** `http://127.0.0.1:54321` (on an Android emulator, run `adb reverse tcp:54321 tcp:54321` to reuse `127.0.0.1:54321`, or use `http://10.0.2.2:54321`)
 * **Supabase Studio:** `http://127.0.0.1:54323`
 
 ### 2. Hosted Supabase Backend (`prod` flavor)
@@ -83,11 +83,23 @@ flutter run -t lib/main_prod.dart --dart-define-from-file=.env.prod
 flutter build web -t lib/main_prod.dart --dart-define-from-file=.env.prod
 ```
 
-## Design
+## Verification & CI
 
-UI layouts and visual specifications are maintained in **Penpot** (public read-only access):
+Run the same verification suites locally that run in GitHub Actions (`.github/workflows/ci.yml`):
 
-* **Live design (view-only):** [Street Bridge - Main Design](https://design.penpot.app/?screen=viewer&file-id=eefcddd4-c46e-813b-8009-0c8d046717db&page-id=eefcddd4-c46e-813b-8009-0c8d046717dc&section=interactions&index=0&share-id=cf2f0c14-6a86-4a2c-9d65-0d5eab6f121a)
+```bash
+# Flutter client: dart format, flutter analyze, file-size guard, flutter test
+./scripts/verify.sh
+
+# Supabase TypeScript backend (Deno 2): deno fmt, deno lint, TS file-size guard, deno check, deno test
+./scripts/verify-backend.sh
+```
+
+## Game Rules & Design
+
+* **Official Street Bridge rules specification (36-card deck `6–A`):** [`docs/game-rules.md`](docs/game-rules.md)
+* **Live design in Penpot (view-only):** [Street Bridge - Main Design](https://design.penpot.app/?screen=viewer&file-id=eefcddd4-c46e-813b-8009-0c8d046717db&page-id=eefcddd4-c46e-813b-8009-0c8d046717dc&section=interactions&index=0&share-id=cf2f0c14-6a86-4a2c-9d65-0d5eab6f121a)
+* **Design tokens & references:** [`design/DESIGN.md`](design/DESIGN.md)
 * **Penpot & local MCP setup guide:** [`docs/penpot-setup.md`](docs/penpot-setup.md)
 
 ## AI Agent Instructions & `skills/`
@@ -96,8 +108,8 @@ All AI agent rules and workflows are routed from [`AGENTS.md`](AGENTS.md) (with 
 
 ```text
 skills/
-├── project/    # Shared project-wide guidelines (design system, architecture, Flame, Supabase, dependencies)
-└── personal/   # Developer workflow skills (dev pipeline, subagents, emulators/profiling, Git, code review, Penpot MCP)
+├── project/    # Shared project-wide guidelines (design system, architecture, testing, Flame, game rules engine, Supabase, dependencies)
+└── personal/   # Developer workflow skills (dev pipeline, subagents, emulators/profiling, debugging, Git, code review, Penpot MCP)
 ```
 
 > **Why is `skills/` open and tracked in Git?**

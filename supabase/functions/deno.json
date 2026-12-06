@@ -1,4 +1,5 @@
 {
+  "workspace": ["./health"],
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,

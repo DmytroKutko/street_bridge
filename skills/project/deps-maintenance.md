@@ -1,6 +1,6 @@
 # Skill: Dependency Maintenance & Safe Upgrades
 
-This skill defines the routine procedure for auditing, evaluating, and safely upgrading Dart/Flutter packages (`pubspec.yaml`) and Supabase Edge Function dependencies (`supabase/functions/*/deno.json`) in **Street Bridge**.
+This skill defines the routine procedure for auditing, evaluating, and safely upgrading Dart/Flutter packages (`pubspec.yaml`) and Supabase Edge Function dependencies (`supabase/functions/deno.json`, `supabase/functions/*/deno.json`) in **Street Bridge**.
 
 Read this skill before upgrading dependencies, resolving package conflicts, or performing scheduled maintenance.
 
@@ -27,7 +27,7 @@ Read this skill before upgrading dependencies, resolving package conflicts, or p
    * **Medium risk (codegen & analyzer ecosystem):** `build_runner`, `freezed`, `json_serializable`, `injectable_generator`, `drift_dev`, `envied_generator`, `flutter_gen_runner`, `very_good_analysis`, `bloc_lint` — upgrade together carefully because they share `analyzer` / `source_gen` / `build` constraints.
    * **High risk (major versions & native plugins):** `flame*`, `flutter_bloc`, `go_router`, `firebase_*`, `supabase_flutter`, `drift`, `rive`, `lottie` — review official changelogs and migration guides before bumping.
 3. Check Supabase CLI & Edge Function imports:
-   * Check `supabase/functions/*/deno.json` for pinned JSR/npm versions (`@supabase/functions-js`, `@supabase/server`, etc.).
+   * Check `supabase/functions/deno.json` (workspace root & `supabase/functions/deno.lock`) and each `supabase/functions/*/deno.json` for pinned JSR/npm versions (`@supabase/functions-js`, `@supabase/server`, `@supabase/supabase-js`, `@hono/hono`, `zod`, `@std/assert`).
    * Check local Supabase CLI version (`npx --yes supabase --version`) and scan `https://supabase.com/changelog.md` for breaking changes before updating `supabase/config.jsonc` or Edge Function dependencies.
 
 ---
@@ -39,9 +39,10 @@ Read this skill before upgrading dependencies, resolving package conflicts, or p
 3. Run the **full mandatory verification pipeline**:
    ```bash
    flutter pub get
-   dart run build_runner build
-   flutter analyze
-   flutter test
+   dart run build_runner build --delete-conflicting-outputs
+   ./scripts/verify.sh
+   # If supabase/ or Deno dependencies changed:
+   ./scripts/verify-backend.sh
    ```
 4. If new lint rules from `very_good_analysis` or `bloc_lint` trigger warnings:
    * Evaluate whether the rule improves code quality (apply `dart fix --apply` or fix code).

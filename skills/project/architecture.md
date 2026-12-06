@@ -71,7 +71,7 @@ lib/
 * **BLoCs:** Always annotate with **`@injectable`** (Factory — NEVER `@singleton`/`@lazySingleton`). Provide exclusively via `BlocProvider` at the route boundary; widgets NEVER call `getIt<SomeBloc>()`.
 * **Single-State `@freezed` BLoC:** One immutable state class per BLoC with a status enum (`initial`, `loading`, `success`, `failure`), typed data fields, and `Failure? failure` (reset `failure` to `null` before emitting `loading`). Follow all `bloc_lint` rules.
 * **`bloc_concurrency` Transformers (Mandatory on async handlers):**
-  * `droppable()` — double-tap guards (`PlayCard`, `DrawCard`, `CreateTable`, `JoinTable`, `SubmitNickname`).
+  * `droppable()` — double-tap guards (`PlayTurn`, `DrawCard`, `PassTurn`, `CreateTable`, `JoinTable`).
   * `restartable()` — latest-wins queries/refreshes (`RefreshTables`, `FilterTables`, `SearchHistory`).
   * `sequential()` — strict FIFO mutations (`ApplyRemoteMove`, `SaveMatchSnapshot`, `SyncQueue`).
   * `concurrent()` — independent non-conflicting background events only.
@@ -121,7 +121,8 @@ Keep pure-Dart Street Bridge rules modular under `lib/features/game/domain/rules
 
 ## 9. Theme, Responsive UI, i18n, Assets, Accessibility, Storage & Logging
 
-* **Theme (`core/theme/`):** Centralize all tokens from `skills/project/design-system.md` & `design/DESIGN.md` (`app_colors.dart`, `app_typography.dart`, `app_spacing.dart`, `app_theme.dart`, pixel-notched border painters). Zero raw `Color(0x...)` in feature widgets. Support `AppThemeMode { system, dark, light }` defaulting to **`AppThemeMode.system`**.
+* **Theme (`core/theme/`):** Centralize all tokens from `skills/project/design-system.md` & `design/DESIGN.md` (`app_colors.dart`, `app_typography.dart`, `app_spacing.dart`, `app_theme.dart`, pixel-notched border painters). Zero raw `Color(0x...)` in feature widgets. Core Flame-driven game scenes (**Main Menu** and **Game Table**) always render in the dark **Midnight Club & Neon Cyan** visual identity; `AppThemeMode { system, dark, light }` (defaulting to **`AppThemeMode.system`**) applies to **non-Flame Flutter screens** (e.g., future Player Guide / Rules manual or standalone utility screens outside the dark game world).
+* **Auth & Guest Identity (MVP):** Initial MVP signs players in via **Firebase Anonymous Auth** (`FirebaseAuth.instance.signInAnonymously()`), passing the verified Firebase JWT to Supabase Third-Party Auth so Postgres RLS (`auth.uid()`) and Edge Functions authorize against a verified UID. Anonymous players receive an auto-assigned `Guest_XXXX` display nickname (4 random digits; full registration, editable nicknames, and custom avatars are post-MVP).
 * **Responsive & Platform Safety:** Breakpoints — **Phone** (`< 600 px`, Portrait-Locked via `DeviceOrientation.portraitUp`), **Tablet Portrait** (`600–1024 px`), **Tablet Landscape** (`1024–1280 px`), **Web / Linux** (`> 1024 px`). Never use `dart:io` `Platform` in shared UI; use `kIsWeb` and `defaultTargetPlatform`.
 * **Navigation (`go_router`):** Declarative routes in `lib/core/router/` with Web URL & deep-link support.
 * **Localization (`easy_localization`):** Hierarchical dot-separated `snake_case` keys in `assets/translations/en.json` (`common.actions.cancel`, `main_menu.create_table`). No hardcoded user-facing copy once wired.

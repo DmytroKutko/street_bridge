@@ -21,7 +21,7 @@ Before implementing a screen or component, inspect both `design/DESIGN.md` and t
 
 ## 2. Visual Identity: Midnight Club & Neon Cyan
 
-Street Bridge uses a dark-first **Midnight Club & Neon Cyan** aesthetic. Never introduce arbitrary hex values inside feature widgets — map every color through `lib/core/theme/app_colors.dart` and `ThemeExtension` tokens.
+Street Bridge uses a dark **Midnight Club & Neon Cyan** aesthetic for all core game scenes (**Main Menu** and **Game Table**, which are Flame-driven and always dark). Never introduce arbitrary hex values inside feature widgets — map every color through `lib/core/theme/app_colors.dart` and `ThemeExtension` tokens. Non-Flame Flutter auxiliary or reading screens (such as a future Player Guide / Rules manual outside the game world) may follow `AppThemeMode` (`system` / `dark` / `light`) per `skills/project/architecture.md`.
 
 ### Core Surfaces & Overlays
 | Token | Hex / Value | Usage |
@@ -62,7 +62,7 @@ Street Bridge uses a dark-first **Midnight Club & Neon Cyan** aesthetic. Never i
 Load font families through `google_fonts` (or bundled font assets) and expose them via `lib/core/theme/app_typography.dart`:
 
 * **`Science Gothic`** (`500`, `600`, `700`) — primary game UI, menu buttons, HUD pills, status labels, modal headings.
-* **`Roboto`** (`700`) — procedural playing card ranks (`2–10`, `J`, `Q`, `K`, `A`).
+* **`Roboto`** (`700`) — procedural playing card ranks (Street Bridge gameplay uses the **36-card deck `6–10`, `J`, `Q`, `K`, `A`** per `docs/game-rules.md`; the procedural renderer supports all standard ranks).
 * **`JetBrains Mono`** (`500`, `700`) — tabular room codes, scores/counters where fixed-width alignment helps, and debug metadata.
 
 ### Type Scale (`Science Gothic`)
@@ -83,7 +83,7 @@ Load font families through `google_fonts` (or bundled font assets) and expose th
 
 ## 4. Procedural Playing Cards
 
-Playing cards MUST be rendered **100% procedurally** (both in Flutter previews and in Flame gameplay components) rather than bundling 52 per-card PNG images:
+Playing cards MUST be rendered **100% procedurally** (both in Flutter previews and in Flame gameplay components) rather than bundling per-card PNG images. While the Penpot `Playing Cards` board showcases all 52 standard ranks, **Street Bridge gameplay uses a 36-card deck (`6–A`)** per [`docs/game-rules.md`](../../docs/game-rules.md):
 
 * **Card Geometry:** `120 × 164 px` logical base aspect ratio (`~0.7317`), `8 px` corner radius, warm ivory face (`#F8F6F0`), `2 px` border (`#1E293B`).
 * **Corner Indices:** Top-left and `180°`-mirrored bottom-right rank in `Roboto` Bold (`21 px`, `19 px` for `10`) stacked over a `15 × 15 px` suit SVG.
@@ -92,8 +92,8 @@ Playing cards MUST be rendered **100% procedurally** (both in Flutter previews a
 * **Shared Assets:** Only 4 suit SVGs (`suit_spade.svg`, `suit_heart.svg`, `suit_diamond.svg`, `suit_club.svg`), plus `card_back.png` and `card_deck.png` (isometric draw pile shown bottom-left during active 2/3/4-player matches; omitted in Empty Lobby).
 * **Interactive Card States:**
   * `Default` — standard `#1E293B` border.
-  * `Playable / Hover` — `#38BDF8` border + subtle cyan glow.
-  * `Selected (Lifted)` — `#7CE8FF` border + cyan glow + `-10 px` vertical lift.
+  * `Playable / Hover` — `#38BDF8` border + subtle cyan glow (highlights legal next cards returned by `getSelectableNextCards`).
+  * `Selected (Lifted)` — `#7CE8FF` border + cyan glow + `-10 px` vertical lift + **sequence order badge (`1`, `2`, `3`, ...)** indicating the card's exact position in the atomic turn array (`PlayTurnCommand.cards`).
   * `Unplayable` — translucent `#060B16` (`45%` opacity) scrim over the face.
   * `Card Back` — `card_back.png`.
 
@@ -115,7 +115,7 @@ Playing cards MUST be rendered **100% procedurally** (both in Flutter previews a
 
 ## 6. Flutter UI vs. Flame Canvas, Loading & Splash
 
-* **Flutter UI owns:** Splash, Nickname entry, Main Menu, Active Tables lobby, Match History, Options, modal dialogs, top/bottom HUD overlays, and accessibility-critical controls.
-* **Flame Canvas owns:** The interactive card table scene (`Empty Lobby`, `2/3/4 Players`), draw/discard piles, fanned hand, dealing/playing animations, particle effects, and card hitboxes.
+* **Flame Canvas owns:** The interactive **Game Table** scene (`Empty Lobby`, `2/3/4 Players`), draw/discard piles, fanned hand, dealing/playing animations, particle effects, card hitboxes, and the atmospheric **Main Menu** scene backdrop/effects (always rendered in the dark Midnight Club palette).
+* **Flutter UI owns:** Splash, Active Tables lobby, Match History, Options, modal dialogs, top/bottom HUD & menu overlays, accessibility-critical controls, and standalone non-Flame reading/utility screens (e.g., future Player Guide / Rules manual supporting `AppThemeMode`).
 * **Loading states (`Skeletonizer`):** Wrap real layout widgets in `Skeletonizer` (tuned to Midnight Navy shimmer tones `#12283C` → `#1B3A54`) instead of building duplicate skeleton screens.
 * **Splash:** Keep `flutter_native_splash` aligned with `#0C1421` (`bgIcon`) and `app_icon_1024.png`, transitioning smoothly into the Midnight Club main menu without white flash frames.
