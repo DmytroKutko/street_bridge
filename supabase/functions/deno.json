@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false
+  },
+  "lint": {
+    "rules": {
+      "tags": ["recommended"],
+      "include": ["no-explicit-any"]
+    }
+  },
+  "fmt": {
+    "useTabs": false,
+    "lineWidth": 80,
+    "indentWidth": 2,
+    "semiColons": true,
+    "singleQuote": false
+  },
+  "tasks": {
+    "fmt:check": "deno fmt --check .",
+    "lint": "deno lint .",
+    "test": "deno test --permit-no-files ."
+  }
+}
