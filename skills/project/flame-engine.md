@@ -73,16 +73,17 @@ Choose the lightest appropriate tool for each animation type:
 
 ---
 
-## 5. Type-Safe Assets (`flutter_gen`)
+## 5. Type-Safe Assets (`flutter_gen`) & Procedural Cards
 
-* Always reference asset paths through generated **`flutter_gen`** accessors (`Assets.images...`, `Assets.audio...`, `Assets.animations...`) rather than hardcoded string paths.
+* Always reference asset paths through generated **`flutter_gen`** accessors (`Assets.images...`, `Assets.icons...`, `Assets.audio...`, `Assets.animations...`) rather than hardcoded string paths.
 * Remember Flame's default asset prefix behavior (`assets/images/` for `images`, `assets/audio/` for `FlameAudio`): configure prefixes consistently in `StreetBridgeGame.onLoad()` so `flutter_gen` paths match without double-prefixing.
+* Render playing cards **procedurally** per `skills/project/design-system.md` (`120 × 164` aspect ratio, `#F8F6F0` face, `Roboto` Bold corner ranks, 4 shared suit SVGs, plus `card_back.png` and `card_deck.png`) instead of loading 52 per-card bitmap textures.
 
 ---
 
 ## 6. Responsive Viewport & Cross-Platform Input
 
-* Use `CameraComponent.withFixedResolution(...)` (or adaptive virtual world sizing based on aspect ratio) so the card table scales cleanly across **Phone (portrait/landscape)**, **Tablet**, **Web**, and **Linux desktop** windows without clipping cards.
+* Use `CameraComponent.withFixedResolution(...)` (or adaptive virtual world sizing based on aspect ratio) aligned with the breakpoints in `skills/project/design-system.md` so the card table scales cleanly across **Phone (portrait-locked `< 600 px`)**, **Tablet Portrait (`600–1024 px`)**, **Tablet Landscape (`1024–1280 px`)**, and **Web / Linux desktop (`> 1024 px`)** without clipping cards.
 * Support both **touch gestures** (mobile/tablet) and **mouse click / hover** (Web & Linux desktop) cleanly via Flame's `TapCallbacks`, `DragCallbacks`, and `HoverCallbacks`.
 * Keep the device screen awake during an active match via `wakelock_plus` (enabled on match start, released on match end/dispose).
 

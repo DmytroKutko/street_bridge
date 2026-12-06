@@ -162,17 +162,28 @@ lib/features/game/domain/rules/
 
 ## 8. Navigation, Responsive UI, Localization & Storage
 
+* **Theme & Design Tokens (`core/theme/`):**
+  * Centralize all visual tokens from `skills/project/design-system.md` and `design/DESIGN.md` inside `lib/core/theme/` (`app_colors.dart`, `app_typography.dart`, `app_spacing.dart`, `app_theme.dart`, and shared pixel-notched border painters).
+  * Feature widgets MUST read colors and text styles from `Theme.of(context)` / `ThemeExtension` tokens — NEVER hardcode raw `Color(0x...)` hex values or ad-hoc font styles in feature UI.
 * **Navigation (`go_router`):** Declarative routes in `lib/core/router/`, supporting deep links and Web URLs.
 * **Responsive Layout (`responsive_framework` + `responsive_builder`):**
-  * Target form factors: **Phone**, **Tablet**, and **Web / Desktop (Linux)**.
+  * Target form factors: **Phone** (`< 600 px`, Portrait-Locked via `DeviceOrientation.portraitUp`), **Tablet Portrait** (`600–1024 px`), **Tablet Landscape** (`1024–1280 px`), and **Web / Desktop (Linux)** (`> 1024 px`).
   * Never rely on `dart:io` `Platform` checks in shared UI code (throws on Web). Use `kIsWeb` and `defaultTargetPlatform` from `package:flutter/foundation.dart` for platform detection, and viewport breakpoints (`responsive_framework` / `responsive_builder`) for layout adaptation.
 * **Localization (`easy_localization`):**
-  * Base locale is `en` (`assets/translations/en.json`). Do not add other languages until explicitly requested.
-  * Never hardcode user-facing copy outside localization keys once localization is wired in the architecture skeleton.
+  * Base locale lives in `assets/translations/en.json`. Use hierarchical dot-separated `snake_case` keys grouped by domain/screen (e.g., `common.actions.cancel`, `main_menu.create_table`, `game.hud.your_turn`, `errors.network_unavailable`).
+  * Never hardcode user-facing strings outside localization keys once localization is wired in the architecture skeleton.
+* **Type-Safe Assets (`flutter_gen`):**
+  * Copy finalized production assets from `design/assets/` into Flutter's `assets/` tree (`assets/images/`, `assets/icons/`, `assets/audio/`, `assets/animations/`) and access them strictly through generated `Assets.*` accessors. Never reference `design/` paths at runtime.
+* **Accessibility & UI-Tree Test Identifiers (`Semantics` / `Key`):**
+  * Every interactive Flutter control (buttons, inputs, dialogs, cards, navigation actions, HUD controls) MUST provide a stable `ValueKey` and `Semantics(identifier: '<screen>_<element>')` (e.g., `main_menu_create_table_btn`, `lobby_join_table_btn`).
+  * Stable semantic identifiers enable deterministic Android UI-tree inspection (`android layout`) and automated smoke tests without fragile coordinate taps.
 * **Local Storage:**
   * Structured relational data (match history, cached tables) → **`drift` + `drift_flutter`** (supports Android, iOS, Web WASM, Linux).
   * Simple flags/preferences (sound toggle, nickname, theme mode) → **`shared_preferences`**.
   * Sensitive tokens/credentials → **`flutter_secure_storage`**.
+* **Logging & Profile Performance Hooks (`core/logging/`):**
+  * Route all structured app, BLoC (`TalkerBlocObserver`), and repository error logs through `Talker`.
+  * Register a lightweight `SchedulerBinding.instance.addTimingsCallback` monitor (active when `kProfileMode || kDebugMode`) in `core/logging/` that logs slow frames (UI build or raster time exceeding `16.6 ms` at 60 Hz) so `--profile` runs surface frame drops and jank directly in runtime logs.
 * **UI Polish:**
   * Loading states → **`skeletonizer`** wrapping real widgets (avoid duplicate skeleton layouts).
   * Vector icons → **`flutter_svg`**.

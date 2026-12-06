@@ -26,9 +26,9 @@ This skill defines the branching model, commit conventions, Pull Request flow, a
 4. **Preserve stage branches:** Do **not** delete stage branches (`feature/01-*`, `feature/02-*`, etc.) after merging the Pull Request so milestone history stays visible in the repository.
 5. **Milestone releases to `main`:** Merge `develop` → `main` via Pull Request only when reaching a verified milestone release (e.g., `v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`, `v1.0.0`).
 
-## 3. Conventional Commits (English-Only)
+## 3. Conventional Commits
 
-Write all commit messages in **English** using the imperative mood:
+Write all commit messages in the imperative mood:
 
 * `feat: <summary>` — New user-facing or architectural functionality
 * `fix: <summary>` — Bug fix
