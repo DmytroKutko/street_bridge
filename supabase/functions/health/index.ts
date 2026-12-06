@@ -8,15 +8,17 @@ const authenticatedHandler = withSupabase(
   (_req, _ctx) => {
     const environment = Deno.env.get("APP_ENV") ?? "dev";
 
-    return Response.json(
-      {
-        status: "ok",
-        service: "street-bridge",
-        message: "Street Bridge table is open!",
-        environment,
-        timestamp: new Date().toISOString(),
-      },
-      { headers: corsHeaders },
+    return Promise.resolve(
+      Response.json(
+        {
+          status: "ok",
+          service: "street-bridge",
+          message: "Street Bridge table is open!",
+          environment,
+          timestamp: new Date().toISOString(),
+        },
+        { headers: corsHeaders },
+      ),
     );
   },
 );
