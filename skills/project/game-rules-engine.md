@@ -50,10 +50,11 @@ Every implementation and test suite MUST enforce these invariants:
 4. **Penalty Draw Targeting:** All draw penalties from `7` (`+2 × k`) and `8` (`+1 × k`) go **strictly to the immediate left (next clockwise) player**, never distributed across skipped players.
 5. **Cross-Turn «Bridge!» Detection:** Persist `consecutiveSameRankCount` (and `lastDiscardRank`) in `RoundState` across turns — not just within a single turn — so 4 consecutive cards of the same rank across different players trigger immediate round end + score tally.
 6. **Zero Infinite Loops on Empty Deck:** Before every draw, if `drawDeck.isEmpty` and `discardPile.length > 1`, reshuffle `discardPile[0..length-2]` keeping the top card. If `drawDeck.isEmpty` and `discardPile.length <= 1`, terminate the round immediately and tally scores.
-7. **Symmetric `±125` Match Limits & Scoring:**
+7. **Symmetric `±125` Match Limits & Endless Table Standings:**
    * Values: `6–9 = 0`, `10 = 10`, `Q = 10`, `K = 10`, `A = 15`, `J = 20`.
-   * Finishing a round on `n` Jacks subtracts `20 × n` from the finisher's score.
-   * Exact `+125` resets cumulative score to `0`; `score > 125` triggers match loss; `score < -125` triggers immediate match win.
+   * Finishing a round on `n` Jacks subtracts `20 × n` from the finisher's match score.
+   * Exact `+125` resets cumulative match score to `0`; `score > 125` ends the match (player(s) `> 125` get `+1` in `tableLosses`); `score < -125` ends the match as an instant win (winner gets `0`, all opponents get `+1` in `tableLosses`).
+   * Model **three distinct state scopes**: `TableSessionState` (endless session holding persistent `tableLosses` per player until someone leaves) → `MatchState` (per-match `matchScores` resetting to `0` after each completed match) → `RoundState` (deck, discard pile, `consecutiveSameRankCount`, hands, active turn).
 
 ---
 

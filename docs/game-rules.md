@@ -100,6 +100,22 @@ At the end of every round, each player adds penalty points for cards still remai
 * **Jack Finish Bonus:** If a player ends the round by emptying their hand with **1 or more Jacks (`J`)** as their final played card(s), subtract **`20` points per final Jack** from that player's cumulative score (`-20` for 1 Jack, `-40` for 2 Jacks, etc.).
 * **Exact `+125` Reset:** If a player's cumulative score lands on **exact `+125`**, their score resets to **`0`**.
 
-### Match End Thresholds
-* **Loss (`> +125`):** As soon as any player's cumulative score **exceeds `+125`** (`score > 125`), the match ends. The player with the lowest cumulative score wins.
-* **Instant Negative Win (`< -125`):** If a player repeatedly finishes rounds with Jacks and their cumulative score **exceeds `-125` into negative territory** (`score < -125`), that player **automatically wins the match immediately**.
+### Match End Thresholds (`±125`)
+* **Loss (`> +125`):** As soon as any player's cumulative match score **exceeds `+125`** (`score > 125`), the current match ends. Each player who exceeded `+125` receives **`+1` loss point** in the table's overall standings; players who stayed `<= 125` receive `0`.
+* **Instant Negative Win (`< -125`):** If a player repeatedly finishes rounds with Jacks and their cumulative match score **exceeds `-125` into negative territory** (`score < -125`), that player **automatically wins the match immediately** (`0` loss points added to the winner; every other player at the table receives **`+1` loss point**).
+
+---
+
+## 8. Endless Table Session & Overall Table Standings
+
+A **Street Bridge** table runs as a **continuous (endless) session** organized into three nested levels:
+
+```text
+Table Session (endless until a player leaves)
+ └── Match / Game (plays until someone crosses +125 or -125)
+      └── Round (plays until empty hand, "Bridge!", or deck exhaustion)
+```
+
+* **Table Loss Counter (`tableLosses`):** Across matches at the same table, each player tracks a cumulative **loss counter** (not a win counter). For example, a scoreboard of `Player A: 7 | Player B: 11` means Player A has lost 7 matches and Player B has lost 11 matches (lower is better).
+* **Continuing After a Match:** When a match finishes, the match summary and updated `tableLosses` standings are shown, every player's **match score resets to `0`**, and players can immediately continue into the next match at the same table indefinitely.
+* **Ending the Table Session:** The table session ends when a player leaves/forfeits the table, at which point the session summary and overall `tableLosses` standings are recorded in match history.
