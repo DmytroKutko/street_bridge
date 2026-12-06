@@ -96,8 +96,8 @@ All AI agent rules and workflows are routed from [`AGENTS.md`](AGENTS.md) (with 
 
 ```text
 skills/
-├── project/    # Shared project-wide guidelines (design system, architecture, Flame, Supabase, QA)
-└── personal/   # Individual developer workflow habits (Git workflow, code review, local tooling)
+├── project/    # Shared project-wide guidelines (design system, architecture, Flame, Supabase, dependencies)
+└── personal/   # Developer workflow skills (dev pipeline, subagents, emulators/profiling, Git, code review, Penpot MCP)
 ```
 
 > **Why is `skills/` open and tracked in Git?**

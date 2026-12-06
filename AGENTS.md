@@ -13,13 +13,12 @@ This file is the single source of truth for all AI coding agents working on the 
 
 ## 2. Core Rules
 
-1. **Strict English-Only Repository:**
-   * All files tracked in this repository — code, comments, commit messages, PR titles, documentation, skills, design labels, and UI strings — **must be written strictly in English**.
-   * Conversations with the user may happen in another language, but repository artifacts must remain English-only until multi-language localization is explicitly requested.
+1. **Development Pipeline & Orchestration:**
+   * Follow [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) for every change task: present an execution plan and wait for user confirmation before editing files, branch from `develop`, execute solo or with up to 3 parallel workers (`worker-coder` / `worker-lite` / `worker-docs` per [`skills/personal/subagents.md`](skills/personal/subagents.md)), pass all automated quality gates, run `--profile` manual QA + post-QA log & performance audits for runtime/UI changes, and confirm before opening a PR.
 2. **Git Workflow (`main` + `develop` + `feature/*` / `bug/*`):**
    * Never commit directly to `main` or `develop`.
    * Create working branches from `develop` using `feature/*` or `bug/*` prefixes and merge via GitHub Pull Request into `develop`.
-   * Read `skills/personal/git-workflow.md` before performing Git operations.
+   * Read [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) before performing Git operations.
 3. **Stay Strictly in Scope:**
    * Implement only the requested stage or task. Do not jump ahead into unrequested features, architecture layers, or UI code.
 4. **Zero Harness Zoo:**
@@ -36,12 +35,17 @@ Read the relevant skill file **before** starting work in that area:
 
 | Task / Area | Skill File |
 | --- | --- |
-| Flutter Clean Architecture, naming, DI, Single-State BLoC, errors, flavors, testing | [`skills/project/architecture.md`](skills/project/architecture.md) |
+| Design system tokens, typography, procedural cards, breakpoints, Penpot handoff | [`skills/project/design-system.md`](skills/project/design-system.md) |
+| Flutter Clean Architecture, UI decomposition, DI, Single-State BLoC, `bloc_concurrency`, `UseCase`, `ComputeRunner`, reactive preferences, comments, testing | [`skills/project/architecture.md`](skills/project/architecture.md) |
 | Flame game loop, `flame_bloc`, animations, audio, overlays, FPS, `flame_test` | [`skills/project/flame-engine.md`](skills/project/flame-engine.md) |
 | Supabase TypeScript backend, Edge Functions, Postgres migrations, RLS, `game_rules` | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
+| End-to-end Orchestrator development pipeline (plan, execute, verify, `--profile` QA, PR) | [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) |
+| Subagent worker roles (`worker-coder`, `worker-lite`, `worker-docs`), solo vs. delegation, cost/parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |
+| Target selection (Phone/Tablet AVD, Chrome, Linux), `--profile` launch, `logcat` & `dumpsys gfxinfo` | [`skills/personal/my-emulator.md`](skills/personal/my-emulator.md) |
+| Root-cause debugging & runtime triage protocol | [`skills/personal/debugging.md`](skills/personal/debugging.md) |
 | Git branching, Conventional Commits, PRs, tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
-| Pre-commit and Pull Request self-review | [`skills/personal/code-review.md`](skills/personal/code-review.md) |
+| Pre-commit and Pull Request self-review checklist | [`skills/personal/code-review.md`](skills/personal/code-review.md) |
 | Penpot MCP server connection & canvas automation | [`skills/personal/penpot-mcp.md`](skills/personal/penpot-mcp.md) |
 
-*(Additional project-wide skills under `skills/project/` — design system and QA smoke runner — will be registered here as their stages are implemented.)*
+*(The automated QA smoke-runner skill under `skills/project/` will be added when the smoke-testing stage is implemented.)*

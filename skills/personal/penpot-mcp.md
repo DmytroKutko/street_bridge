@@ -1,6 +1,6 @@
 # Skill: Penpot MCP (Base Setup & Connection)
 
-> **Scope:** Operational workflow for connecting to and interacting with Penpot through the `penpot` MCP server. Visual design tokens, component guidelines, and screen specifications will be defined separately in `skills/project/design-system.md`.
+> **Scope:** Operational workflow for connecting to and interacting with Penpot through the `penpot` MCP server. Visual design tokens, component guidelines, and screen specifications are defined separately in `skills/project/design-system.md`.
 
 ## 1. Prerequisites & Health Check
 
@@ -36,9 +36,8 @@ Before calling any `penpot` MCP tool:
    * For Flex Layout boards (`board.flex`), use `board.appendChild(shape)` in visual order.
 3. **Use `resize(width, height)` for dimensions:** `width` and `height` are read-only; for `Text` elements, adjust `fontSize` rather than `resize()`.
 4. **Avoid duplicate output:** Never `console.log()` data that you also `return` from `execute_code`.
-5. **English-only design artifacts:** All page names, board names, layer names, and UI copy created in Penpot must be strictly in English.
-6. **Use nested Boards for cards and panels:** Always place card/panel contents inside a nested `Board` (and call `bringToFront()` on foreground overlays) so background shapes never occlude child text or icons.
-7. **Always visually verify via `export_shape`:** After creating or modifying boards, export PNG previews and inspect them to catch alignment, spacing, or z-order issues before handing off.
+5. **Use nested Boards for cards and panels:** Always place card/panel contents inside a nested `Board` (and call `bringToFront()` on foreground overlays) so background shapes never occlude child text or icons.
+6. **Always visually verify via `export_shape`:** After creating or modifying boards, export PNG previews and inspect them to catch alignment, spacing, or z-order issues before handing off.
 
 ## 4. Canvas Architecture (Single-Page Category & Screen Layers)
 
