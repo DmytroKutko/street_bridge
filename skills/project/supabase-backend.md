@@ -93,10 +93,10 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 
 ## 5. Strict TypeScript, File Sizes, Comments & Verification
 
-* **Deno 2 Toolchain (`supabase/functions/deno.json`):** enforces `strict: true`, `noUncheckedIndexedAccess: true`, `deno lint` (forbids explicit `any` and unused symbols), and `deno fmt`.
-* **Decomposition & File Sizes:** Keep `index.ts` thin (`<= 150` lines) and split domain/data/rules modules before exceeding `300–400` lines.
+* **Deno 2 Workspace (`supabase/functions/deno.json`):** enforces `strict: true`, `noUncheckedIndexedAccess: true`, `deno lint` (forbids explicit `any` and unused symbols), and `deno fmt`. Every Edge Function folder (`<name>/deno.json`) MUST be registered in the root `"workspace"` array (verified automatically by `./scripts/verify-backend.sh`) so all functions inherit strict `compilerOptions` and share `supabase/functions/deno.lock`.
+* **Decomposition & File Sizes:** Keep `index.ts` thin (`<= 150` lines, hard limit) and split domain/data/rules modules before exceeding `300` lines (soft warning) / `400` lines (hard limit; `database.types.ts` and `*_test.ts` exempt) — enforced automatically by `./scripts/verify-backend.sh`.
 * **Comments ("Why, Not What"):** Write concise JSDoc on `_shared/` contracts, `domain/` interfaces, and non-obvious game rules; inline `//` comments explain **why** (concurrency locks, RLS invariants, edge cases), never obvious syntax.
-* **Verification Gate:** Run **`./scripts/verify-backend.sh`** (`deno fmt --check`, `deno lint`, `deno check`, `deno test`) locally (when Deno is installed) and automatically via the GitHub Actions `verify-backend` job on every PR.
+* **Verification Gate:** Run **`./scripts/verify-backend.sh`** (`deno fmt --check`, `deno lint`, TS file-size guard, workspace-enforced `deno check`, `deno test`) locally and automatically via the GitHub Actions `verify-backend` job on every PR.
 
 ---
 
@@ -123,6 +123,6 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 5. **No `user_metadata` in authorization:** Never base RLS or server authz on user-editable `user_metadata`; use verified DB tables, `app_metadata`, or verified JWT claims.
 6. **Least-privilege views & functions:** Use `WITH (security_invoker = true)` on views. Avoid `SECURITY DEFINER` in `public`; if strictly required, place it in a private schema with explicit caller authorization checks.
 7. **Key hygiene:** Flutter clients ONLY ever use `SUPABASE_PUBLISHABLE_KEY`. NEVER expose `service_role` or secret keys in client `.env*`, Dart code, or logs.
-8. **Firebase Auth ↔ Supabase JWT:** Configure Supabase Third-Party Auth (Firebase JWT) so RLS and Edge Functions authorize against the verified Firebase user ID.
+8. **Firebase Anonymous Auth ↔ Supabase JWT (MVP):** Initial MVP signs clients in via **Firebase Anonymous Auth** (`signInAnonymously()`) with an auto-assigned `Guest_XXXX` display nickname (4 random digits; full account registration, editable nicknames, and custom avatars are post-MVP). Configure Supabase Third-Party Auth (Firebase JWT) so Postgres RLS (`(select auth.uid())`) and Edge Functions always authorize against the verified Firebase UID.
 9. **Pinned imports:** Pin JSR/NPM versions in every `deno.json` and commit lockfiles.
 10. **Run advisors before shipping:** Run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`) after every schema/RLS change.

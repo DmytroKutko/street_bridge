@@ -15,7 +15,7 @@ features/game/
 ├── domain/
 │   ├── entities/          # Card, Hand, TableState, MatchState
 │   ├── rules/             # Pure Dart Street Bridge rules (deck, validator, scoring, turn, bot)
-│   └── usecases/          # PlayCardUseCase, DrawCardUseCase, RequestBotMoveUseCase, ...
+│   └── usecases/          # PlayTurnUseCase (PlayTurnCommand), DrawCardUseCase, PassTurnUseCase, RequestBotMoveUseCase, ...
 └── presentation/
     ├── bloc/              # GameBloc (Single State + Freezed) — coordinates rules, bot, and Supabase Realtime
     ├── screens/           # GameScreen (hosts GameWidget + Flame overlays + HUD)
@@ -37,7 +37,7 @@ features/game/
 Use **`flame_bloc`** as the official bridge between `GameBloc` and the Flame component tree:
 
 * Wrap or connect `GameBloc` via `FlameBlocProvider` / `FlameMultiBlocProvider` (passing the existing `GameBloc` created by `BlocProvider` on `GameScreen` via `FlameBlocProvider.value`).
-* Components react to state changes using `FlameBlocListenable` or `FlameBlocReader` with explicit `listenWhen` filters so components only react to relevant slices of `GameState` (e.g., hand changed, trick played, turn switched).
+* Components react to state changes using `FlameBlocListenable` or `FlameBlocReader` with explicit `listenWhen` filters so components only react to relevant slices of `GameState` (e.g., hand changed, draft sequence updated, turn played / discard pile updated, turn switched).
 * User interactions inside Flame (tapping/dragging a card) dispatch `GameEvent`s to `GameBloc` — components do not mutate authoritative game state directly.
 
 ---
@@ -69,7 +69,7 @@ Choose the lightest appropriate tool for each animation type:
    * **`flame_lottie` (`lottie`):** linear timeline vector effects (confetti bursts, badge unlocks).
 3. **Sound Effects & Music (`flame_audio`):**
    * Preload frequently played SFX (`FlameAudio.audioCache.loadAll(...)`) on game load (card deal, flip, play, invalid move, win/lose chimes) to eliminate first-play latency.
-   * Respect user sound/music preferences stored via `SharedPreferences` and pause background audio cleanly when the app goes to background (`AppLifecycleState.paused`).
+   * Respect user sound/music preferences stored in `ReactivePreferences` (passed through an injected audio/settings service or `GameBloc` — never access storage directly inside Flame components) and pause background audio cleanly when the app goes to background (`AppLifecycleState.paused`).
 
 ---
 
@@ -77,7 +77,7 @@ Choose the lightest appropriate tool for each animation type:
 
 * Always reference asset paths through generated **`flutter_gen`** accessors (`Assets.images...`, `Assets.icons...`, `Assets.audio...`, `Assets.animations...`) rather than hardcoded string paths.
 * Remember Flame's default asset prefix behavior (`assets/images/` for `images`, `assets/audio/` for `FlameAudio`): configure prefixes consistently in `StreetBridgeGame.onLoad()` so `flutter_gen` paths match without double-prefixing.
-* Render playing cards **procedurally** per `skills/project/design-system.md` (`120 × 164` aspect ratio, `#F8F6F0` face, `Roboto` Bold corner ranks, 4 shared suit SVGs, plus `card_back.png` and `card_deck.png`) instead of loading 52 per-card bitmap textures.
+* Render the 36-card Street Bridge deck (`6–A`) **procedurally** per `skills/project/design-system.md` and `docs/game-rules.md` (`120 × 164` aspect ratio, `#F8F6F0` face, `Roboto` Bold corner ranks, 4 shared suit SVGs, sequence order badges `1, 2, 3...` on selected cards, plus `card_back.png` and `card_deck.png`) instead of loading per-card bitmap textures.
 
 ---
 

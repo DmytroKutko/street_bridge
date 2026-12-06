@@ -12,8 +12,8 @@ Read this skill alongside `skills/personal/dev-pipeline.md` before spawning suba
 | --- | --- | --- | --- | --- |
 | **Orchestrator** | Main conversation agent | Primary balanced reasoning model | Full | Planning, user gates, Git branching/PRs, risk assessment, task decomposition, shared/generated files, final review & performance sign-off |
 | **`worker-coder`** | `define_subagent` (`EnableWriteTools: true`) | `Model: "inherit"` (exact model & effort as Orchestrator) | Assigned source & test files only | Feature implementation (Flutter/Flame/Supabase), Clean Architecture logic, unit/BLoC/Flame/widget tests, complex refactors, fixing crashes/jank found in profile logs |
-| **`worker-lite`** | `define_subagent` (`EnableWriteTools: true` for shell/CLI ops, strict no-file-edit prompt) or `research` (for pure read-only lookups) | `Model: "flash_lite"` | Shell/CLI only — **NEVER edits repository files** | Targeted codebase/skills/docs research, booting emulators, running `build_runner` / `--profile` builds / `flutter analyze` / `flutter test`, UI-tree inspection, crunching `logcat` & `dumpsys gfxinfo` into compact summaries |
-| **`worker-docs`** | `define_subagent` (`EnableWriteTools: true`) | `Model: "flash"` | Assigned docs, translations & low-risk boilerplate files only | Documentation (`README.md`, `skills/*.md`, `DESIGN.md`), `assets/translations/en.json` entries, Effective Dart `///` doc comments, and strictly low-risk mechanical routine (simple DTOs, mappers, static test fixtures) |
+| **`worker-lite`** | `define_subagent` (`EnableWriteTools: true` for shell/CLI ops, strict no-file-edit prompt) or `research` (for pure read-only lookups) | `Model: "flash_lite"` | Shell/CLI only — **NEVER edits repository files** | Targeted codebase/skills/docs research, booting emulators, running `build_runner` / `--profile` builds / `./scripts/verify.sh` / `./scripts/verify-backend.sh`, UI-tree inspection, crunching `logcat` & `dumpsys gfxinfo` into compact summaries |
+| **`worker-docs`** | `define_subagent` (`EnableWriteTools: true`) | `Model: "flash"` | Assigned docs, translations & low-risk boilerplate files only | Documentation (`README.md`, `skills/*.md`, `design/DESIGN.md`, `docs/`), `assets/translations/en.json` entries, Effective Dart `///` doc comments, and strictly low-risk mechanical routine (simple DTOs, mappers, static test fixtures) |
 
 > **Why this 3-tier model split saves cost without hurting quality:**
 > * **`worker-lite` (`flash_lite`)** absorbs noisy 20k–50k token discovery outputs (grep results, build logs, `logcat`, `dumpsys gfxinfo`) on the cheapest tier and hands the Orchestrator a compact summary, preventing permanent context bloat.
@@ -33,10 +33,10 @@ Do **not** spawn subagents reflexively — every subagent has startup token over
 * **Delegate to `worker-lite` (`flash_lite`):**
   * Searching multiple files, skills, symbols, or external docs
   * Booting/checking Android emulators or Chrome/Linux targets
-  * Running `build_runner`, `--profile` builds, `flutter analyze`, `flutter test`
+  * Running `build_runner`, `--profile` builds, `./scripts/verify.sh`, and `./scripts/verify-backend.sh`
   * Summarizing verbose `flutter` session logs, `adb logcat`, `dumpsys gfxinfo`, or `android layout` snapshots
 * **Delegate to `worker-docs` (`flash`) — WITH Orchestrator Risk Check:**
-  * Updating Markdown documentation (`README.md`, `skills/`, `DESIGN.md`, `docs/`)
+  * Updating Markdown documentation (`README.md`, `skills/`, `design/DESIGN.md`, `docs/`)
   * Adding/updating localization keys (`assets/translations/en.json`) or `///` Dartdoc comments
   * Mechanical, low-risk boilerplate (simple DTO classes, static test fixtures)
   * **Escalation Rule:** The Orchestrator MUST assess complexity first. If a "routine" edit touches business rules, state transitions, BLoC concurrency, Flame rendering, DI/router wiring, or security/RLS, route it to **`worker-coder`** instead of `worker-docs`.
@@ -83,7 +83,7 @@ Read AGENTS.md and the relevant files in skills/project/ before editing code.
 Modify ONLY the files/directories explicitly assigned in your task prompt.
 Never edit shared central files (pubspec.yaml, router, DI config, AGENTS.md) unless explicitly instructed.
 Never run git commit, git push, or open PRs.
-After editing, verify your slice (targeted flutter analyze / flutter test) and return a concise summary of changed files, behavior, and any wiring needed in shared files.
+After editing, verify your slice (targeted `./scripts/verify.sh` / `./scripts/verify-backend.sh` or scoped tests) and return a concise summary of changed files, behavior, and any wiring needed in shared files.
 ```
 
 ### `worker-lite` System Prompt Baseline

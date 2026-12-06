@@ -9,7 +9,7 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 * [ ] `dart run build_runner build --delete-conflicting-outputs` was run if `@freezed`, `@JsonSerializable`, `@injectable`, Drift tables, `envied`, or `assets/` changed, and generated files are up to date.
 * [ ] `./scripts/verify.sh` passes cleanly (`dart format`, `flutter analyze` = **0 issues**, `./scripts/check-file-sizes.sh` = **0 hard violations**, `flutter test` = **100% pass**).
 * [ ] New logic, BLoCs (`bloc_concurrency` edge cases), UseCases, rules, and components follow `skills/project/testing.md`.
-* [ ] If `supabase/` changed: `./scripts/verify-backend.sh` passes (`deno fmt --check`, `deno lint` with zero `any`, `deno check`, `deno test`), SQL migrations are valid, and `npx --yes supabase db advisors` (or MCP `get_advisors`) reports no unresolved issues.
+* [ ] If `supabase/` changed: `./scripts/verify-backend.sh` passes (`deno fmt --check`, `deno lint` with zero `any`, TS file-size guard, workspace-enforced `deno check`, `deno test`), SQL migrations are valid, and `npx --yes supabase db advisors` (or MCP `get_advisors`) reports no unresolved issues.
 
 ---
 
