@@ -36,7 +36,8 @@ Read the relevant skill file **before** starting work in that area:
 | Task / Area | Skill File |
 | --- | --- |
 | Design system tokens, typography, procedural cards, breakpoints, Penpot handoff | [`skills/project/design-system.md`](skills/project/design-system.md) |
-| Flutter Clean Architecture, UI decomposition, DI, Single-State BLoC, `bloc_concurrency`, `UseCase`, `ComputeRunner`, reactive preferences, comments, testing | [`skills/project/architecture.md`](skills/project/architecture.md) |
+| Flutter Clean Architecture, UI decomposition, DI, Single-State BLoC, `bloc_concurrency`, `UseCase`, `ComputeRunner`, reactive preferences, comments | [`skills/project/architecture.md`](skills/project/architecture.md) |
+| Testing structure, `mocktail`, `bloc_test` concurrency checks, Drift in-memory, `flame_test`, `alchemist` goldens | [`skills/project/testing.md`](skills/project/testing.md) |
 | Flame game loop, `flame_bloc`, animations, audio, overlays, FPS, `flame_test` | [`skills/project/flame-engine.md`](skills/project/flame-engine.md) |
 | Supabase TypeScript backend, Edge Functions, Postgres migrations, RLS, `game_rules` | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |

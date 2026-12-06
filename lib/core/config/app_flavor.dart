@@ -24,9 +24,7 @@ class AppConfig {
       'SUPABASE_PUBLISHABLE_KEY',
     );
 
-    final defaultDevSupabaseUrl = flavor.isDev
-        ? 'http://127.0.0.1:54321'
-        : '';
+    final defaultDevSupabaseUrl = flavor.isDev ? 'http://127.0.0.1:54321' : '';
 
     return AppConfig(
       flavor: flavor,

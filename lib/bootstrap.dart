@@ -20,9 +20,6 @@ Future<void> bootstrap(AppFlavor flavor) async {
   }
 
   runApp(
-    StreetBridgeApp(
-      config: config,
-      healthCheckFetcher: healthCheckFetcher,
-    ),
+    StreetBridgeApp(config: config, healthCheckFetcher: healthCheckFetcher),
   );
 }

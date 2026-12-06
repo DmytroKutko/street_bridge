@@ -64,11 +64,13 @@ Before asking the user to test on a device or open a PR, verify all applicable c
    ```bash
    dart run build_runner build --delete-conflicting-outputs
    ```
-2. **Static Analysis:** `flutter analyze` → **0 issues**.
-3. **File Size & Decomposition Check:** `./scripts/check-file-sizes.sh` → **0 hard violations**.
-4. **Automated Tests:** `flutter test` → **100% pass** (add/update unit, BLoC, Flame, or widget tests for new behavior).
-5. **Backend Verification (if `supabase/` changed):** verify migrations, Deno/TypeScript checks, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
-6. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
+2. **Unified Local Verification Gate (1 command via `worker-lite`):**
+   ```bash
+   ./scripts/verify.sh
+   ```
+   Runs `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` (**0 issues**), `./scripts/check-file-sizes.sh` (**0 hard violations**), and `flutter test` (**100% pass**).
+3. **Backend Verification (if `supabase/` changed):** verify migrations, Deno/TypeScript checks, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
+4. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
 
 ---
 
