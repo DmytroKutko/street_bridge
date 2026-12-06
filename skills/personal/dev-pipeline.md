@@ -111,13 +111,17 @@ Once the user finishes manual testing (keeping the emulator open):
 
 ---
 
-## Stage 7: PR Confirmation & Creation
+## Stage 7: PR Confirmation, Creation & CI Watch
 
 1. **Ask Confirmation:** Report the clean verification and performance summary, and ask the user whether to create the Pull Request.
 2. **Create PR (on confirmation):**
    * Commit cleanly using Conventional Commits (`skills/personal/git-workflow.md`), push the branch, and open a Pull Request into `develop` with `--assignee @me`.
    * Write a concise PR description containing strictly the implemented changes and concrete verification results.
    * Share the direct PR link and leave the PR open for the user to review and merge.
+3. **Wait for GitHub Actions CI (`gh pr checks <pr> --watch --interval 5`):**
+   * Immediately after creating (or pushing to) the PR, watch all required CI checks until completion (run in background or via `worker-lite`).
+   * **All green:** report the passing CI status so the user knows the PR is ready for review & merge.
+   * **Any failure:** fetch the failed step logs (`gh run view <run_id> --log-failed`), diagnose the exact root cause, report what failed clearly to the user, and **ask confirmation to apply the fix** (once confirmed, fix → re-verify locally → push → re-watch CI until green).
 
 ---
 
