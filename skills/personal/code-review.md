@@ -9,7 +9,7 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 * [ ] `dart run build_runner build --delete-conflicting-outputs` was run if `@freezed`, `@JsonSerializable`, `@injectable`, Drift tables, `envied`, or `assets/` changed, and generated files are up to date.
 * [ ] `./scripts/verify.sh` passes cleanly (`dart format`, `flutter analyze` = **0 issues**, `./scripts/check-file-sizes.sh` = **0 hard violations**, `flutter test` = **100% pass**).
 * [ ] New logic, BLoCs (`bloc_concurrency` edge cases), UseCases, rules, and components follow `skills/project/testing.md`.
-* [ ] If `supabase/` changed: SQL migrations are valid, Deno/TypeScript code type-checks cleanly, and `npx --yes supabase db advisors` (or MCP `get_advisors`) reports no unresolved security/performance issues.
+* [ ] If `supabase/` changed: `./scripts/verify-backend.sh` passes (`deno fmt --check`, `deno lint` with zero `any`, `deno check`, `deno test`), SQL migrations are valid, and `npx --yes supabase db advisors` (or MCP `get_advisors`) reports no unresolved issues.
 
 ---
 
@@ -50,6 +50,8 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 
 ## 5. Backend Security & Rule Parity (When `supabase/` Changes)
 
+* [ ] Edge Functions validate all inputs with **Zod**, group domain routes in **Hono** Fat Functions (`tables/`, `game/`), return typed `Result<T, E>` from pure `domain/` UseCases, and enforce optimistic concurrency (`state_version` + `move_id` idempotency) for gameplay mutations.
+* [ ] Hidden match state (`draw_deck`, opponents' hands) stays in RLS-locked private tables (`match_private_states`) with zero client `SELECT` access; clients receive sanitized per-player views only.
 * [ ] RLS is enabled on every `public` table, policies target explicit roles (`TO authenticated` / `TO anon`), `UPDATE` policies include both `USING` and `WITH CHECK`, and authorization never relies on `user_metadata`.
 * [ ] No `service_role` or secret backend keys appear in client `.env*` files, Dart code, or logs.
 * [ ] Any Street Bridge game rule change keeps `supabase/functions/_shared/game_rules/` and `lib/features/game/domain/rules/` in parity with matching tests.

@@ -69,7 +69,7 @@ Before asking the user to test on a device or open a PR, verify all applicable c
    ./scripts/verify.sh
    ```
    Runs `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` (**0 issues**), `./scripts/check-file-sizes.sh` (**0 hard violations**), and `flutter test` (**100% pass**).
-3. **Backend Verification (if `supabase/` changed):** verify migrations, Deno/TypeScript checks, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
+3. **Backend Verification (if `supabase/` changed):** run `./scripts/verify-backend.sh` (`deno fmt --check`, `deno lint`, `deno check`, `deno test`), verify migrations, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
 4. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
 
 ---

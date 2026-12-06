@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Format, Analyze, Size Guard & Test
+  verify-flutter:
+    name: Flutter — Format, Analyze, Size Guard & Test
     runs-on: ubuntu-latest
 
     steps:
@@ -29,5 +29,21 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Run verification suite
+      - name: Run Flutter verification suite
         run: ./scripts/verify.sh
+
+  verify-backend:
+    name: Supabase Backend — Deno Format, Lint, Type Check & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run backend verification suite
+        run: ./scripts/verify-backend.sh
