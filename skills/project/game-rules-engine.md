@@ -1,0 +1,64 @@
+# Skill: Street Bridge Game Rules Engine & Multiplayer Parity
+
+This skill defines the engineering contracts, state-machine invariants, and Dart ↔ TypeScript parity rules for the **Street Bridge** rules engine.
+
+Read [`docs/game-rules.md`](../../docs/game-rules.md) alongside this skill before creating or modifying code in `lib/features/game/domain/rules/`, `GameBloc`, or `supabase/functions/_shared/game_rules/`.
+
+---
+
+## 1. Dual-Runtime Parity (`Dart` ↔ `TypeScript`)
+
+Street Bridge rules run in two pure-logic packages that MUST stay behaviorally identical:
+* **Flutter Client (Offline/Bot + instant local UI hints):** `lib/features/game/domain/rules/`
+* **Supabase Backend (Authoritative multiplayer validator):** `supabase/functions/_shared/game_rules/`
+
+### Parity Rules
+1. Both modules MUST remain **100% pure** (zero Flutter, Flame, Supabase, Deno HTTP, or database imports).
+2. Never use unseeded `Random()` / `Math.random()` inside rule reducers or shufflers — inject a **seeded PRNG** so shuffles, bot decisions, and bug reproductions are 100% deterministic.
+3. Maintain a single shared JSON test-vector suite (e.g., `supabase/functions/_shared/game_rules/test_vectors.json` or `docs/game-rules-vectors.json`) executed by **both** `flutter test` and Deno tests whenever any rule changes.
+4. Any rule change MUST update Dart, TypeScript, `docs/game-rules.md`, and the shared test vectors in the same PR.
+
+---
+
+## 2. Atomic Ordered-Sequence Turn Protocol
+
+Turns are NEVER transmitted card-by-card over the network. Instead, the client builds a local ordered draft and submits one atomic command:
+
+```text
+PlayTurnCommand {
+  cards: Card[],            // Ordered sequence [c1, c2, ...] matching UI badges 1, 2, 3...
+  declaredSuit?: Suit       // Required iff the final card in `cards` is a Jack (J)
+}
+```
+
+### Required Pure Engine Functions (Both Dart & TS)
+1. **`getSelectableNextCards(tableState, hand, draftCards)`** → returns the set of cards in `hand` that can legally be appended next to `draftCards` (powers instant 0 ms client highlighting and order badges `1, 2, 3...`).
+2. **`canCommitTurn(tableState, hand, draftCards, declaredSuit)`** → returns `true` iff `draftCards` forms a complete legal turn (rejects empty drafts, uncovered trailing `6`, or trailing `J` without `declaredSuit`).
+3. **`applyTurn(matchState, playerId, command)`** → validates full sequence, updates discard pile & `consecutiveSameRankCount`, applies draw/skip effects, performs deck reshuffles, checks round/match end conditions (`empty hand`, `Bridge!` 4-of-a-kind, total deck exhaustion, `±125` scoring), and returns the next immutable state + structured domain events.
+
+---
+
+## 3. Non-Negotiable Engine Invariants
+
+Every implementation and test suite MUST enforce these invariants:
+
+1. **36-Card Deck (`6`–`A`) & 5-Card Deal:** Never accidentally generate 52 cards (`2`–`5` excluded) or default to Contract Bridge trick-taking logic.
+2. **Uncovered `6` Lock:** `canCommitTurn` MUST return `false` while the trailing card is an uncovered `6` — even if the player's hand is now empty (cannot win on an uncovered `6`).
+3. **In-Turn Extra-Turn Loop (No Self-Skip):** Track accumulated skips per turn segment against `opponentsCount = playerCount - 1`:
+   * Whenever `segmentSkips >= opponentsCount` (via `7`s and/or `A`s), turn control loops back to the active player **inside the same draft sequence**, unlocking legal follow-up cards of any matching suit/rank (or `J`) in `getSelectableNextCards`.
+   * Overflowing skips (`segmentSkips > opponentsCount`) MUST NEVER skip the active player.
+4. **Penalty Draw Targeting:** All draw penalties from `7` (`+2 × k`) and `8` (`+1 × k`) go **strictly to the immediate left (next clockwise) player**, never distributed across skipped players.
+5. **Cross-Turn «Bridge!» Detection:** Persist `consecutiveSameRankCount` (and `lastDiscardRank`) in `RoundState` across turns — not just within a single turn — so 4 consecutive cards of the same rank across different players trigger immediate round end + score tally.
+6. **Zero Infinite Loops on Empty Deck:** Before every draw, if `drawDeck.isEmpty` and `discardPile.length > 1`, reshuffle `discardPile[0..length-2]` keeping the top card. If `drawDeck.isEmpty` and `discardPile.length <= 1`, terminate the round immediately and tally scores.
+7. **Symmetric `±125` Match Limits & Scoring:**
+   * Values: `6–9 = 0`, `10 = 10`, `Q = 10`, `K = 10`, `A = 15`, `J = 20`.
+   * Finishing a round on `n` Jacks subtracts `20 × n` from the finisher's score.
+   * Exact `+125` resets cumulative score to `0`; `score > 125` triggers match loss; `score < -125` triggers immediate match win.
+
+---
+
+## 4. Server-Authoritative Multiplayer & Hidden Information
+
+* In online matches, the **Supabase backend** holds the full deck and all players' hands.
+* Broadcast **sanitized per-player views** only: each client receives its own `hand` plus opponents' `cardCount` (NEVER opponents' hidden cards or draw-deck order).
+* The client uses `lib/features/game/domain/rules/` strictly for optimistic UI hints (`getSelectableNextCards`, `canCommitTurn`), while the backend validates and resolves every `PlayTurnCommand` authoritatively.

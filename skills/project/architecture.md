@@ -113,9 +113,9 @@ lib/
 
 ## 8. Game Rules Module (`features/game/domain/rules/`)
 
-Keep pure-Dart Street Bridge rules modular under `lib/features/game/domain/rules/` (`deck_rules.dart`, `move_validator.dart`, `scoring_rules.dart`, `turn_rules.dart`, `bot_strategy.dart`):
+Keep pure-Dart Street Bridge rules modular under `lib/features/game/domain/rules/` (`deck_rules.dart`, `sequence_validator.dart`, `turn_resolver.dart`, `scoring_rules.dart`, `bot_strategy.dart`) following `docs/game-rules.md` and `skills/project/game-rules-engine.md`:
 * **Offline / Bot:** executed locally via UseCases.
-* **Online Multiplayer:** local UX hints only; `supabase/functions/_shared/game_rules/` is authoritative (keep both in strict parity).
+* **Online Multiplayer:** local UX hints only (`getSelectableNextCards`, `canCommitTurn`); `supabase/functions/_shared/game_rules/` is authoritative (keep both in strict parity).
 
 ---
 

@@ -56,7 +56,7 @@ supabase/
 
 Because **Street Bridge** rules can grow across card effects, scoring variants, and turn mechanics, the server rules live in a **dedicated, clearly visible, modular package**: `supabase/functions/_shared/game_rules/`.
 
-* **Single source of truth for multiplayer:** All online table/match Edge Functions import rule logic exclusively through `supabase/functions/_shared/game_rules/index.ts`. Never scatter game-rule conditionals inside transport handlers or SQL triggers.
+* **Single source of truth for multiplayer:** All online table/match Edge Functions import rule logic exclusively through `supabase/functions/_shared/game_rules/index.ts`, implementing `docs/game-rules.md` and the invariants in `skills/project/game-rules-engine.md`. Never scatter game-rule conditionals inside transport handlers or SQL triggers.
 * **Pure & modular:** Keep `game_rules/` 100% pure TypeScript with zero I/O or database dependencies. Split new rule areas into focused modules (`deck.ts`, `validator.ts`, `scoring.ts`, `turns.ts`, `special_cards.ts`, `bot.ts`) as complexity grows.
 * **Parity with Flutter client (`lib/features/game/domain/rules/`):**
   * Offline / bot-only play runs locally via Flutter's `lib/features/game/domain/rules/`.

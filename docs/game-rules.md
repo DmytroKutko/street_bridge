@@ -1,0 +1,105 @@
+# Street Bridge — Official Game Rules Specification
+
+This document is the authoritative rules specification for **Street Bridge** (classic 36-card Street Bridge / "Bridge"), shared by the Flutter client (`lib/features/game/domain/rules/`) and the Supabase backend (`supabase/functions/_shared/game_rules/`).
+
+---
+
+## 1. Deck, Players & Setup
+
+* **Deck:** **36 cards** — ranks `6, 7, 8, 9, 10, J, Q, K, A` across 4 suits (`♠` Spades, `♥` Hearts, `♦` Diamonds, `♣` Clubs).
+* **Players:** **2 to 4 players**, seated in **clockwise** order (the next player is always the immediate neighbor to the **left**).
+* **Initial Deal:** Each player receives **5 cards** at the start of every round.
+* **Starting Discard Card:** Flip 1 card face-up from the draw deck to start the discard pile. Its suit and rank establish the initial `activeSuit` and `topRank` (the initial flipped card does not trigger an opening penalty).
+
+---
+
+## 2. Turn Flow & Atomic Ordered-Sequence Moves
+
+A player's turn is constructed locally as an **ordered sequence of cards** (`cards: [c1, c2, ...]`) with optional `declaredSuit` (when ending on a Jack) and submitted **atomically** in a single move command.
+
+* On the UI, each selected card lifts and displays its sequence badge (`1`, `2`, `3`, ...), while all legal next cards in the player's hand highlight immediately.
+
+### 2.1 Base Legal Move Rules
+1. **First card of a turn** must satisfy at least one condition:
+   * Matches the current **`activeSuit`**, OR
+   * Matches the **`topRank`** of the discard pile, OR
+   * Is a **Jack (`J`)** (wild — playable on any card regardless of suit or rank).
+2. **Same-rank chaining:** After playing any non-`6` card, the player may chain additional cards of the **same rank** in the same turn (e.g., `9♠ → 9♥ → 9♦`).
+3. **Covering a `6`:**
+   * A `6` **MUST be covered** within the same turn before ending the turn (or winning the round).
+   * Valid covering cards on top of a `6`: another `6` (chaining, leaving the final `6` to be covered), any card of the **same suit** as the top `6`, or a **Jack (`J`)**.
+   * After covering a `6` with another rank (e.g., `6♠ → 9♠`), normal chaining rules apply to the covering card (`9♥`, etc.).
+   * If a player has an uncovered `6` and no valid covering card in hand, they **must draw from the deck** until they can cover it (or until deck exhaustion ends the round; see Section 5).
+   * A player **cannot finish/win a round** by playing an uncovered `6` as their last card — they must draw and cover it first.
+4. **In-Turn Extra-Turn Chaining (Multi-`7` / Multi-`A` Loop):**
+   * Let `opponentsCount = playerCount - 1`.
+   * Whenever a player accumulates **`skips >= opponentsCount`** from `7`s and/or `A`s in the current turn segment (for example: `2` Sevens or `2` Aces against `2` opponents, or `1` Seven / `1` Ace in a 2-player game), all opponents skip and **the turn loops back to the active player within the same atomic turn**.
+   * Looping back unlocks playing any legal card matching the current top card's suit/rank (or a Jack) right inside the same move array (for example: `[7♠, 7♥, A♥, A♦, 9♦]`).
+   * **No self-skip:** Playing more skips than opponents (e.g., `3` Sevens against `2` opponents) NEVER skips the active player — turn control still returns to the active player.
+
+---
+
+## 3. Card Effects
+
+| Rank | Special Effect | Multi-Card / Stacking Behavior |
+| --- | --- | --- |
+| **`6`** | Must be covered (same suit, another `6`, or `J`) before ending turn or winning | Multiple `6`s may chain; final `6` must be covered |
+| **`7`** | Does not need to be covered. Next clockwise player (immediate left) **draws 2 cards** AND skips turn | For `k` Sevens: immediate left neighbor receives **all `2 × k` penalty cards** (draws are NOT split across players); `k` players skip clockwise. If `k >= opponentsCount`, turn loops back to active player (no self-skip) |
+| **`8`** | Immediate left neighbor **draws 1 card** and **still takes their turn** (does not skip) | For `k` Eights: immediate left neighbor draws **`k` cards** and plays their turn |
+| **`9`** | Neutral | Same-rank chaining allowed |
+| **`10`** | Neutral | Same-rank chaining allowed |
+| **`J`** | **Wild / Suit Change:** playable on any card; player selects the new `activeSuit` | Single or multiple Jacks allowed; player declares `activeSuit` once for the final Jack |
+| **`Q`** | Neutral | Same-rank chaining allowed |
+| **`K`** | Neutral | Same-rank chaining allowed |
+| **`A`** | Next clockwise player **skips turn** (no draw) | For `k` Aces: `k` players skip clockwise. If `k >= opponentsCount`, turn loops back to active player (no self-skip) |
+
+> **Important:** All draw penalties from `7` (`+2 × k`) and `8` (`+1 × k`) apply **strictly to the immediate neighbor to the left** of the active player.
+
+---
+
+## 4. Drawing & Passing on a Normal Turn
+
+When the active player does not have an uncovered `6` and cannot (or chooses not to) play a card:
+* The player draws **1 card** from the draw deck (at most 1 voluntary draw per normal turn).
+* If the drawn card enables a legal play, the player may play it; otherwise, the player presses **Pass Turn** to end their turn without drawing any additional cards.
+* If the player chooses to pass immediately without playing, they are not required to keep drawing until finding a match.
+
+---
+
+## 5. Deck Exhaustion & Reshuffle
+
+1. **Standard Reshuffle:** Whenever a draw is required and the draw deck is empty, keep the **top card** on the discard pile, shuffle all remaining discard-pile cards to form a new draw deck, and continue drawing.
+2. **Total Exhaustion (Stalemate Corner Case):** If a draw is required, the draw deck is empty, and the discard pile contains `<= 1` card (all other cards are held in players' hands, so reshuffling yields `0` cards), **immediately end the current round** and tally penalty points for all players' remaining hands.
+
+---
+
+## 6. Round End Conditions
+
+A round ends immediately when **any** of the following occurs:
+
+1. **Empty Hand:** A player legally plays their last card (cannot be an uncovered `6`).
+2. **«Bridge!» (Four of a Kind in a Row):** **4 cards of the same rank** land **consecutively** on top of the discard pile — whether played by one player in a single turn or accumulated across consecutive turns by multiple players (e.g., Player A plays `[Q♠, Q♥]` and Player B follows with `[Q♦, Q♣]`). The round ends immediately and **all** players tally points for cards remaining in hand.
+3. **Total Deck Exhaustion:** No cards remain to draw or reshuffle when a draw is required (Section 5.2).
+
+---
+
+## 7. Scoring & Match Win / Loss Conditions (`±125`)
+
+At the end of every round, each player adds penalty points for cards still remaining in their hand:
+
+| Card Rank | Penalty Points |
+| --- | --- |
+| `6`, `7`, `8`, `9` | **0** |
+| `10` | **10** |
+| `Q` (Queen) | **10** |
+| `K` (King) | **10** |
+| `A` (Ace) | **15** |
+| `J` (Jack) | **20** |
+
+### Special Scoring Rules
+* **Jack Finish Bonus:** If a player ends the round by emptying their hand with **1 or more Jacks (`J`)** as their final played card(s), subtract **`20` points per final Jack** from that player's cumulative score (`-20` for 1 Jack, `-40` for 2 Jacks, etc.).
+* **Exact `+125` Reset:** If a player's cumulative score lands on **exact `+125`**, their score resets to **`0`**.
+
+### Match End Thresholds
+* **Loss (`> +125`):** As soon as any player's cumulative score **exceeds `+125`** (`score > 125`), the match ends. The player with the lowest cumulative score wins.
+* **Instant Negative Win (`< -125`):** If a player repeatedly finishes rounds with Jacks and their cumulative score **exceeds `-125` into negative territory** (`score < -125`), that player **automatically wins the match immediately**.
