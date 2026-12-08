@@ -1,3 +1,5 @@
+import 'package:street_bridge/core/config/firebase_config.dart';
+
 enum AppFlavor {
   dev,
   prod;
@@ -16,6 +18,7 @@ class AppConfig {
     required this.flavor,
     required this.supabaseUrl,
     required this.supabasePublishableKey,
+    this.firebaseConfig = const FirebaseConfig.empty(),
   });
 
   factory AppConfig.fromEnvironment(AppFlavor flavor) {
@@ -32,13 +35,17 @@ class AppConfig {
           ? definedSupabaseUrl
           : defaultDevSupabaseUrl,
       supabasePublishableKey: definedPublishableKey,
+      firebaseConfig: FirebaseConfig.fromEnvironment(),
     );
   }
 
   final AppFlavor flavor;
   final String supabaseUrl;
   final String supabasePublishableKey;
+  final FirebaseConfig firebaseConfig;
 
   bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+
+  bool get hasFirebaseConfig => firebaseConfig.hasConfigForCurrentPlatform;
 }

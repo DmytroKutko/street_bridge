@@ -118,7 +118,7 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 
 1. **RLS everywhere in `public`:** Enable Row Level Security (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY;`) on every table in `public` or any exposed schema.
 2. **Modern role targeting:** Use explicit `TO authenticated` / `TO anon` clauses — NEVER the deprecated `auth.role()`.
-3. **Authorization, not just authentication:** Combine `TO authenticated` with ownership/membership predicates (`(select auth.uid()) = user_id` or table participation).
+3. **Authorization, not just authentication:** Combine `TO authenticated` with ownership/membership predicates. Because Firebase Auth UIDs are non-UUID strings (`text`), store user IDs as **`text`** and match against **`(select auth.jwt() ->> 'sub') = user_id`** (never `auth.uid()`, which casts `sub` to `uuid` and fails on Firebase tokens).
 4. **Complete `UPDATE` policies:** Define both `USING` and `WITH CHECK` (plus a matching `SELECT` policy).
 5. **No `user_metadata` in authorization:** Never base RLS or server authz on user-editable `user_metadata`; use verified DB tables, `app_metadata`, or verified JWT claims.
 6. **Least-privilege views & functions:** Use `WITH (security_invoker = true)` on views. Avoid `SECURITY DEFINER` in `public`; if strictly required, place it in a private schema with explicit caller authorization checks.

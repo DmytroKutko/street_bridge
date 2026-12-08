@@ -1,17 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/network/health_check_service.dart';
+import 'package:street_bridge/core/widgets/smoke_status_sections.dart';
 
 class StreetBridgeApp extends StatelessWidget {
   const StreetBridgeApp({
     required this.config,
+    this.initialSession,
+    this.initialAuthError,
     this.healthCheckFetcher,
     super.key,
   });
 
   final AppConfig config;
+  final AnonymousSession? initialSession;
+  final String? initialAuthError;
   final HealthCheckFetcher? healthCheckFetcher;
 
   @override
@@ -22,26 +28,36 @@ class StreetBridgeApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: _DevSmokeHomePage(
+      home: _BackendSmokeHomePage(
         config: config,
+        initialSession: initialSession,
+        initialAuthError: initialAuthError,
         healthCheckFetcher: healthCheckFetcher,
       ),
     );
   }
 }
 
-/// Temporary starter screen used to verify client-to-Supabase connectivity.
-class _DevSmokeHomePage extends StatefulWidget {
-  const _DevSmokeHomePage({required this.config, this.healthCheckFetcher});
+/// Temporary starter screen used to verify Firebase Anonymous Auth and
+/// Supabase Edge Function connectivity before Stage 7/8 UI work.
+class _BackendSmokeHomePage extends StatefulWidget {
+  const _BackendSmokeHomePage({
+    required this.config,
+    this.initialSession,
+    this.initialAuthError,
+    this.healthCheckFetcher,
+  });
 
   final AppConfig config;
+  final AnonymousSession? initialSession;
+  final String? initialAuthError;
   final HealthCheckFetcher? healthCheckFetcher;
 
   @override
-  State<_DevSmokeHomePage> createState() => _DevSmokeHomePageState();
+  State<_BackendSmokeHomePage> createState() => _BackendSmokeHomePageState();
 }
 
-class _DevSmokeHomePageState extends State<_DevSmokeHomePage> {
+class _BackendSmokeHomePageState extends State<_BackendSmokeHomePage> {
   bool _isLoading = false;
   HealthStatus? _healthStatus;
   String? _errorMessage;
@@ -106,13 +122,28 @@ class _DevSmokeHomePageState extends State<_DevSmokeHomePage> {
                   const SizedBox(height: 4),
                   Text('Backend: ${widget.config.supabaseUrl}'),
                 ],
-                const SizedBox(height: 24),
-                _buildStatusSection(textTheme),
+                const SizedBox(height: 20),
+                SmokeAuthStatusSection(
+                  session: widget.initialSession,
+                  authError: widget.initialAuthError,
+                ),
+                const SizedBox(height: 20),
+                SmokeBackendStatusSection(
+                  hasFetcher: widget.healthCheckFetcher != null,
+                  isLoading: _isLoading,
+                  healthStatus: _healthStatus,
+                  errorMessage: _errorMessage,
+                ),
                 if (widget.healthCheckFetcher != null) ...[
                   const SizedBox(height: 20),
-                  FilledButton(
-                    onPressed: _isLoading ? null : _checkBackendHealth,
-                    child: const Text('Check Connection'),
+                  Semantics(
+                    identifier: 'smoke_check_connection_button',
+                    button: true,
+                    child: FilledButton(
+                      key: const ValueKey('smoke_check_connection_button'),
+                      onPressed: _isLoading ? null : _checkBackendHealth,
+                      child: const Text('Check Connection'),
+                    ),
                   ),
                 ],
               ],
@@ -120,47 +151,6 @@ class _DevSmokeHomePageState extends State<_DevSmokeHomePage> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildStatusSection(TextTheme textTheme) {
-    if (widget.healthCheckFetcher == null) {
-      return const Text(
-        'Supabase is not configured. Run with --dart-define-from-file=.env.dev to test backend connectivity.',
-        textAlign: TextAlign.center,
-      );
-    }
-
-    if (_isLoading) {
-      return const CircularProgressIndicator();
-    }
-
-    if (_errorMessage != null) {
-      return Text(
-        'Connection error: $_errorMessage',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
-      );
-    }
-
-    final status = _healthStatus;
-    if (status == null) {
-      return const Text('Waiting for backend check...');
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          status.message,
-          textAlign: TextAlign.center,
-          style: textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Text('Status: ${status.status} (${status.environment})'),
-        const SizedBox(height: 4),
-        Text('Timestamp: ${status.timestamp}', style: textTheme.bodySmall),
-      ],
     );
   }
 }
