@@ -1,0 +1,316 @@
+# Street Bridge — MVP Client Architecture, UI & Entities Specification
+
+This document is the authoritative functional and architectural specification for the **Street Bridge** Flutter + Flame client (`lib/`). It defines every MVP screen, modal, user flow, Flame canvas boundary, Clean Architecture feature module, `@freezed` entity, Single-State BLoC, UseCase, local storage table, localization namespace, and UI-tree `Semantics` identifier.
+
+> **Companion Specs:**
+> * Backend HTTP API, Entities & Realtime WebSockets: [`docs/mvp-backend-spec.md`](mvp-backend-spec.md)
+> * Street Bridge 36-Card Rules: [`docs/game-rules.md`](game-rules.md)
+> * Visual Tokens, Breakpoints & Procedural Cards: [`design/DESIGN.md`](../design/DESIGN.md) and [`skills/project/design-system.md`](../skills/project/design-system.md)
+> * Flutter & Flame Implementation Rules: [`skills/project/architecture.md`](../skills/project/architecture.md) and [`skills/project/flame-engine.md`](../skills/project/flame-engine.md)
+
+---
+
+## 1. Session Lifecycle & Platform Rules
+
+### 1.1 Fresh Anonymous Guest Identity on Cold Launch
+* **MVP Auth Rule:** Whenever the user launches the app from a cold start (or exits and reopens the app), the client MUST sign out any previous persisted Firebase anonymous user and call `FirebaseAuth.instance.signInAnonymously()` to create a **brand-new Firebase UID**.
+* Immediately after sign-in, the client calls `POST /functions/v1/profiles/ensure` to obtain a server-guaranteed unique 4-digit **`Guest_XXXX`** profile.
+* **In-Memory Survival During Brief Backgrounding / Network Drops:** While the app process remains alive (e.g., temporary Wi-Fi/cellular drop or briefly switching apps), the client keeps the current Firebase UID in memory so **short auto-reconnect (`< 15s`)** and **Main Menu manual Reconnect (`<= 120s`)** work seamlessly.
+* **Platform Safety Guards:**
+  * Android / iOS / Web: full Firebase Anonymous Auth + Analytics + Supabase Realtime.
+  * Crashlytics: enabled only on `!kIsWeb && (Android || iOS)`.
+  * Linux Desktop: Firebase Flutter SDKs are unsupported; guarded cleanly via `FirebaseConfig.isPlatformSupported` (for local UI layout preview only).
+  * Phone Portrait Lock: enforce `DeviceOrientation.portraitUp` when `shortestSide < 600 px`; allow free orientation on tablets and resizing on Web/Desktop.
+
+### 1.2 Screen Wake & Audio Lifecycle
+* Enable `wakelock_plus` while on `/table/:tableId` during an active/paused match; release on dispose or navigation to `/menu`.
+* Preload short SFX assets (`card_deal`, `card_play`, `card_draw`, `turn_bell`, `bridge_fanfare`, `invalid_move`, `invite_ping`, `match_win`, `match_lose`) via `FlameAudio.audioCache.loadAll(...)`.
+* **No background music in MVP.** Only a single **Sound Effects (SFX)** toggle exists in Options, persisted in `ReactivePreferences`.
+
+---
+
+## 2. Screen & Modal Functional Specification
+
+### 2.1 Route Map (`GoRouter` in `lib/core/router/app_router.dart`)
+
+| Route | Screen Widget | Purpose | Guards / Entry Behavior |
+| --- | --- | --- | --- |
+| `/splash` | `SplashScreen` | Cold-start auth, profile provisioning, SFX preload | Auto-redirects to `/menu` once `GuestProfile` is ensured and `presence:players` + `user:<uid>` connect |
+| `/menu` | `MainMenuScreen` | Midnight Club Main Menu + live Online status + contextual Reconnect | Listens globally for `invite_received` on `user:<uid>` |
+| `/table/:tableId` | `GameTableScreen` | Unified Flame Game Table canvas + Flutter overlays (Lobby, Active Match, Paused Match, Match Finished) | Redirects to `/menu` if table is `closed` or player is kicked |
+| `/history` | `MatchHistoryScreen` | Completed (`±125`) match history list | Accessible from Main Menu history icon/trigger (or post-match); offline-cached via Drift |
+
+### 2.2 Splash Screen (`/splash`)
+* Matches native splash background `#0C1421` (`AppColors.bgIcon`) + centered `app_icon_1024.png` to eliminate white flash frames.
+* Executes sequential bootstrap steps:
+  1. Reset previous anonymous Firebase session and call `signInAnonymously()`.
+  2. Call `POST /profiles/ensure` → receive `GuestProfile` (`Guest_XXXX`).
+  3. Call `GET /tables/current` (always empty for brand-new UID, kept for uniform session contract).
+  4. Subscribe to `presence:players` (track `availability: 'online'`) and `user:<uid>`.
+  5. Navigate via `context.go('/menu')`.
+* On network failure during splash: display Midnight Club pixel-notched error card with **`Retry`** button.
+
+### 2.3 Main Menu Screen (`/menu`)
+* **Visual Layer:** Flame atmospheric Midnight Club backdrop (`#060B16` room + subtle neon ambient pulse) beneath a responsive Flutter HUD overlay matching `design/screens/main_menu/` across all 4 breakpoints.
+* **Top HUD Bar:**
+  * **Top-Left:** Pixel-notched `Guest_XXXX` pill (Tabler guest avatar SVG + `displayName`).
+  * **Top-Right:** Pixel-notched **`Exit`** button (Tabler exit SVG).
+    * If the user has an active/paused match awaiting reconnect, tapping **`Exit`** first calls `POST /tables/:tableId/leave` (immediately ending the wait for other players) before untracking Presence, signing out, and closing the app (`SystemNavigator.pop()` on mobile/desktop; session reset notice on Web).
+* **Center Menu Panel (`bgPanelDark` `#0E1D31` + `3 px` pixel-notched border):**
+  * **Primary Buttons (ONLY 2 buttons, centered text, no icons):**
+    1. **`Create Table`** — disabled while an active reconnectable match exists (or while offline). Calls `POST /tables`, updates `presence:players` to `in_table`, and navigates to `/table/:tableId`.
+    2. **`Options`** — opens the **Options Modal**.
+  * **Contextual Reconnect Section (hidden by default; shown ONLY after a long disconnect while the player's paused/active match is still alive):**
+    * Displays highlighted status banner (`"Match in progress — paused"`).
+    * **`Reconnect`** button — calls `POST /game/:matchId/resume`, updates Presence to `in_table`, and navigates straight back into `/table/:tableId`.
+    * **`Leave Match`** secondary button — calls `POST /tables/:tableId/leave` so the player can abandon the table directly from Main Menu and immediately return to `online` status (and unblock remaining players).
+* **Bottom Status Bar:**
+  * **Bottom-Left:** Connection dot + label (`Online` 🟢 `#22C55E`, `Reconnecting...` 🟡 `#F59E0B`, `Offline` ⚫ `#64748B`).
+  * **Bottom-Right:** Semantic app version from `package_info_plus` (e.g., `v0.2.0`).
+
+### 2.4 Options Modal (Flutter Overlay)
+* Dark scrim (`rgba(6, 11, 22, 0.72)`) + pixel-notched Midnight Navy dialog (`#0E1D31`).
+* **Single Control (MVP):**
+  * **`Sound Effects`** toggle (`On` / `Off`) bound to `SettingsBloc` → `ReactivePreferences` (`sfxEnabled`).
+  * *(No music volume slider or music toggle in MVP.)*
+* **`Close`** button to dismiss.
+
+### 2.5 Incoming Invite Modal (Global Listener on `user:<uid>`)
+* Triggered whenever `invite_received` arrives while the user is on `/menu` (and not already seated at a table).
+* Displays:
+  * Heading: `"Table Invitation"`
+  * Body: `"Guest_XXXX invited you to a table"`
+  * Expiry indicator (5-minute TTL)
+  * **`Accept`** button → calls `POST /tables/invites/:inviteId/respond { action: "accept" }`, updates Presence to `in_table`, navigates to `/table/:tableId`.
+  * **`Decline`** button → calls `POST /tables/invites/:inviteId/respond { action: "decline" }`, dismisses modal.
+* Auto-dismisses with subtle toast if `invite_cancelled` arrives or invite expires (`410 INVITE_EXPIRED`).
+
+### 2.6 Game Table Screen (`/table/:tableId`) — 4 Unified States
+
+`GameTableScreen` hosts a single persistent `GameWidget<StreetBridgeGame>` (Flame Canvas) with Flutter overlays toggled reactively by `GameBloc` / `LobbyBloc` state.
+
+#### State A: Lobby Overlay (`tables.status == 'waiting'`)
+* **Flame Background:** `Empty Lobby` table scene (no draw deck visible yet) transitioning seat silhouettes cleanly as players join (`2 / 3 / 4 Players`).
+* **Host View — Invite Players Modal:**
+  * **Seated Players List:**
+    * Seat `0`: Host (`Guest_XXXX (Host)`).
+    * Seats `1..3`: Seated guests (`Guest_XXXX`) each with a destructive **`Kick`** icon/button (`POST /tables/:tableId/kick`).
+  * **Pending Invites Rows:** Shows invited `Guest_XXXX` (`Pending...`) with a **`Cancel`** button (`DELETE /tables/:tableId/invites/:inviteId`).
+  * **Progressive `Add Player` Buttons (max 3 opponent slots total = seated guests + pending invites + visible `Add Player` buttons):**
+    * Initially displays **1 `Add Player` button**.
+    * Once 1st opponent is invited or seated, a **2nd `Add Player` button** appears below it.
+    * Once 2nd opponent is invited or seated, a **3rd (final) `Add Player` button** appears below it.
+    * Once all 3 opponent slots are occupied (4 players total), no `Add Player` button is shown.
+  * **Player Picker Dropdown (opened on tapping `Add Player`):**
+    * Top numeric search input (`keyboardType: TextInputType.number`, max 4 digits): filters `Guest_XXXX` players immediately from the **1st digit** typed (host does not need to type `Guest_`). Calls `GET /profiles/search?digits=...` (with `restartable()` debounce `150 ms`) and merges results with live `presence:players`.
+    * Each row shows `Guest_XXXX` + status dot + label:
+      * 🟢 **`#22C55E` Online** — enabled; tapping sends `POST /tables/:tableId/invites`.
+      * 🔴 **`#F43F5E` Busy (In Table)** — disabled (`onTap: null`, muted row styling).
+      * ⚫ **`#64748B` Offline** — disabled (`onTap: null`, muted row styling).
+  * **Footer Actions:**
+    * **`Start Game`** — enabled ONLY when `seatedPlayers.length >= 2` (2 to 4 players). Calls `POST /tables/:tableId/start`.
+    * **`Close Table`** — calls `POST /tables/:tableId/close`, returning everyone to `/menu`.
+* **Guest View — Waiting in Lobby Modal:**
+  * Displays current seated players (`Guest_XXXX`, Host badge on seat 0) and status message `"Waiting for host to start the game..."`.
+  * Displays **`Leave Table`** button (`POST /tables/:tableId/leave`) to return to `/menu` (`online`).
+  * Also shown automatically after a mid-match abort caused by *another* guest leaving/disconnecting (remaining guests stay seated in Lobby while host decides whether to invite a replacement or start).
+
+#### State B: Active Match (`tables.status == 'playing' && matchStatus == 'in_progress'`)
+* **Flame Canvas Owns:**
+  * Responsive 2/3/4-player card table felt and seat anchors.
+  * Isometric draw deck (`card_deck.png`, bottom-left) with remaining card count badge; tapping dispatches `DrawCardRequested` when it is the local player's turn and `!hasDrawnThisTurn` (or when `uncoveredSixPending`).
+  * Central discard pile showing top procedural card, active suit neon emblem (especially after a Jack declaration), and consecutive same-rank badge (`×2`, `×3`, `BRIDGE!` flash on `×4`).
+  * Opponent fanned card backs (`card_back.png`) + live card count badges at top / left / right table edges.
+  * Bottom local player procedural fanned hand (`120 × 164` aspect ratio, `Roboto` Bold corner ranks, 4 vector suit SVGs):
+    * Computes local legal hints instantaneously via pure Dart `getSelectableNextCards()` (strict parity with backend `_shared/game_rules/`).
+    * **Playable next cards:** `#38BDF8` border + cyan glow.
+    * **Selected cards (in draft sequence):** `#7CE8FF` border + `-10 px` vertical lift + circular **sequence order badge (`1`, `2`, `3`, ...)**; tapping the last selected card deselects it (LIFO undo), or tapping any earlier card truncates after it.
+    * **Unplayable cards:** `#060B16` `45%` scrim.
+  * Smooth Flame Effects (`MoveEffect`, `RotateEffect`, `ScaleEffect`, `OpacityEffect`) driven by `TurnEvent`s (`cards_played`, `card_drawn`, `penalty_applied`, `deck_reshuffled`, `round_ended`).
+* **Flutter HUD Overlay Owns:**
+  * **Opponent & Self Score Pills:** `Guest_XXXX`, current `matchScore` (e.g., `45 / 125`), cumulative `tableLosses` badge (e.g., `L: 2`), active turn neon cyan ring, and connection indicator dot.
+  * **Top-Right Compact Controls:** Sound toggle icon + **`Leave Table`** (or **`Close Table`** for host) with confirmation dialog.
+  * **Bottom Turn Action Bar (visible on local player's turn):**
+    * **`Play Turn`** — enabled strictly when local `canCommitTurn(round, draftCards)` is `true` (never allows committing an uncovered `6`). If final card is a Jack (`J`), opens the **Jack Suit Picker Modal** first; otherwise submits `POST /game/:matchId/play-turn` with a freshly generated `move_id` UUID and `expected_version`.
+    * **`Clear`** — clears current draft selection (`draftCards.isNotEmpty`).
+    * **`Draw`** — enabled when `!hasDrawnThisTurn || uncoveredSixPending`.
+    * **`Pass Turn`** — enabled ONLY when `hasDrawnThisTurn && !uncoveredSixPending && draftCards.isEmpty`.
+  * **Jack Suit Picker Modal:** 4 pixel-notched suit buttons (`♠ Spades`, `♥ Hearts`, `♦ Diamonds`, `♣ Clubs`) triggered upon committing a sequence ending in `J`.
+  * **Round Summary Toast / Banner:** Brief non-blocking overlay showing round end reason (`Empty Hand`, `Bridge!`, `Deck Exhausted`), Jack finish bonus (`-20`), exact `+125 → 0` reset highlight, and updated round deltas before next round begins automatically.
+  * **Short Unstable Network Banner (`< 15s`):** Non-blocking amber `#F59E0B` top strip (`"Connection unstable — reconnecting..."`) while client attempts silent auto-reconnect.
+
+#### State C: Paused Match Overlay (`matchStatus == 'paused'`)
+* Triggered on receiving `match_paused` (or `409 MATCH_PAUSED`).
+* Blocks all Flame card input behind `overlayScrim` (`rgba(6, 11, 22, 0.72)`).
+* Displays:
+  * Heading: `"Game Paused"`
+  * Message: `"Waiting for Guest_XXXX to reconnect..."`
+  * Live server-synced countdown timer (`02:00` → `00:00`) calculated from `pauseExpiresAt - (now + clockSkew)`.
+  * Action button: **`End Game Now`** — available to **every remaining connected player** (host OR guest). Calls `POST /game/:matchId/abort { reason: "user_decision" }`.
+* If countdown hits `00:00`, client automatically calls `POST /game/:matchId/abort { reason: "disconnect_timeout" }` (idempotent across clients).
+* On `match_resumed`: overlay dismisses cleanly and gameplay continues.
+* On `match_aborted` (guest dropped): host and remaining connected guests transition immediately to **State A (Lobby Overlay)** with remaining seats intact; the removed guest (if online) returns to `/menu`.
+* On `table_closed` (host dropped): all players navigate to `/menu` with toast `"Host disconnected — table closed"`.
+
+#### State D: Match Finished Overlay (`tables.status == 'match_finished'`)
+* Triggered on `match_ended` (`score > +125` or `score < -125`).
+* Displays:
+  * Match result banner (`Match #N Finished` — winner / loser highlight).
+  * Scoreboard table: each seated player's `displayName`, final `matchScore`, and updated cumulative `tableLosses` (`L: X`).
+  * **Host Controls:**
+    * **`Play Again`** (primary, enabled when `seatedPlayers.length >= 2`) → calls `POST /tables/:tableId/play-again`.
+    * Optional inline **`Kick`** icon next to guest rows if host wants to remove someone before restarting.
+    * **`Close Table`** → calls `POST /tables/:tableId/close`.
+  * **Guest Controls:**
+    * Status label: `"Waiting for host to start next match..."`
+    * **`Leave Table`** → calls `POST /tables/:tableId/leave`.
+
+### 2.7 Match History Screen (`/history`)
+* Displays only **completed matches (`±125`)** queried from `public.match_history` and cached locally in Drift.
+* Each card row shows: date/time, match number, players' `Guest_XXXX`, final `matchScores`, and `tableLosses` snapshot.
+* Wrapped in `Skeletonizer` while loading; displays clean empty state when no completed matches exist yet.
+
+---
+
+## 3. Flutter Clean Architecture Feature Blueprint (`lib/`)
+
+```text
+lib/
+├── core/
+│   ├── analytics/          # AnalyticsService + FirebaseAnalyticsService
+│   ├── audio/              # AudioService (FlameAudio SFX preload + sfxEnabled reactive gate)
+│   ├── concurrency/        # ComputeRunner (Web-safe compute() wrapper)
+│   ├── config/             # AppFlavor, AppConfig, FirebaseConfig (existing)
+│   ├── di/                 # get_it + injectable container & external modules
+│   ├── error/              # sealed Failure hierarchy & AppException hierarchy
+│   ├── logging/            # Talker, TalkerBlocObserver, FrameTimingMonitor
+│   ├── network/            # ConnectivityService, SupabaseEdgeClient, RealtimeConnectionService
+│   ├── responsive/         # Breakpoint helpers (Phone <600 portrait-locked, Tablet, Desktop)
+│   ├── router/             # GoRouter configuration & typed route paths
+│   ├── storage/            # Drift AppDatabase, ReactivePreferences (+ PreferenceKey registry), SecureStorage
+│   ├── theme/              # AppColors, AppTypography, AppSpacing, PixelNotchedBorder, AppTheme
+│   ├── usecases/           # UseCase, SyncUseCase, StreamUseCase, NoParams
+│   └── widgets/            # PixelButton, PixelPanel, PixelModal, PlayerStatusDot, GuestAvatarPill
+└── features/
+    ├── auth/               # Firebase Anonymous cold-launch reset + POST /profiles/ensure
+    ├── settings/           # Sound Effects (SFX) toggle + AppThemeMode preference
+    ├── menu/               # Main Menu, presence:players tracking, contextual Reconnect, incoming invite listener
+    ├── lobby/              # Private table creation, progressive Add Player 1->2->3, digit search, Kick, Start
+    ├── game/               # Pure Dart rules parity (domain/rules/), GameBloc, Flame canvas, Pause/Reconnect/Abort
+    └── history/            # Completed (±125) Match History (Supabase + Drift cache)
+```
+
+---
+
+## 4. Client Domain Entities (`@freezed` Pure Dart)
+
+Every client domain entity mirrors [`docs/mvp-backend-spec.md`](mvp-backend-spec.md) 1:1 with zero Flutter/Flame/JSON imports inside `domain/entities/`:
+
+| Feature | Entity (`domain/entities/`) | Key Fields & Domain Getters |
+| --- | --- | --- |
+| `core/error` | `sealed class Failure` | `NetworkFailure`, `AuthFailure`, `ServerFailure(code, message)`, `VersionConflictFailure(currentView)`, `MatchPausedFailure(currentView)`, `RuleFailure(code, message)`, `CacheFailure` |
+| `auth` | `GuestProfile` | `userId`, `guestCode`, `displayName`, `createdAt` |
+| `settings` | `AppSettings` | `sfxEnabled` (`bool`, default `true`), `themeMode` (`AppThemeMode`, default `system`) |
+| `menu` | `PlayerPresence` | `userId`, `guestCode`, `displayName`, `availability` (`online \| inTable \| offline`) |
+| `menu` | `CurrentSessionContext` | `profile`, `activeTable?`, `activeMatch?`, `pendingInvites`, getter `hasReconnectableMatch` |
+| `lobby` | `TableLobby` | `tableId`, `hostUserId`, `status`, `maxPlayers`, `players`, `pendingInvites`, `activeMatchId?`, getters `canStartMatch` (`players.length >= 2`), `openInviteSlotCount`, `visibleAddPlayerCount` (`1..3` progressive logic) |
+| `lobby` | `SeatedPlayer` | `seatIndex`, `userId`, `displayName`, `isHost`, `tableLosses`, `isConnected`, `joinedAt` |
+| `lobby` | `TableInvite` | `inviteId`, `tableId`, `inviterUserId`, `inviterDisplayName`, `inviteeUserId`, `inviteeDisplayName`, `status`, `createdAt`, `expiresAt` |
+| `lobby` | `PlayerSearchResult` | `userId`, `guestCode`, `displayName`, `availability` (computed from `inTable` + live `PlayerPresence`) |
+| `game` | `PlayingCard` | `suit` (`CardSuit`), `rank` (`CardRank`: `six`..`ace`), value equality |
+| `game` | `PlayTurnCommand` | `cards` (`List<PlayingCard>`), `declaredSuit?` (`CardSuit`) |
+| `game` | `MatchPauseState` | `disconnectedUserIds`, `disconnectedDisplayNames`, `pausedAt`, `pauseExpiresAt`, `graceWindowSeconds`, `timeoutSeconds` |
+| `game` | `SanitizedPlayerView` | Mirrors backend `SanitizedPlayerView` (`viewerSeatIndex`, `hand`, `players`, `drawDeckCount`, `topDiscardCard`, `activeSuit`, `topRank`, `consecutiveSameRankCount`, `matchScores`, `tableLosses`, `activeSeatIndex`, `hasDrawnThisTurn`, `uncoveredSixPending`, `winnerSeatIndex`, `loserSeatIndices`) |
+| `game` | `MultiplayerPlayerView` | `matchId`, `tableId`, `stateVersion`, `matchStatus`, `pauseState?`, `handChannelTopic`, `view` |
+| `game` | `DraftTurnState` | `selectedCards` (`List<PlayingCard>`), `selectableNextCards` (`Set<PlayingCard>`), `canCommit`, `requiresSuitSelection` |
+| `game` | `sealed class TurnEvent` | `CardsPlayedEvent`, `CardDrawnEvent`, `TurnPassedEvent`, `PenaltyAppliedEvent`, `DeckReshuffledEvent`, `RoundEndedEvent`, `MatchEndedEvent` |
+| `history` | `MatchHistoryRecord` | `id`, `tableId`, `matchId`, `matchNumber`, `endReason`, `players`, `finishedAt` |
+
+---
+
+## 5. Single-State BLoCs, Concurrency Transformers & UseCases
+
+All BLoCs are `@injectable` factories provided via `BlocProvider`, using a single `@freezed` state class and mandatory `bloc_concurrency` transformers:
+
+| BLoC | State Slice | Key Events & Transformers | Consumed UseCases |
+| --- | --- | --- | --- |
+| `AuthBloc` | `status`, `profile?`, `failure?` | `BootstrapSessionRequested` (`droppable`), `ExitAppRequested` (`droppable`) | `EnsureFreshGuestSessionUseCase`, `SignOutGuestUseCase` |
+| `SettingsBloc` | `sfxEnabled`, `themeMode` | `WatchSettingsStarted` (`emit.forEach`), `ToggleSfxRequested` (`sequential`) | `WatchSettingsUseCase`, `SetSfxEnabledUseCase` |
+| `MenuBloc` | `status`, `connectionPhase`, `activeMatch?`, `incomingInvite?`, `failure?` | `MenuStarted` (`emit.forEach` presence + `user:<uid>`), `CreateTableRequested` (`droppable`), `ReconnectMatchRequested` (`droppable`), `LeavePausedMatchRequested` (`droppable`), `RespondInviteRequested` (`droppable`) | `GetCurrentSessionUseCase`, `WatchIncomingInvitesUseCase`, `WatchGlobalPresenceUseCase`, `CreateTableUseCase`, `RespondInviteUseCase`, `ResumeMatchUseCase`, `LeaveTableUseCase` |
+| `LobbyBloc` | `status`, `lobby?`, `searchDigits`, `searchResults`, `isPickerOpen`, `failure?` | `LobbySubscribed` (`emit.forEach` `table:<id>`), `SearchDigitsChanged` (`restartable` + 150ms debounce), `InvitePlayerRequested` (`droppable`), `CancelInviteRequested` (`droppable`), `KickPlayerRequested` (`droppable`), `StartMatchRequested` (`droppable`), `LeaveTableRequested` (`droppable`), `CloseTableRequested` (`droppable`) | `WatchTableLobbyUseCase`, `SearchPlayersUseCase`, `InvitePlayerUseCase`, `CancelInviteUseCase`, `KickPlayerUseCase`, `StartMatchUseCase`, `LeaveTableUseCase`, `CloseTableUseCase` |
+| `GameBloc` | `status`, `playerView?`, `draftTurn`, `pendingSuitPicker`, `latestEvents`, `connectionPhase`, `pauseRemainingSeconds`, `failure?` | `GameSubscribed` (`emit.forEach` `table:<id>` + `hand:<id>:<secret>`), `CardTapped` (`sequential`, local rules validation), `ClearDraftTapped`, `CommitTurnRequested` (`droppable`), `JackSuitSelected` (`droppable`), `DrawCardRequested` (`droppable`), `PassTurnRequested` (`droppable`), `PresenceDropElapsed` (`droppable`, after 15s grace → `PauseMatchUseCase`), `ReconnectRecovered` (`droppable` → `ResumeMatchUseCase`), `AbortMatchRequested` (`droppable`), `PlayAgainRequested` (`droppable`), `RemoteEventReceived` (`sequential`) | `GetMatchStateUseCase`, `WatchMatchEventsUseCase`, `WatchPrivateHandUseCase`, `PlayTurnUseCase`, `DrawCardUseCase`, `PassTurnUseCase`, `PauseMatchUseCase`, `ResumeMatchUseCase`, `AbortMatchUseCase`, `PlayAgainUseCase`, `ComputeDraftTurnUseCase` (`SyncUseCase` over `domain/rules/`) |
+| `HistoryBloc` | `status`, `records`, `failure?` | `HistoryLoaded` (`restartable`), `HistoryRefreshed` (`restartable`) | `GetMatchHistoryUseCase` |
+
+---
+
+## 6. Local Storage (`ReactivePreferences` & Drift)
+
+### 6.1 `ReactivePreferences` Key Registry (`lib/core/storage/preference_keys.dart`)
+* `PreferenceKeys.sfxEnabled` (`'settings_sfx_enabled'`, `bool`, default `true`)
+* `PreferenceKeys.themeMode` (`'settings_theme_mode'`, `AppThemeMode`, default `AppThemeMode.system`)
+
+### 6.2 Drift Relational Schema (`lib/core/storage/app_database.dart`)
+* **`cached_match_history`:** stores completed `±125` `MatchHistoryRecord` rows (`id TEXT PK`, `table_id TEXT`, `match_id TEXT`, `match_number INT`, `end_reason TEXT`, `players_json TEXT`, `finished_at DATETIME`) for offline-first history viewing.
+
+---
+
+## 7. Dart ↔ TypeScript Game Rules Parity (`lib/features/game/domain/rules/`)
+
+Pure Dart mirror of `supabase/functions/_shared/game_rules/`:
+* `deck_rules.dart`, `sequence_validator.dart`, `turn_resolver.dart`, `scoring_rules.dart`, `session_rules.dart`, `rules_types.dart`.
+* **Mandatory Parity Test:** Unit tests in `test/features/game/domain/rules/` MUST load `supabase/functions/_shared/game_rules/test_vectors.json` directly and assert 100% identical outputs (`getSelectableNextCards`, `canCommitTurn`, `applyTurn`, `applyDrawCard`, `applyPassTurn`, scoring, Bridge!, ±125, `tableLosses`) across both runtimes.
+
+---
+
+## 8. UI-Tree `Semantics` & `ValueKey` Catalog (Automated Smoke Testing)
+
+Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Semantics(identifier: '<id>')`:
+
+| Screen / Modal | Identifier | Control |
+| --- | --- | --- |
+| Splash | `splash_retry_button` | Retry bootstrap button on error |
+| Main Menu | `menu_guest_pill` | Top-left `Guest_XXXX` badge |
+| Main Menu | `menu_exit_button` | Top-right `Exit` button |
+| Main Menu | `menu_create_table_button` | Primary `Create Table` button |
+| Main Menu | `menu_options_button` | Primary `Options` button |
+| Main Menu | `menu_reconnect_button` | Contextual `Reconnect` button (long disconnect) |
+| Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |
+| Main Menu | `menu_online_status` | Bottom-left connection status label |
+| Options Modal | `options_sfx_toggle` | Single `Sound Effects` switch |
+| Options Modal | `options_close_button` | Dismiss Options modal |
+| Incoming Invite | `invite_accept_button` | Accept table invitation |
+| Incoming Invite | `invite_decline_button` | Decline table invitation |
+| Lobby Modal | `lobby_add_player_slot_<1..3>` | Progressive `Add Player` buttons |
+| Lobby Picker | `lobby_search_digits_input` | Numeric digit-search input |
+| Lobby Picker | `lobby_player_row_<guestCode>` | Search result row (with Online/Busy/Offline dot) |
+| Lobby Modal | `lobby_kick_player_<seatIndex>` | Host `Kick` button for seated guest |
+| Lobby Modal | `lobby_cancel_invite_<inviteId>` | Host `Cancel` pending invite button |
+| Lobby Modal | `lobby_start_game_button` | Host `Start Game` button |
+| Lobby Modal | `lobby_close_table_button` | Host `Close Table` button |
+| Lobby Modal | `lobby_leave_table_button` | Guest `Leave Table` button |
+| Active Game HUD | `game_play_turn_button` | Commit atomic card sequence |
+| Active Game HUD | `game_clear_draft_button` | Clear selected cards |
+| Active Game HUD | `game_draw_card_button` | Draw 1 card from deck |
+| Active Game HUD | `game_pass_turn_button` | Pass turn after drawing |
+| Active Game HUD | `game_leave_button` | Leave/Close table action |
+| Jack Suit Modal | `suit_picker_<spades\|hearts\|diamonds\|clubs>` | Suit declaration buttons |
+| Paused Overlay | `pause_countdown_text` | `02:00` countdown display |
+| Paused Overlay | `pause_end_game_button` | `End Game Now` button |
+| Match Finished | `match_play_again_button` | Host `Play Again` button |
+| Match Finished | `match_close_table_button` | Host `Close Table` button |
+| Match Finished | `match_leave_table_button` | Guest `Leave Table` button |
+
+---
+
+## 9. Localization Key Namespaces (`assets/translations/en.json`)
+
+All user-facing copy lives in `assets/translations/en.json` under dot-separated `snake_case` namespaces:
+* `common.*` (`actions.close`, `actions.cancel`, `actions.retry`, `actions.leave`, `status.online`, `status.reconnecting`, `status.offline`, `status.busy`)
+* `main_menu.*` (`create_table`, `options`, `exit`, `reconnect`, `leave_match`, `paused_banner`)
+* `options.*` (`title`, `sound_effects`)
+* `invite.*` (`title`, `body`, `accept`, `decline`, `cancelled`, `expired`, `kicked_toast`)
+* `lobby.*` (`title`, `waiting_for_host`, `add_player`, `search_placeholder`, `start_game`, `close_table`, `leave_table`, `kick`, `pending`, `host_badge`, `min_players_hint`)
+* `game.*` (`play_turn`, `clear`, `draw`, `pass_turn`, `choose_suit`, `your_turn`, `waiting_turn`, `bridge_banner`, `jack_bonus`, `reset_125`, `round_summary`)
+* `pause.*` (`title`, `waiting_for_player`, `end_game_now`, `host_closed_toast`, `returned_to_lobby_toast`)
+* `match_end.*` (`title`, `winner`, `loser`, `play_again`, `close_table`, `waiting_host_rematch`, `losses_label`)
+* `history.*` (`title`, `empty_state`, `score_over_limit`, `instant_negative_win`)

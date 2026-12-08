@@ -41,6 +41,8 @@ Read the relevant skill file **before** starting work in that area:
 | Flame game loop, `flame_bloc`, animations, audio, overlays, FPS, `flame_test` | [`skills/project/flame-engine.md`](skills/project/flame-engine.md) |
 | Street Bridge 36-card rules engine, atomic turn arrays, Dart ↔ TS parity, invariants (`docs/game-rules.md`) | [`skills/project/game-rules-engine.md`](skills/project/game-rules-engine.md) |
 | Supabase TypeScript/Deno 2 backend, Hono Fat Functions, Zod, `Result<T, E>`, concurrency/anti-cheat, Postgres migrations, RLS | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
+| MVP Backend API contracts, domain entities, error codes, pause/reconnect & Supabase Realtime WebSocket protocol | [`docs/mvp-backend-spec.md`](docs/mvp-backend-spec.md) |
+| MVP Client UI flows, screens/modals, Flame boundary, Dart entities, BLoCs, UseCases & `Semantics` identifiers | [`docs/mvp-client-spec.md`](docs/mvp-client-spec.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
 | End-to-end Orchestrator development pipeline (plan, execute, verify, `--profile` QA, PR) | [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) |
 | Subagent worker roles (`worker-coder`, `worker-lite`, `worker-docs`), solo vs. delegation, cost/parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |

@@ -31,7 +31,7 @@ supabase/
     ├── health/                       # Trivial liveness probe (plain `withSupabase`, no Hono)
     │   ├── deno.json
     │   └── index.ts
-    └── <domain-function>/            # Fat Functions by domain: `tables/`, `game/`
+    └── <domain-function>/            # Fat Functions by domain: `profiles/`, `tables/`, `game/` (see docs/mvp-backend-spec.md)
         ├── deno.json                 # Pinned JSR/NPM imports for this function
         ├── index.ts                  # Thin Transport (`withSupabase` + CORS + Hono + Zod → UseCase)
         ├── domain/                   # Pure TypeScript (ZERO Deno/HTTP/Supabase SDK imports)
@@ -44,7 +44,7 @@ supabase/
 ```
 
 ### Fat-Function & Layer Rules
-* **Group related endpoints into domain Fat Functions** (`tables/`, `game/`) using **Hono** rather than deploying dozens of tiny micro-functions (reduces cold starts and duplication). Trivial probes like `health/` stay plain `withSupabase` without Hono.
+* **Group related endpoints into domain Fat Functions** (`profiles/`, `tables/`, `game/`) using **Hono** rather than deploying dozens of tiny micro-functions (reduces cold starts and duplication). Trivial probes like `health/` stay plain `withSupabase` without Hono. See [`docs/mvp-backend-spec.md`](../../docs/mvp-backend-spec.md) for full HTTP, entity, and Realtime WebSocket contracts.
 * **`domain/` MUST stay 100% pure TypeScript** with zero Deno runtime, HTTP `Request`/`Response`, or Supabase SDK imports so UseCases run fast in `Deno.test`.
 * **`index.ts` (Transport)** MUST use `withSupabase`, handle `OPTIONS` CORS preflight, validate every incoming JSON body with **Zod** (`safeParse` → `400` on invalid input), delegate to a UseCase, and map `Result` errors into structured JSON HTTP responses.
 
@@ -123,6 +123,6 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 5. **No `user_metadata` in authorization:** Never base RLS or server authz on user-editable `user_metadata`; use verified DB tables, `app_metadata`, or verified JWT claims.
 6. **Least-privilege views & functions:** Use `WITH (security_invoker = true)` on views. Avoid `SECURITY DEFINER` in `public`; if strictly required, place it in a private schema with explicit caller authorization checks.
 7. **Key hygiene:** Flutter clients ONLY ever use `SUPABASE_PUBLISHABLE_KEY`. NEVER expose `service_role` or secret keys in client `.env*`, Dart code, or logs.
-8. **Firebase Anonymous Auth ↔ Supabase JWT (MVP):** Initial MVP signs clients in via **Firebase Anonymous Auth** (`signInAnonymously()`) with an auto-assigned `Guest_XXXX` display nickname (4 random digits; full account registration, editable nicknames, and custom avatars are post-MVP). Configure Supabase Third-Party Auth (Firebase JWT) so Postgres RLS (`(select auth.uid())`) and Edge Functions always authorize against the verified Firebase UID.
+8. **Firebase Anonymous Auth ↔ Supabase JWT (MVP):** Initial MVP signs clients in fresh on cold launch via **Firebase Anonymous Auth** (`signInAnonymously()`) with a server-unique `Guest_XXXX` display nickname (4 random digits; full account registration, editable nicknames, and custom avatars are post-MVP). Configure Supabase Third-Party Auth (Firebase JWT) so Postgres RLS (`((select auth.jwt()) ->> 'sub')` against `text` user IDs) and Edge Functions always authorize against the verified Firebase UID.
 9. **Pinned imports:** Pin JSR/NPM versions in every `deno.json` and commit lockfiles.
 10. **Run advisors before shipping:** Run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`) after every schema/RLS change.
