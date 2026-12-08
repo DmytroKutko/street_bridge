@@ -1,0 +1,46 @@
+import 'package:street_bridge/core/theme/app_theme.dart';
+
+/// Typed descriptor for a preference persisted via `ReactivePreferences`.
+final class PreferenceKey<T> {
+  const PreferenceKey({
+    required this.name,
+    required this.defaultValue,
+    this.encode,
+    this.decode,
+  });
+
+  final String name;
+  final T defaultValue;
+  final Object Function(T value)? encode;
+  final T Function(Object raw)? decode;
+}
+
+/// Centralized registry of all reactive preference keys (zero raw keys in features).
+abstract final class PreferenceKeys {
+  static const PreferenceKey<bool> sfxEnabled = PreferenceKey<bool>(
+    name: 'settings_sfx_enabled',
+    defaultValue: true,
+  );
+
+  static final PreferenceKey<AppThemeMode> themeMode =
+      PreferenceKey<AppThemeMode>(
+        name: 'settings_theme_mode',
+        defaultValue: AppThemeMode.system,
+        encode: (mode) => mode.name,
+        decode: (raw) => AppThemeMode.values.firstWhere(
+          (mode) => mode.name == raw.toString(),
+          orElse: () => AppThemeMode.system,
+        ),
+      );
+
+  static const PreferenceKey<String> webHistoryCache = PreferenceKey<String>(
+    name: 'web_cached_match_history_json',
+    defaultValue: '[]',
+  );
+
+  static final Set<String> allowList = {
+    sfxEnabled.name,
+    themeMode.name,
+    webHistoryCache.name,
+  };
+}

@@ -43,9 +43,19 @@ String generateGuestDisplayName([Random? random]) {
 
 /// Contract for anonymous player authentication and Firebase JWT retrieval.
 abstract interface class AnonymousAuthService {
-  /// Ensures a guest session exists, creating one via Firebase Anonymous Auth
-  /// if no user is currently signed in.
+  /// Returns the currently authenticated UID if signed in, otherwise `null`.
+  String? get currentUid;
+
+  /// Ensures a guest session exists, reusing an existing anonymous user when
+  /// present (used for tests and in-session checks).
   Future<AnonymousSession> ensureSignedIn();
+
+  /// Cold-launch MVP auth rule: signs out any prior anonymous Firebase session
+  /// and creates a brand-new anonymous Firebase UID.
+  Future<AnonymousSession> signInFreshAnonymous();
+
+  /// Signs out the active anonymous user (called on Main Menu Exit).
+  Future<void> signOut();
 
   /// Returns a valid Firebase ID token for Supabase Third-Party Auth & Edge
   /// Functions, or `null` when unavailable.
@@ -59,6 +69,9 @@ final class FirebaseAnonymousAuthService implements AnonymousAuthService {
 
   final FirebaseAuth _firebaseAuth;
   final Random? _random;
+
+  @override
+  String? get currentUid => _firebaseAuth.currentUser?.uid;
 
   @override
   Future<AnonymousSession> ensureSignedIn() async {
@@ -87,6 +100,32 @@ final class FirebaseAnonymousAuthService implements AnonymousAuthService {
   }
 
   @override
+  Future<AnonymousSession> signInFreshAnonymous() async {
+    if (_firebaseAuth.currentUser != null) {
+      await _firebaseAuth.signOut();
+    }
+    final credential = await _firebaseAuth.signInAnonymously();
+    final user = credential.user;
+    if (user == null) {
+      throw StateError('Firebase anonymous sign-in returned a null user.');
+    }
+
+    return AnonymousSession(
+      uid: user.uid,
+      displayName: user.displayName?.trim() ?? '',
+      isAnonymous: user.isAnonymous,
+      isPlatformSupported: true,
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    if (_firebaseAuth.currentUser != null) {
+      await _firebaseAuth.signOut();
+    }
+  }
+
+  @override
   Future<String?> getIdToken({bool forceRefresh = false}) {
     final user = _firebaseAuth.currentUser;
     if (user == null) {
@@ -101,9 +140,20 @@ final class UnsupportedPlatformAuthService implements AnonymousAuthService {
   const UnsupportedPlatformAuthService();
 
   @override
+  String? get currentUid => null;
+
+  @override
   Future<AnonymousSession> ensureSignedIn() async {
     return const AnonymousSession.unsupportedPlatform();
   }
+
+  @override
+  Future<AnonymousSession> signInFreshAnonymous() async {
+    return const AnonymousSession.unsupportedPlatform();
+  }
+
+  @override
+  Future<void> signOut() async {}
 
   @override
   Future<String?> getIdToken({bool forceRefresh = false}) async => null;

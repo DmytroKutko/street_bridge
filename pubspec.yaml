@@ -37,6 +37,7 @@ dependencies:
   get_it: ^9.3.0
   go_router: ^18.1.5
   google_fonts: ^9.0.0
+  http: ^1.3.0
   injectable: ^3.0.0
   json_annotation: ^4.12.0
   lottie: ^3.8.2
@@ -51,6 +52,7 @@ dependencies:
   talker_bloc_logger: ^5.3.0
   talker_flutter: ^5.3.0
   url_launcher: ^6.3.3
+  uuid: ^4.5.1
   wakelock_plus: ^1.8.2
 
 dev_dependencies:
@@ -73,3 +75,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/cards/
+    - assets/audio/
+    - assets/translations/
+
+flutter_gen:
+  output: lib/gen/
+  integrations:
+    flutter_svg: true
+
+flutter_native_splash:
+  color: "#0C1421"
+  image: assets/images/app_icon_1024.png
+  android_12:
+    color: "#0C1421"
+    image: assets/images/app_icon_1024.png

@@ -1,0 +1,78 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:street_bridge/core/audio/audio_service.dart';
+import 'package:street_bridge/core/di/injection.dart';
+import 'package:street_bridge/core/router/app_routes.dart';
+import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
+import 'package:street_bridge/features/auth/presentation/screens/splash_screen.dart';
+import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
+import 'package:street_bridge/features/game/presentation/screens/game_table_screen.dart';
+import 'package:street_bridge/features/history/presentation/bloc/history_bloc.dart';
+import 'package:street_bridge/features/history/presentation/bloc/history_event.dart';
+import 'package:street_bridge/features/history/presentation/screens/match_history_screen.dart';
+import 'package:street_bridge/features/lobby/presentation/bloc/lobby_bloc.dart';
+import 'package:street_bridge/features/lobby/presentation/bloc/lobby_event.dart';
+import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
+import 'package:street_bridge/features/menu/presentation/bloc/menu_event.dart';
+import 'package:street_bridge/features/menu/presentation/screens/main_menu_screen.dart';
+
+/// Creates the application [GoRouter] wiring all 4 MVP routes with scoped
+/// `@injectable` BLoCs provided strictly at route boundaries.
+GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) {
+          return BlocProvider<AuthBloc>(
+            create: (_) =>
+                getIt<AuthBloc>()..add(const BootstrapSessionRequested()),
+            child: const SplashScreen(),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.menu,
+        builder: (context, state) {
+          final initialToast = state.extra is String
+              ? state.extra! as String
+              : null;
+          return BlocProvider<MenuBloc>(
+            create: (_) => getIt<MenuBloc>()..add(const MenuStarted()),
+            child: MainMenuScreen(initialToast: initialToast),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.tablePattern,
+        builder: (context, state) {
+          final tableId = state.pathParameters['tableId'] ?? '';
+          return MultiBlocProvider(
+            providers: [
+              BlocProvider<LobbyBloc>(
+                create: (_) =>
+                    getIt<LobbyBloc>()..add(LobbySubscribed(tableId: tableId)),
+              ),
+              BlocProvider<GameBloc>(create: (_) => getIt<GameBloc>()),
+            ],
+            child: GameTableScreen(
+              tableId: tableId,
+              audioService: getIt<AudioService>(),
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.history,
+        builder: (context, state) {
+          return BlocProvider<HistoryBloc>(
+            create: (_) => getIt<HistoryBloc>()..add(const HistoryLoaded()),
+            child: const MatchHistoryScreen(),
+          );
+        },
+      ),
+    ],
+  );
+}

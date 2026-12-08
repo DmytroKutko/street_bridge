@@ -1,0 +1,91 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:street_bridge/core/responsive/responsive_layout.dart';
+import 'package:street_bridge/core/theme/app_spacing.dart';
+import 'package:street_bridge/core/theme/app_typography.dart';
+import 'package:street_bridge/core/widgets/player_status_dot.dart';
+import 'package:street_bridge/features/menu/domain/entities/menu_connection_status.dart';
+import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
+import 'package:street_bridge/features/menu/presentation/bloc/menu_state.dart';
+
+/// Bottom Main Menu status footer showing live connection state on the left
+/// and semantic app version on the right.
+class MenuBottomStatusBar extends StatelessWidget {
+  const MenuBottomStatusBar({required this.formFactor, super.key});
+
+  final ScreenFormFactor formFactor;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPhone = formFactor.isPhone;
+    final horizontalPad = isPhone ? AppSpacing.md : AppSpacing.lg;
+    final fontSize = isPhone ? 13.0 : 15.0;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPad,
+        AppSpacing.xs,
+        horizontalPad,
+        isPhone ? AppSpacing.sm : AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          BlocSelector<MenuBloc, MenuState, MenuConnectionStatus>(
+            selector: (state) => state.connectionStatus,
+            builder: (context, status) {
+              return _ConnectionStatusBadge(status: status, fontSize: fontSize);
+            },
+          ),
+          const Spacer(),
+          BlocSelector<MenuBloc, MenuState, String>(
+            selector: (state) => state.appVersion,
+            builder: (context, appVersion) {
+              return Text(
+                appVersion,
+                style: AppTypography.gameStatus(fontSize: fontSize),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionStatusBadge extends StatelessWidget {
+  const _ConnectionStatusBadge({required this.status, required this.fontSize});
+
+  final MenuConnectionStatus status;
+  final double fontSize;
+
+  StatusDotKind get _dotKind => switch (status) {
+    MenuConnectionStatus.online => StatusDotKind.online,
+    MenuConnectionStatus.reconnecting => StatusDotKind.warning,
+    MenuConnectionStatus.offline => StatusDotKind.offline,
+  };
+
+  String get _label => switch (status) {
+    MenuConnectionStatus.online => 'common.status.online'.tr(),
+    MenuConnectionStatus.reconnecting => 'common.status.reconnecting'.tr(),
+    MenuConnectionStatus.offline => 'common.status.offline'.tr(),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _label;
+    return Semantics(
+      identifier: 'menu_online_status',
+      label: label,
+      child: Row(
+        key: const ValueKey<String>('menu_online_status'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PlayerStatusDot(kind: _dotKind),
+          const SizedBox(width: AppSpacing.xs),
+          Text(label, style: AppTypography.gameStatus(fontSize: fontSize)),
+        ],
+      ),
+    );
+  }
+}
