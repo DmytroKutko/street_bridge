@@ -82,6 +82,7 @@ export type Database = {
           "created_at": string;
           "id": string;
           "match_id": string;
+          "result_events": NonNullable<Json>;
           "state_version": number;
         };
         ComputedFields: never;
@@ -93,6 +94,7 @@ export type Database = {
           "created_at"?: string;
           "id": string;
           "match_id": string;
+          "result_events"?: NonNullable<Json>;
           "state_version": number;
         };
         Update: {
@@ -103,6 +105,7 @@ export type Database = {
           "created_at"?: string;
           "id"?: string;
           "match_id"?: string;
+          "result_events"?: NonNullable<Json>;
           "state_version"?: number;
         };
         Relationships: [
@@ -151,10 +154,14 @@ export type Database = {
       };
       "matches": {
         Row: {
+          "aborted_reason": string | null;
+          "disconnected_user_ids": (string)[];
           "finished_at": string | null;
           "id": string;
           "last_move_id": string | null;
           "match_number": number;
+          "pause_expires_at": string | null;
+          "paused_at": string | null;
           "public_state": NonNullable<Json>;
           "started_at": string;
           "state_version": number;
@@ -164,10 +171,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          "aborted_reason"?: string | null;
+          "disconnected_user_ids"?: (string)[];
           "finished_at"?: string | null;
           "id"?: string;
           "last_move_id"?: string | null;
           "match_number": number;
+          "pause_expires_at"?: string | null;
+          "paused_at"?: string | null;
           "public_state": NonNullable<Json>;
           "started_at"?: string;
           "state_version"?: number;
@@ -176,10 +187,14 @@ export type Database = {
           "winner_seat_index"?: number | null;
         };
         Update: {
+          "aborted_reason"?: string | null;
+          "disconnected_user_ids"?: (string)[];
           "finished_at"?: string | null;
           "id"?: string;
           "last_move_id"?: string | null;
           "match_number"?: number;
+          "pause_expires_at"?: string | null;
+          "paused_at"?: string | null;
           "public_state"?: NonNullable<Json>;
           "started_at"?: string;
           "state_version"?: number;
@@ -365,7 +380,31 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      "commit_match_move": {
+        Args: {
+          "p_actor_seat_index": number;
+          "p_actor_user_id": string;
+          "p_command_payload": Json;
+          "p_command_type": string;
+          "p_expected_version": number;
+          "p_history_participant_ids"?: (string)[];
+          "p_history_summary"?: Json;
+          "p_match_id": string;
+          "p_move_id": string;
+          "p_next_match_status": string;
+          "p_next_private_state": Json;
+          "p_next_public_state": Json;
+          "p_result_events": Json;
+          "p_table_id": string;
+          "p_updated_table_losses"?: Json;
+          "p_winner_seat_index"?: number;
+        };
+        Returns: {
+          "committed": boolean;
+          "current_status": string;
+          "current_version": number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

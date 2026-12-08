@@ -501,6 +501,24 @@
       "verify_jwt": false,
       "import_map": "./functions/health/deno.json",
       "entrypoint": "./functions/health/index.ts"
+    },
+    "profiles": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/profiles/deno.json",
+      "entrypoint": "./functions/profiles/index.ts"
+    },
+    "tables": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/tables/deno.json",
+      "entrypoint": "./functions/tables/index.ts"
+    },
+    "game": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/game/deno.json",
+      "entrypoint": "./functions/game/index.ts"
     }
   }
 }
