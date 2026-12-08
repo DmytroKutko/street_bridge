@@ -77,7 +77,15 @@ Load font families through `google_fonts` (or bundled font assets) and expose th
 ### Spacing & Control Geometry
 * **Spacing scale:** `4 / 8 / 12 / 16 / 24 / 32 / 48 px`.
 * **Stepped Pixel-Notched Borders:** Implement a single reusable `CustomPainter` / `ShapeBorder` in `lib/core/theme/` for the signature `3 px` pixel-notched rectangular frame (`#2F6184` buttons, `#3B6B8F` HUD/panels) so buttons, panels, HUD pills, and modals share identical geometry.
-* **Icons:** Use MIT-licensed **Tabler SVG icons** tinted `#8AD8F5` via `flutter_svg`. Primary menu buttons (`Create Table`, `Active Tables`, `Options`) use centered text without icons.
+* **Icons:** Use MIT-licensed **Tabler SVG icons** tinted `#8AD8F5` via `flutter_svg`. Primary menu buttons (**`Create Table`**, **`Options`** — 2 centered buttons in the Main Menu panel, plus top-right **`Exit`**; no public `Active Tables` browser) use centered text without icons.
+
+### Invite-Based Lobby & Availability Indicators (MVP Flow)
+* **Create Table → Invite Modal:** Tapping **`Create Table`** opens the Game Table scene (`Empty Lobby`) with an **Invite Players** modal showing progressive **`Add Player`** slots (1st button initially → 2nd appears after 1st invite → 3rd final button after 2nd invite; up to 3 invited opponents + host = 4 players; host can **Start Game** once `>= 2` players are seated, or **Leave**).
+* **Player Picker Dropdown:** Tapping **`Add Player`** opens a live player dropdown with a top digit-search field (filtering `Guest_XXXX` players immediately from the first digit typed) and status indicators driven by Realtime Presence:
+  * **`statusOnline` (`#22C55E`, green dot):** Online in menu — selectable to send an invite.
+  * **`statusError` (`#F43F5E`, red dot):** Busy / already in a table lobby or match — disabled (non-clickable).
+  * **`textMuted` (`#64748B`, grey dot):** Offline — disabled (non-clickable).
+* **Incoming Invite & Match Restart Modals:** Invited players receive a real-time socket modal (**Accept** / **Decline**) to jump straight into the table lobby. When a match crosses `±125`, the host sees a **Play Again / Close Table** prompt over the standings summary.
 
 ---
 

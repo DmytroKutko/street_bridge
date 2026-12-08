@@ -9,14 +9,15 @@ Read [`docs/game-rules.md`](../../docs/game-rules.md) alongside this skill befor
 ## 1. Dual-Runtime Parity (`Dart` ↔ `TypeScript`)
 
 Street Bridge rules run in two pure-logic packages that MUST stay behaviorally identical:
-* **Flutter Client (Offline/Bot + instant local UI hints):** `lib/features/game/domain/rules/`
-* **Supabase Backend (Authoritative multiplayer validator):** `supabase/functions/_shared/game_rules/`
+* **Flutter Client (instant local UI hints & future offline/bot post-MVP):** `lib/features/game/domain/rules/`
+* **Supabase Backend (Authoritative PvP multiplayer validator):** `supabase/functions/_shared/game_rules/`
 
 ### Parity Rules
 1. Both modules MUST remain **100% pure** (zero Flutter, Flame, Supabase, Deno HTTP, or database imports).
-2. Never use unseeded `Random()` / `Math.random()` inside rule reducers or shufflers — inject a **seeded PRNG** so shuffles, bot decisions, and bug reproductions are 100% deterministic.
-3. Maintain a single shared JSON test-vector suite (e.g., `supabase/functions/_shared/game_rules/test_vectors.json` or `docs/game-rules-vectors.json`) executed by **both** `flutter test` and Deno tests whenever any rule changes.
-4. Any rule change MUST update Dart, TypeScript, `docs/game-rules.md`, and the shared test vectors in the same PR.
+2. Never use unseeded `Random()` / `Math.random()` inside rule reducers or shufflers — inject a **seeded PRNG** so shuffles and bug reproductions are 100% deterministic.
+3. Maintain a single shared JSON test-vector suite (`supabase/functions/_shared/game_rules/test_vectors.json`) executed by **both** `flutter test` and Deno tests whenever any rule changes.
+4. Any rule change MUST update Dart, TypeScript, `docs/game-rules.md`, and `test_vectors.json` in the same PR.
+5. **MVP Scope:** Strictly **2 to 4 human players** (PvP; bots are post-MVP). The initial flipped discard card is neutral (no opening penalty or uncovered-`6` lock), the **previous round winner leads the next round**, «Bridge!» ends the round automatically, and crossing `±125` transitions the table to `match_finished` awaiting the host's **Play Again** or **Close Table** action.
 
 ---
 

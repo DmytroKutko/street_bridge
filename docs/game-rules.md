@@ -7,9 +7,10 @@ This document is the authoritative rules specification for **Street Bridge** (cl
 ## 1. Deck, Players & Setup
 
 * **Deck:** **36 cards** — ranks `6, 7, 8, 9, 10, J, Q, K, A` across 4 suits (`♠` Spades, `♥` Hearts, `♦` Diamonds, `♣` Clubs).
-* **Players:** **2 to 4 players**, seated in **clockwise** order (the next player is always the immediate neighbor to the **left**).
+* **Players:** **2 to 4 human players** (minimum **2 players** required to start; MVP is strictly Player vs. Player — bots are post-MVP), seated in **clockwise** order (the next player is always the immediate neighbor to the **left**).
 * **Initial Deal:** Each player receives **5 cards** at the start of every round.
-* **Starting Discard Card:** Flip 1 card face-up from the draw deck to start the discard pile. Its suit and rank establish the initial `activeSuit` and `topRank` (the initial flipped card does not trigger an opening penalty).
+* **Starting Discard Card:** Flip 1 card face-up from the draw deck to start the discard pile. Its suit and rank establish the initial `activeSuit` and `topRank`. The initial flipped card is strictly neutral — it does **not** trigger an opening penalty (`7`/`8`/`A`), does **not** require covering if it is a `6`, and does **not** trigger suit selection if it is a `J`.
+* **Who Leads First:** In Round 1 of a match, the host (seat `0`) leads. In every subsequent round of the same match, the **winner of the previous round leads first** (if a round ended automatically via «Bridge!» or deck exhaustion without an empty-hand winner, the player who made the triggering move leads).
 
 ---
 
@@ -78,7 +79,7 @@ When the active player does not have an uncovered `6` and cannot (or chooses not
 A round ends immediately when **any** of the following occurs:
 
 1. **Empty Hand:** A player legally plays their last card (cannot be an uncovered `6`).
-2. **«Bridge!» (Four of a Kind in a Row):** **4 cards of the same rank** land **consecutively** on top of the discard pile — whether played by one player in a single turn or accumulated across consecutive turns by multiple players (e.g., Player A plays `[Q♠, Q♥]` and Player B follows with `[Q♦, Q♣]`). The round ends immediately and **all** players tally points for cards remaining in hand.
+2. **«Bridge!» (Four of a Kind in a Row — Automatic):** **4 cards of the same rank** land **consecutively** on top of the discard pile — whether played by one player in a single turn or accumulated across consecutive turns by multiple players (e.g., Player A plays `[Q♠, Q♥]` and Player B follows with `[Q♦, Q♣]`). The round ends **automatically and immediately** (no opt-out prompt) and **all** players tally points for cards remaining in hand.
 3. **Total Deck Exhaustion:** No cards remain to draw or reshuffle when a draw is required (Section 5.2).
 
 ---
@@ -117,5 +118,8 @@ Table Session (endless until a player leaves)
 ```
 
 * **Table Loss Counter (`tableLosses`):** Across matches at the same table, each player tracks a cumulative **loss counter** (not a win counter). For example, a scoreboard of `Player A: 7 | Player B: 11` means Player A has lost 7 matches and Player B has lost 11 matches (lower is better).
-* **Continuing After a Match:** When a match finishes, the match summary and updated `tableLosses` standings are shown, every player's **match score resets to `0`**, and players can immediately continue into the next match at the same table indefinitely.
-* **Ending the Table Session:** The table session ends when a player leaves/forfeits the table, at which point the session summary and overall `tableLosses` standings are recorded in match history.
+* **Host Match-End Decision (`match_finished`):** When a match finishes (`> +125` or `< -125`), the table enters `match_finished`, displays the match summary and updated `tableLosses` standings, and prompts the **table host** to choose:
+  * **Play Again:** Resets every player's `matchScores` to `0` (preserving cumulative `tableLosses`) and immediately deals the next match at the same table.
+  * **Close Table:** Ends the table session, records final standings in match history, and returns players to the Main Menu.
+* **Private Invite Lobby (MVP):** Players do not browse a public table directory. The host creates a private table, invites 1 to 3 online players (searching by the 4-digit `Guest_XXXX` code), and starts once at least 1 invited player has accepted (minimum 2 seated players).
+* **Ending the Table Session:** The table session ends when the host closes the table or when a player leaves/forfeits the table, recording the session summary and overall `tableLosses` standings in match history.

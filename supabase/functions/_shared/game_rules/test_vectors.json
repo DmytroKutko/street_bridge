@@ -1,0 +1,463 @@
+{
+  "version": "1.0.0",
+  "deckAndDeal": {
+    "expectedDeckSize": 36,
+    "expectedCardsPerHand": 5,
+    "deals": [
+      {
+        "name": "2-player deterministic deal",
+        "seatCount": 2,
+        "seed": 1001,
+        "startingSeatIndex": 0,
+        "expectedDrawDeckCount": 25,
+        "expectedDiscardCount": 1
+      },
+      {
+        "name": "3-player deterministic deal",
+        "seatCount": 3,
+        "seed": 2002,
+        "startingSeatIndex": 1,
+        "expectedDrawDeckCount": 20,
+        "expectedDiscardCount": 1
+      },
+      {
+        "name": "4-player deterministic deal",
+        "seatCount": 4,
+        "seed": 3003,
+        "startingSeatIndex": 2,
+        "expectedDrawDeckCount": 15,
+        "expectedDiscardCount": 1
+      }
+    ]
+  },
+  "sequenceValidation": [
+    {
+      "name": "base first card matching suit",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "9" },
+        { "suit": "hearts", "rank": "8" }
+      ],
+      "draftCards": [{ "suit": "spades", "rank": "9" }],
+      "expectedCanCommit": true,
+      "expectedSelectableAfterDraft": []
+    },
+    {
+      "name": "same-rank chaining of 3 nines",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "9",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "hearts", "rank": "9" },
+        { "suit": "diamonds", "rank": "9" },
+        { "suit": "clubs", "rank": "9" },
+        { "suit": "hearts", "rank": "10" }
+      ],
+      "draftCards": [
+        { "suit": "hearts", "rank": "9" },
+        { "suit": "diamonds", "rank": "9" }
+      ],
+      "expectedCanCommit": true,
+      "expectedSelectableAfterDraft": [{ "suit": "clubs", "rank": "9" }]
+    },
+    {
+      "name": "illegal rank switch without extra-turn loop",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "9" },
+        { "suit": "spades", "rank": "K" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "9" },
+        { "suit": "spades", "rank": "K" }
+      ],
+      "expectedCanCommit": false,
+      "expectedErrorCode": "ILLEGAL_SEQUENCE"
+    },
+    {
+      "name": "uncovered 6 rejected even as last card in hand",
+      "seatCount": 2,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [{ "suit": "spades", "rank": "6" }],
+      "draftCards": [{ "suit": "spades", "rank": "6" }],
+      "expectedCanCommit": false,
+      "expectedErrorCode": "UNCOVERED_SIX"
+    },
+    {
+      "name": "chained sixes still uncovered rejected",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "hearts", "rank": "6" },
+        { "suit": "spades", "rank": "9" },
+        { "suit": "hearts", "rank": "K" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "hearts", "rank": "6" }
+      ],
+      "expectedCanCommit": false,
+      "expectedErrorCode": "UNCOVERED_SIX",
+      "expectedSelectableAfterDraft": [{ "suit": "hearts", "rank": "K" }]
+    },
+    {
+      "name": "chained sixes covered by top 6 suit accepted",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "hearts", "rank": "6" },
+        { "suit": "hearts", "rank": "K" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "hearts", "rank": "6" },
+        { "suit": "hearts", "rank": "K" }
+      ],
+      "expectedCanCommit": true
+    },
+    {
+      "name": "six covered by Jack requires declaredSuit",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "clubs", "rank": "J" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "clubs", "rank": "J" }
+      ],
+      "expectedCanCommit": false,
+      "expectedErrorCode": "DECLARED_SUIT_REQUIRED"
+    },
+    {
+      "name": "six covered by Jack with declaredSuit accepted",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "clubs", "rank": "J" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "6" },
+        { "suit": "clubs", "rank": "J" }
+      ],
+      "declaredSuit": "diamonds",
+      "expectedCanCommit": true
+    },
+    {
+      "name": "in-turn extra-turn loop [7S, 7H, AH, AD, 9D] in 3-player game",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "7" },
+        { "suit": "hearts", "rank": "7" },
+        { "suit": "hearts", "rank": "A" },
+        { "suit": "diamonds", "rank": "A" },
+        { "suit": "diamonds", "rank": "9" },
+        { "suit": "clubs", "rank": "9" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "7" },
+        { "suit": "hearts", "rank": "7" },
+        { "suit": "hearts", "rank": "A" },
+        { "suit": "diamonds", "rank": "A" },
+        { "suit": "diamonds", "rank": "9" }
+      ],
+      "expectedCanCommit": true,
+      "expectedSelectableAfterDraft": [{ "suit": "clubs", "rank": "9" }]
+    },
+    {
+      "name": "partial second segment after loop cannot switch rank early",
+      "seatCount": 3,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hand": [
+        { "suit": "spades", "rank": "7" },
+        { "suit": "hearts", "rank": "7" },
+        { "suit": "hearts", "rank": "A" },
+        { "suit": "hearts", "rank": "9" },
+        { "suit": "diamonds", "rank": "A" }
+      ],
+      "draftCards": [
+        { "suit": "spades", "rank": "7" },
+        { "suit": "hearts", "rank": "7" },
+        { "suit": "hearts", "rank": "A" }
+      ],
+      "expectedCanCommit": true,
+      "expectedSelectableAfterDraft": [{ "suit": "diamonds", "rank": "A" }]
+    }
+  ],
+  "turnResolution": [
+    {
+      "name": "overflow 3 sevens vs 2 opponents loops back with NO self-skip",
+      "seatCount": 3,
+      "activeSeatIndex": 0,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hands": {
+        "0": [
+          { "suit": "spades", "rank": "7" },
+          { "suit": "hearts", "rank": "7" },
+          { "suit": "diamonds", "rank": "7" },
+          { "suit": "clubs", "rank": "K" }
+        ],
+        "1": [{ "suit": "clubs", "rank": "9" }],
+        "2": [{ "suit": "clubs", "rank": "10" }]
+      },
+      "drawDeck": [
+        { "suit": "spades", "rank": "8" },
+        { "suit": "hearts", "rank": "8" },
+        { "suit": "diamonds", "rank": "8" },
+        { "suit": "clubs", "rank": "8" },
+        { "suit": "spades", "rank": "9" },
+        { "suit": "hearts", "rank": "9" },
+        { "suit": "diamonds", "rank": "9" }
+      ],
+      "command": {
+        "cards": [
+          { "suit": "spades", "rank": "7" },
+          { "suit": "hearts", "rank": "7" },
+          { "suit": "diamonds", "rank": "7" }
+        ]
+      },
+      "expectedNextActiveSeatIndex": 0,
+      "expectedHandCounts": { "0": 1, "1": 7, "2": 1 },
+      "expectedRoundEnded": false
+    },
+    {
+      "name": "two sevens in 4-player game gives all +4 cards strictly to seat 1 and skips seats 1 & 2",
+      "seatCount": 4,
+      "activeSeatIndex": 0,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hands": {
+        "0": [
+          { "suit": "spades", "rank": "7" },
+          { "suit": "hearts", "rank": "7" },
+          { "suit": "clubs", "rank": "K" }
+        ],
+        "1": [{ "suit": "clubs", "rank": "9" }],
+        "2": [{ "suit": "clubs", "rank": "10" }],
+        "3": [{ "suit": "clubs", "rank": "Q" }]
+      },
+      "drawDeck": [
+        { "suit": "spades", "rank": "8" },
+        { "suit": "hearts", "rank": "8" },
+        { "suit": "diamonds", "rank": "8" },
+        { "suit": "clubs", "rank": "8" },
+        { "suit": "spades", "rank": "9" }
+      ],
+      "command": {
+        "cards": [
+          { "suit": "spades", "rank": "7" },
+          { "suit": "hearts", "rank": "7" }
+        ]
+      },
+      "expectedNextActiveSeatIndex": 3,
+      "expectedHandCounts": { "0": 1, "1": 5, "2": 1, "3": 1 },
+      "expectedRoundEnded": false
+    },
+    {
+      "name": "two eights gives +2 cards to immediate left seat 1 and seat 1 still plays",
+      "seatCount": 3,
+      "activeSeatIndex": 0,
+      "activeSuit": "spades",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hands": {
+        "0": [
+          { "suit": "spades", "rank": "8" },
+          { "suit": "hearts", "rank": "8" },
+          { "suit": "clubs", "rank": "K" }
+        ],
+        "1": [{ "suit": "clubs", "rank": "9" }],
+        "2": [{ "suit": "clubs", "rank": "10" }]
+      },
+      "drawDeck": [
+        { "suit": "spades", "rank": "9" },
+        { "suit": "hearts", "rank": "9" },
+        { "suit": "diamonds", "rank": "9" }
+      ],
+      "command": {
+        "cards": [
+          { "suit": "spades", "rank": "8" },
+          { "suit": "hearts", "rank": "8" }
+        ]
+      },
+      "expectedNextActiveSeatIndex": 1,
+      "expectedHandCounts": { "0": 1, "1": 3, "2": 1 },
+      "expectedRoundEnded": false
+    },
+    {
+      "name": "cross-turn Bridge! (Q,Q then Q,Q) triggers immediate round end",
+      "seatCount": 2,
+      "activeSeatIndex": 1,
+      "activeSuit": "hearts",
+      "topRank": "Q",
+      "consecutiveSameRankCount": 2,
+      "hands": {
+        "0": [{ "suit": "spades", "rank": "A" }],
+        "1": [
+          { "suit": "diamonds", "rank": "Q" },
+          { "suit": "clubs", "rank": "Q" },
+          { "suit": "spades", "rank": "K" }
+        ]
+      },
+      "drawDeck": [{ "suit": "spades", "rank": "9" }],
+      "command": {
+        "cards": [
+          { "suit": "diamonds", "rank": "Q" },
+          { "suit": "clubs", "rank": "Q" }
+        ]
+      },
+      "expectedRoundEnded": true,
+      "expectedRoundEndReason": "bridge",
+      "expectedUpdatedMatchScores": { "0": 15, "1": 10 },
+      "expectedNextRoundLeadSeat": 1
+    },
+    {
+      "name": "empty hand finish advances next round lead to previous round winner",
+      "seatCount": 3,
+      "activeSeatIndex": 2,
+      "activeSuit": "diamonds",
+      "topRank": "10",
+      "consecutiveSameRankCount": 1,
+      "hands": {
+        "0": [{ "suit": "spades", "rank": "K" }],
+        "1": [{ "suit": "hearts", "rank": "A" }],
+        "2": [{ "suit": "diamonds", "rank": "9" }]
+      },
+      "drawDeck": [{ "suit": "spades", "rank": "6" }],
+      "command": {
+        "cards": [{ "suit": "diamonds", "rank": "9" }]
+      },
+      "expectedRoundEnded": true,
+      "expectedRoundEndReason": "empty_hand",
+      "expectedUpdatedMatchScores": { "0": 10, "1": 15, "2": 0 },
+      "expectedNextRoundLeadSeat": 2
+    }
+  ],
+  "scoring": [
+    {
+      "name": "card point values and single Jack finish bonus (-20)",
+      "matchScores": { "0": 40, "1": 30 },
+      "hands": {
+        "0": [],
+        "1": [
+          { "suit": "spades", "rank": "6" },
+          { "suit": "spades", "rank": "7" },
+          { "suit": "spades", "rank": "8" },
+          { "suit": "spades", "rank": "9" },
+          { "suit": "spades", "rank": "10" },
+          { "suit": "spades", "rank": "Q" },
+          { "suit": "spades", "rank": "K" },
+          { "suit": "spades", "rank": "A" },
+          { "suit": "spades", "rank": "J" }
+        ]
+      },
+      "finishedBySeatIndex": 0,
+      "trailingJackCount": 1,
+      "expectedUpdatedMatchScores": { "0": 20, "1": 95 },
+      "expectedResetSeats": [],
+      "expectedMatchEnded": false
+    },
+    {
+      "name": "double Jack finish bonus (-40)",
+      "matchScores": { "0": 10, "1": 50 },
+      "hands": {
+        "0": [],
+        "1": [{ "suit": "hearts", "rank": "Q" }]
+      },
+      "finishedBySeatIndex": 0,
+      "trailingJackCount": 2,
+      "expectedUpdatedMatchScores": { "0": -30, "1": 60 },
+      "expectedResetSeats": [],
+      "expectedMatchEnded": false
+    },
+    {
+      "name": "exact +125 resets cumulative score to 0 and continues match",
+      "matchScores": { "0": 105, "1": 40 },
+      "hands": {
+        "0": [{ "suit": "clubs", "rank": "J" }],
+        "1": []
+      },
+      "finishedBySeatIndex": 1,
+      "trailingJackCount": 0,
+      "expectedUpdatedMatchScores": { "0": 0, "1": 40 },
+      "expectedResetSeats": [0],
+      "expectedMatchEnded": false
+    },
+    {
+      "name": "score strictly over +125 ends match and penalizes only over-limit seats",
+      "matchScores": { "0": 40, "1": 115, "2": 120 },
+      "hands": {
+        "0": [],
+        "1": [{ "suit": "spades", "rank": "A" }],
+        "2": [{ "suit": "hearts", "rank": "10" }]
+      },
+      "finishedBySeatIndex": 0,
+      "trailingJackCount": 0,
+      "expectedUpdatedMatchScores": { "0": 40, "1": 130, "2": 130 },
+      "expectedResetSeats": [],
+      "expectedMatchEnded": true,
+      "expectedMatchEndReason": "score_over_limit",
+      "expectedWinnerSeatIndex": 0,
+      "expectedLoserSeatIndices": [1, 2]
+    },
+    {
+      "name": "exact -125 does NOT reset and does NOT end match",
+      "matchScores": { "0": -105, "1": 50 },
+      "hands": {
+        "0": [],
+        "1": [{ "suit": "hearts", "rank": "10" }]
+      },
+      "finishedBySeatIndex": 0,
+      "trailingJackCount": 1,
+      "expectedUpdatedMatchScores": { "0": -125, "1": 60 },
+      "expectedResetSeats": [],
+      "expectedMatchEnded": false
+    },
+    {
+      "name": "score strictly under -125 triggers instant negative win (all opponents +1 loss)",
+      "matchScores": { "0": -110, "1": 20, "2": 10 },
+      "hands": {
+        "0": [],
+        "1": [{ "suit": "hearts", "rank": "6" }],
+        "2": [{ "suit": "clubs", "rank": "7" }]
+      },
+      "finishedBySeatIndex": 0,
+      "trailingJackCount": 1,
+      "expectedUpdatedMatchScores": { "0": -130, "1": 20, "2": 10 },
+      "expectedResetSeats": [],
+      "expectedMatchEnded": true,
+      "expectedMatchEndReason": "instant_negative_win",
+      "expectedWinnerSeatIndex": 0,
+      "expectedLoserSeatIndices": [1, 2]
+    }
+  ]
+}
