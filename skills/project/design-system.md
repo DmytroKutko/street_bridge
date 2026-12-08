@@ -11,8 +11,8 @@ Read this skill before creating or styling any theme file, reusable `App*Widget`
 1. **Live Penpot Design (read-only):** [Street Bridge - Main Design](https://design.penpot.app/?screen=viewer&file-id=eefcddd4-c46e-813b-8009-0c8d046717db&page-id=eefcddd4-c46e-813b-8009-0c8d046717dc&section=interactions&index=0&share-id=cf2f0c14-6a86-4a2c-9d65-0d5eab6f121a)
 2. **Text & Token Reference:** [`design/DESIGN.md`](../../design/DESIGN.md)
 3. **Exported Visual References:**
-   * Main Menu screens: `design/screens/main_menu/` (`phone_portrait.png`, `tablet_portrait.png`, `tablet_landscape.png`, `web_desktop.png`)
-   * Game Table screens: `design/screens/game_table/` (`empty_lobby.png`, `2_players.png`, `3_players.png`, `4_players.png`, `phone_portrait_4_players.png`, `tablet_portrait_4_players.png`, `tablet_landscape_4_players.png`, `playing_cards_deck.png`)
+   * Main Menu screens: `design/screens/main_menu/` (`phone_portrait.png`, `tablet_portrait.png`, `tablet_landscape.png`, `web_desktop.png`, `incoming_invite_modal.png`, `incoming_invite_modal_phone.png`, `options_modal.png`, `reconnect_state.png`)
+   * Game Table screens: `design/screens/game_table/` (`empty_lobby.png`, `2_players.png`, `3_players.png`, `4_players.png`, `phone_portrait_4_players.png`, `tablet_portrait_4_players.png`, `tablet_landscape_4_players.png`, `playing_cards_deck.png`, `host_lobby_modal.png`, `guest_lobby_modal.png`, `active_match_hud.png`, `active_match_hud_phone.png`, `paused_match_overlay.png`, `jack_suit_picker_modal.png`, `match_finished_overlay.png`)
    * Source assets: `design/assets/` (copy finalized production assets into Flutter's `assets/` directory and access them exclusively through `flutter_gen` — never reference `design/` directly at runtime).
 
 Before implementing a screen or component, inspect both `design/DESIGN.md` and the corresponding PNG reference in `design/screens/`.
