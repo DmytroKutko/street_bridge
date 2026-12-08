@@ -71,7 +71,7 @@ All families are available in both **Google Fonts** (`google_fonts` in Flutter) 
 | Role | Font Family | Weights | Usage |
 | --- | --- | --- | --- |
 | **Game Logo** | `STREET BRIDGE` PNG Master | — | Glowing pixel-art title lockup (`design/assets/main_menu/street_bridge_logo.png`) |
-| **Primary Game UI & Controls** | `Science Gothic` | `500`, `600`, `700` | Menu buttons (`Create Table`, `Active Tables`, `Options`), HUD pills (`Guest_8401`), status (`Online`), version tags (`v0.2.1`), game headers (Latin + Cyrillic support) |
+| **Primary Game UI & Controls** | `Science Gothic` | `500`, `600`, `700` | Menu buttons (`Create Table`, `Options`), HUD pills (`Guest_8401`), Exit button, status (`Online`), version tags (`v0.2.1`), game headers (Latin + Cyrillic support) |
 | **Playing Card Ranks** | `Roboto` | `700` | Procedural card ranks (`2–10`, `J`, `Q`, `K`, `A`) |
 | **Canvas Annotations & Docs** | `Space Grotesk` | `500`, `700` | Penpot board titles, subtitles, artboard captions, design specs |
 | **Technical / Dense Lists** | `JetBrains Mono` | `500`, `700` | Compact tabular codes and debug metadata |
@@ -92,7 +92,7 @@ All families are available in both **Google Fonts** (`google_fonts` in Flutter) 
 
 * **Base Spacing Scale:** `4 / 8 / 12 / 16 / 24 / 32 / 48 px`
 * **UI Controls Style:** Stepped `3 px` pixel-notched rectangular borders (`#2F6184` for menu buttons, `#3B6B8F` for HUD pills & Exit button).
-* **Icons:** Official MIT-licensed **Tabler Icons** colored in `#8AD8F5` (`icon_guest_avatar.svg`, `icon_exit.svg`). Menu buttons (`Create Table`, `Active Tables`, `Options`) use centered text without icons.
+* **Icons:** Official MIT-licensed **Tabler Icons** colored in `#8AD8F5` (`icon_guest_avatar.svg`, `icon_exit.svg`). Primary Main Menu panel uses **2 centered buttons** (`Create Table`, `Options`) without icons, paired with top-right `Exit`. Public `Active Tables` browsing is omitted in favor of an **Invite Players** modal on the Game Table (`Add Player` progressive 1→2→3 slots, digit-search dropdown with green Online / red Busy / grey Offline dots, real-time socket invite prompt, and host `Play Again` dialog after `±125`). *(Penpot Main Menu artboards will be trimmed from 3 to 2 buttons + invite modal added before UI implementation.)*
 
 ### Procedural Playing Card Specification
 
