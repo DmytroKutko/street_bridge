@@ -39,4 +39,17 @@ class AppDatabase extends _$AppDatabase {
       b.insertAllOnConflictUpdate(cachedMatchHistory, entries);
     });
   }
+
+  Future<void> replaceMatchHistory(
+    List<CachedMatchHistoryCompanion> entries,
+  ) async {
+    await transaction(() async {
+      await delete(cachedMatchHistory).go();
+      if (entries.isNotEmpty) {
+        await batch((b) {
+          b.insertAllOnConflictUpdate(cachedMatchHistory, entries);
+        });
+      }
+    });
+  }
 }

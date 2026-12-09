@@ -64,7 +64,7 @@ Future<void> configureDependencies({
       ),
     )
     ..registerLazySingleton<HistoryRemoteDataSource>(
-      () => HistoryRemoteDataSourceImpl(supabaseClient),
+      () => HistoryRemoteDataSourceImpl(getIt<SupabaseEdgeClient>()),
     )
     ..registerLazySingleton<HistoryLocalDataSource>(
       () => HistoryLocalDataSourceImpl(database, preferences),

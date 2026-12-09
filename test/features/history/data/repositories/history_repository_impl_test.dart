@@ -54,23 +54,32 @@ void main() {
   });
 
   group('HistoryRepositoryImpl', () {
-    test(
-      'should fetch remote history, cache locally, and return merged records',
-      () async {
-        when(() => remoteDataSource.fetchMatchHistory())
-            .thenAnswer((_) async => [MatchHistoryDto.fromEntity(record)]);
-        when(() => localDataSource.cacheHistory(any()))
-            .thenAnswer((_) async {});
-        when(() => localDataSource.getCachedHistory())
-            .thenAnswer((_) async => [record]);
+    test('should fetch remote history, replace local cache, and return remote records', () async {
+      when(() => remoteDataSource.fetchMatchHistory())
+          .thenAnswer((_) async => [MatchHistoryDto.fromEntity(record)]);
+      when(() => localDataSource.replaceHistory(any()))
+          .thenAnswer((_) async {});
 
-        final result = await repository.getMatchHistory();
+      final result = await repository.getMatchHistory();
 
-        expect(result.isRight(), isTrue);
-        expect(result.getOrElse((_) => const []), [record]);
-        verify(() => localDataSource.cacheHistory([record])).called(1);
-      },
-    );
+      expect(result.isRight(), isTrue);
+      expect(result.getOrElse((_) => const []), [record]);
+      verify(() => localDataSource.replaceHistory([record])).called(1);
+      verifyNever(() => localDataSource.getCachedHistory());
+    });
+
+    test('should clear stale local cache and return empty list when remote history is empty', () async {
+      when(() => remoteDataSource.fetchMatchHistory())
+          .thenAnswer((_) async => const <MatchHistoryDto>[]);
+      when(() => localDataSource.replaceHistory(any()))
+          .thenAnswer((_) async {});
+
+      final result = await repository.getMatchHistory();
+
+      expect(result.isRight(), isTrue);
+      expect(result.getOrElse((_) => [record]), isEmpty);
+      verify(() => localDataSource.replaceHistory(const [])).called(1);
+    });
 
     test('should fall back to local cache when remote fetch throws NetworkException', () async {
       when(() => remoteDataSource.fetchMatchHistory())

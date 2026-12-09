@@ -20,3 +20,12 @@ export interface EnsureProfileResult {
   readonly profile: GuestProfile;
   readonly created: boolean;
 }
+
+/** Persisted completed (`±125`) match history record visible to its participants. */
+export interface MatchHistoryEntry {
+  readonly id: string;
+  readonly tableId: string;
+  readonly matchId: string | null;
+  readonly summary: Readonly<Record<string, unknown>>;
+  readonly finishedAt: string;
+}

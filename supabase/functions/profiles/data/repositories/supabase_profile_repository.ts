@@ -8,6 +8,7 @@ import {
 import type { SupabaseAdminClient } from "../../../_shared/supabase/clients.ts";
 import type {
   GuestProfile,
+  MatchHistoryEntry,
   PlayerSearchItem,
 } from "../../domain/entities/profile.ts";
 import type {
@@ -16,6 +17,7 @@ import type {
   ProfileRepository,
 } from "../../domain/repositories/profile_repository.ts";
 import {
+  mapMatchHistoryRowToEntity,
   mapProfileRowToEntity,
   mapProfileSearchRowToEntity,
 } from "../dtos/profile_dto.ts";
@@ -142,5 +144,34 @@ export class SupabaseProfileRepository implements ProfileRepository {
         mapProfileSearchRowToEntity(row, activeUserIds.has(row.user_id))
       ),
     );
+  }
+
+  async listMatchHistory(
+    callerUserId: string,
+    limit: number,
+  ): Promise<Result<readonly MatchHistoryEntry[], BackendError>> {
+    const { data, error } = await this.client
+      .from("match_history")
+      .select("id, table_id, match_id, summary, finished_at")
+      .contains("participant_user_ids", [callerUserId])
+      .order("finished_at", { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      return err(
+        backendError("INTERNAL_ERROR", "Failed to load match history.", {
+          details: { dbCode: error.code ?? "unknown" },
+        }),
+      );
+    }
+
+    const entries: MatchHistoryEntry[] = [];
+    for (const row of data ?? []) {
+      const mapped = mapMatchHistoryRowToEntity(row);
+      if (mapped !== null) {
+        entries.push(mapped);
+      }
+    }
+    return ok(entries);
   }
 }

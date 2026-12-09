@@ -96,22 +96,7 @@ class _HistoryCardHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.surfaceHud,
-            border: Border.all(color: badgeColor, width: 1.5),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: AppSpacing.xxs,
-            ),
-            child: Text(
-              badgeLabel,
-              style: AppTypography.gameStatus(fontSize: 12, color: badgeColor),
-            ),
-          ),
-        ),
+        _HistoryBadge(label: badgeLabel, color: badgeColor, fontSize: 12),
       ],
     );
   }
@@ -129,6 +114,14 @@ class _HistoryPlayerRow extends StatelessWidget {
         : player.isLoser
         ? AppColors.statusError
         : AppColors.accentTextCyan;
+    final tagLabel = player.isWinner
+        ? 'history.winner_tag'.tr()
+        : player.isLoser
+        ? 'history.loser_tag'.tr()
+        : null;
+    final tagColor = player.isWinner
+        ? AppColors.statusOnline
+        : AppColors.statusError;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
@@ -141,9 +134,15 @@ class _HistoryPlayerRow extends StatelessWidget {
               style: AppTypography.gameHud(fontSize: 15, color: nameColor),
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          if (tagLabel != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            _HistoryBadge(label: tagLabel, color: tagColor, fontSize: 10),
+          ],
+          const SizedBox(width: AppSpacing.sm),
           Text(
-            '${player.finalMatchScore}',
+            'history.points_short'.tr(
+              namedArgs: {'score': '${player.finalMatchScore}'},
+            ),
             style: AppTypography.mono(
               color: player.isLoser
                   ? AppColors.statusError
@@ -152,7 +151,7 @@ class _HistoryPlayerRow extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           SizedBox(
-            width: 44,
+            width: 40,
             child: Text(
               'game.losses_short'.tr(
                 namedArgs: {'count': '${player.tableLossesAfter}'},
@@ -166,6 +165,38 @@ class _HistoryPlayerRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HistoryBadge extends StatelessWidget {
+  const _HistoryBadge({
+    required this.label,
+    required this.color,
+    required this.fontSize,
+  });
+
+  final String label;
+  final Color color;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHud,
+        border: Border.all(color: color),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: 2,
+        ),
+        child: Text(
+          label,
+          style: AppTypography.gameStatus(fontSize: fontSize, color: color),
+        ),
       ),
     );
   }

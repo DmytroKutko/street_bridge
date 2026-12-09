@@ -121,6 +121,9 @@ void main() {
         final cached = await dataSource.getCachedHistory();
 
         expect(cached, [newerRecord, olderRecord]);
+
+        await dataSource.replaceHistory(const <MatchHistoryRecord>[]);
+        expect(await dataSource.getCachedHistory(), isEmpty);
       },
     );
   });
@@ -136,6 +139,9 @@ void main() {
         final cached = await dataSource.getCachedHistory();
 
         expect(cached, [newerRecord, olderRecord]);
+
+        await dataSource.replaceHistory(const <MatchHistoryRecord>[]);
+        expect(await dataSource.getCachedHistory(), isEmpty);
       },
     );
   });
