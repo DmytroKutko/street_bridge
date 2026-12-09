@@ -75,15 +75,14 @@ class HudTopControlsRow extends StatelessWidget {
   }
 }
 
-/// Positions an opponent [PlayerScorePill] cleanly over their clockwise seat.
+/// Positions an opponent [PlayerScorePill] cleanly above/beside their seated character.
 class PositionedOpponentPill extends StatelessWidget {
   const PositionedOpponentPill({
     required this.slot,
     required this.seat,
     required this.mpView,
     required this.presentUserIds,
-    required this.isPhone,
-    required this.viewportHeight,
+    required this.metrics,
     super.key,
   });
 
@@ -91,8 +90,7 @@ class PositionedOpponentPill extends StatelessWidget {
   final SanitizedSeatSummary seat;
   final MultiplayerPlayerView mpView;
   final Set<String> presentUserIds;
-  final bool isPhone;
-  final double viewportHeight;
+  final TableLayoutMetrics metrics;
 
   @override
   Widget build(BuildContext context) {
@@ -106,25 +104,26 @@ class PositionedOpponentPill extends StatelessWidget {
         isActiveTurn: view.activeSeatIndex == seat.seatIndex,
         isConnected:
             presentUserIds.isEmpty || presentUserIds.contains(seat.userId),
-        compact: isPhone,
+        compact: metrics.isPhone,
       ),
     );
+    final viewportHeight = metrics.viewportSize.y;
 
     return switch (slot) {
       OpponentSlot.top => Positioned(
-        top: isPhone ? viewportHeight * 0.14 : 74,
-        left: 0,
-        right: 0,
+        bottom: viewportHeight - metrics.opponentTopPillBottomY,
+        left: AppSpacing.sm,
+        right: AppSpacing.sm,
         child: Center(child: pill),
       ),
       OpponentSlot.left => Positioned(
-        top: isPhone ? viewportHeight * 0.24 : viewportHeight * 0.28,
-        left: AppSpacing.sm,
+        bottom: viewportHeight - metrics.opponentSidePillBottomY,
+        left: metrics.opponentLeftPillX,
         child: pill,
       ),
       OpponentSlot.right => Positioned(
-        top: isPhone ? viewportHeight * 0.24 : viewportHeight * 0.28,
-        right: AppSpacing.sm,
+        bottom: viewportHeight - metrics.opponentSidePillBottomY,
+        right: metrics.opponentRightPillRightInset,
         child: pill,
       ),
     };

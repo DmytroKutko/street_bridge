@@ -6,7 +6,6 @@ import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/discard_pile_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/draw_deck_component.dart';
-import 'package:street_bridge/features/game/presentation/flame/components/opponent_hand_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/player_hand_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/table_background_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/effects/card_flight_director.dart';
@@ -37,8 +36,6 @@ final class StreetBridgeGame extends FlameGame {
   late DiscardPileComponent _discardPile;
   late PlayerHandComponent _playerHand;
   late CardFlightDirector _flightDirector;
-  final Map<OpponentSlot, OpponentHandComponent> _opponentHands =
-      <OpponentSlot, OpponentHandComponent>{};
 
   bool _isSceneReady = false;
   GameState? _pendingState;
@@ -86,17 +83,13 @@ final class StreetBridgeGame extends FlameGame {
       audioService: audioService,
     );
 
-    await add(_background);
-    for (final slot in OpponentSlot.values) {
-      final opponent = OpponentHandComponent(
-        slot: slot,
-        assets: _assets,
-        metrics: _metrics,
-      );
-      _opponentHands[slot] = opponent;
-      await add(opponent);
-    }
-    await addAll([_drawDeck, _discardPile, _playerHand, _flightDirector]);
+    await addAll([
+      _background,
+      _drawDeck,
+      _discardPile,
+      _playerHand,
+      _flightDirector,
+    ]);
 
     _isSceneReady = true;
     _background.setPlayerCount(_lobbyPlayerCount);
@@ -117,9 +110,6 @@ final class StreetBridgeGame extends FlameGame {
     _drawDeck.updateLayout(_metrics);
     _discardPile.updateLayout(_metrics);
     _playerHand.updateLayout(_metrics);
-    for (final opponent in _opponentHands.values) {
-      opponent.updateLayout(_metrics);
-    }
   }
 
   /// Updates the table scene artwork while in Lobby before a match begins.
@@ -211,37 +201,10 @@ final class StreetBridgeGame extends FlameGame {
       draftTurn: state.draftTurn,
       isMyTurn: false,
     );
-    for (final opp in _opponentHands.values) {
-      opp.updateOpponentState(
-        cardCount: 0,
-        isActiveTurn: false,
-        visible: false,
-      );
-    }
   }
 
   void _syncOpponents(SanitizedPlayerView view) {
     _seatToSlot = computeOpponentSlots(view.players, view.viewerSeatIndex);
-    final usedSlots = <OpponentSlot>{};
-    for (final seat in view.players) {
-      final slot = _seatToSlot[seat.seatIndex];
-      if (slot == null) continue;
-      usedSlots.add(slot);
-      _opponentHands[slot]?.updateOpponentState(
-        cardCount: seat.cardCount,
-        isActiveTurn: view.activeSeatIndex == seat.seatIndex,
-        visible: true,
-      );
-    }
-    for (final slot in OpponentSlot.values) {
-      if (!usedSlots.contains(slot)) {
-        _opponentHands[slot]?.updateOpponentState(
-          cardCount: 0,
-          isActiveTurn: false,
-          visible: false,
-        );
-      }
-    }
   }
 
   void _triggerRoundDeal() {

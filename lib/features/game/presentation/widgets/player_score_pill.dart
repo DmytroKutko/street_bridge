@@ -68,31 +68,36 @@ class PlayerScorePill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                PlayerStatusDot(
-                  kind: isConnected
-                      ? StatusDotKind.online
-                      : StatusDotKind.warning,
-                  size: compact ? 7 : 8,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    isSelf && !compact ? '$displayName (You)' : displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.gameHud(
-                      fontSize: compact ? 12.5 : 14.5,
-                      color: AppColors.textLight,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PlayerStatusDot(
+                      kind: isConnected
+                          ? StatusDotKind.online
+                          : StatusDotKind.warning,
+                      size: compact ? 7 : 8,
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        isSelf && !compact ? '$displayName (You)' : displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.gameHud(
+                          fontSize: compact ? 12.5 : 14.5,
+                          color: AppColors.textLight,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                if (turnBadgeLabel != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
+                if (turnBadgeLabel != null)
                   _TurnTagChip(label: turnBadgeLabel!, isMyTurn: isActiveTurn),
-                ],
               ],
             ),
             const SizedBox(height: 3),
@@ -131,6 +136,8 @@ class _TurnTagChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Text(
           label.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: AppTypography.gameStatus(
             fontSize: 10,
             color: isMyTurn

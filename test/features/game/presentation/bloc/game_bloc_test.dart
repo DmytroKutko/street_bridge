@@ -323,6 +323,74 @@ void main() {
     );
 
     blocTest<GameBloc, GameState>(
+      'should skip JackSuitPickerModal and commit immediately when finishing hand on a Jack',
+      build: () {
+        when(() => playTurn(any())).thenAnswer(
+          (_) async => Right(
+            MoveReceipt(
+              matchId: 'match-1',
+              moveId: 'move-finish-jack',
+              idempotentReplay: false,
+              stateVersion: 2,
+              events: const [
+                CardsPlayedEvent(
+                  seatIndex: 0,
+                  cards: [_spadeJ],
+                  declaredSuit: CardSuit.spades,
+                  activeSuit: CardSuit.spades,
+                  consecutiveSameRankCount: 1,
+                ),
+              ],
+              playerView: _buildView(
+                version: 2,
+                activeSeat: 1,
+                hand: const <PlayingCard>[],
+              ),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(hand: const [_spadeJ]),
+            ),
+          )
+          ..add(const CardTapped(_spadeJ))
+          ..add(const CommitTurnRequested());
+      },
+      expect: () => [
+        isA<GameState>().having((s) => s.status, 'status', GameStatus.active),
+        isA<GameState>()
+            .having((s) => s.draftTurn.canCommit, 'canCommit', isTrue)
+            .having(
+              (s) => s.draftTurn.requiresSuitSelection,
+              'requiresSuitSelection',
+              isFalse,
+            ),
+        isA<GameState>()
+            .having((s) => s.pendingSuitPicker, 'pendingSuitPicker', isFalse)
+            .having((s) => s.isSubmittingMove, 'isSubmittingMove', isTrue),
+        isA<GameState>().having(
+          (s) => s.playerView?.stateVersion,
+          'version',
+          2,
+        ),
+      ],
+      verify: (_) {
+        final captured =
+            verify(() => playTurn(captureAny())).captured.single
+                as PlayTurnParams;
+        expect(captured.declaredSuit, CardSuit.spades);
+        expect(captured.cards, const [_spadeJ]);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
       'should enforce droppable() guard on rapid CommitTurnRequested events',
       build: () {
         final completer = Completer<Either<Failure, MoveReceipt>>();

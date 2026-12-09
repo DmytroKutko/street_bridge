@@ -54,7 +54,7 @@ RealtimeEventReduction reduceGameRealtimeEvent({
 
     case PlayerStateSyncedRealtimeEvent():
       final currentVersion = current.playerView?.stateVersion ?? 0;
-      if (event.stateVersion < currentVersion) {
+      if (current.playerView != null && event.stateVersion <= currentVersion) {
         return RealtimeEventReduction(
           state: current,
           lastAppliedEventVersion: lastAppliedEventVersion,

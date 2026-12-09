@@ -169,13 +169,21 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
       emit(state.copyWith(pendingSuitPicker: true));
       return;
     }
+    final selectedCards = state.draftTurn.selectedCards;
+    // When finishing the hand on a Jack, suit selection is skipped in UI and
+    // we satisfy the authoritative rule validator using the Jack's own suit.
+    final autoDeclaredSuit =
+        selectedCards.isNotEmpty && selectedCards.last.rank == CardRank.jack
+        ? selectedCards.last.suit
+        : null;
     await _submitMove(
       emit,
       () => _playTurn(
         PlayTurnParams(
           matchId: view.matchId,
           expectedVersion: view.stateVersion,
-          cards: state.draftTurn.selectedCards,
+          cards: selectedCards,
+          declaredSuit: autoDeclaredSuit,
           moveId: _uuid.v4(),
         ),
       ),
