@@ -358,6 +358,7 @@ All endpoints below require headers:
 | --- | --- | --- | --- |
 | `POST /ensure` | `{}` (empty body) | `GuestProfile` (`200` if exists, `201` if created) | Checks `public.profiles` by verified `user_id`. If absent, generates random 4-digit code (`0000`–`9999`), inserts `display_name = 'Guest_' + code`, retrying up to 15 times on Postgres `23505` unique violation. |
 | `GET /search` | `?digits=<0..4 digits>&limit=20` | `{ items: PlayerSearchItem[] }` | Validates `digits` matches `/^[0-9]{0,4}$/` and `limit` in `1..50`. Queries `public.profiles` where `user_id <> caller` and (if `digits` non-empty) `guest_code ILIKE '%<digits>%'`, left-joined against active `public.table_players` (`left_at is null`) to compute `in_table`. Ordered by `updated_at desc`. |
+| `GET /history` | `?limit=50` | `{ items: MatchHistoryRow[] }` | Validates `limit` in `1..100`. Queries `public.match_history` filtered strictly by `participant_user_ids @> ARRAY[caller]` (GIN index), ordered by `finished_at desc`. Returns `[]` when the player has no completed (`±125`) matches yet. |
 
 ### 5.2 `tables` Fat Function (`/functions/v1/tables`)
 

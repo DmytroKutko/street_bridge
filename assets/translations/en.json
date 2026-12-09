@@ -130,9 +130,13 @@
   },
   "history": {
     "title": "Match History",
+    "empty_title": "History is Empty",
     "empty_state": "No completed matches yet.\nFinish a match (±125 points) to see it recorded here.",
     "match_number": "Match #{number}",
-    "score_over_limit": "+125 Limit Reached",
-    "instant_negative_win": "-125 Instant Win"
+    "score_over_limit": "+125 Limit",
+    "instant_negative_win": "-125 Instant Win",
+    "winner_tag": "WIN",
+    "loser_tag": "LOSS",
+    "points_short": "{score} pts"
   }
 }

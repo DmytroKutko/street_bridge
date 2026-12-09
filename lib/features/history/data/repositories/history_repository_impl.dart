@@ -8,8 +8,8 @@ import 'package:street_bridge/features/history/domain/entities/match_history_rec
 import 'package:street_bridge/features/history/domain/repositories/history_repository.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
-/// Offline-first [HistoryRepository] coordinating remote Supabase reads with
-/// native Drift / Web preferences caching.
+/// Offline-first [HistoryRepository] coordinating authoritative Edge Function
+/// history reads with native Drift / Web preferences caching.
 @LazySingleton(as: HistoryRepository)
 final class HistoryRepositoryImpl implements HistoryRepository {
   const HistoryRepositoryImpl(
@@ -26,20 +26,20 @@ final class HistoryRepositoryImpl implements HistoryRepository {
   Future<Either<Failure, List<MatchHistoryRecord>>> getMatchHistory() async {
     try {
       final remoteDtos = await _remoteDataSource.fetchMatchHistory();
-      final remoteRecords = remoteDtos.map((dto) => dto.toEntity()).toList();
-      if (remoteRecords.isNotEmpty) {
-        try {
-          await _localDataSource.cacheHistory(remoteRecords);
-        } on Object catch (cacheError, stackTrace) {
-          _talker.handle(
-            cacheError,
-            stackTrace,
-            '[HistoryRepository] Failed to persist match history cache',
-          );
-        }
+      final remoteRecords = remoteDtos.map((dto) => dto.toEntity()).toList()
+        ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
+
+      try {
+        await _localDataSource.replaceHistory(remoteRecords);
+      } on Object catch (cacheError, stackTrace) {
+        _talker.handle(
+          cacheError,
+          stackTrace,
+          '[HistoryRepository] Failed to sync local match history cache',
+        );
       }
-      final merged = await _mergeWithLocalCache(remoteRecords);
-      return Right(merged);
+
+      return Right(List.unmodifiable(remoteRecords));
     } on Object catch (remoteError, stackTrace) {
       _talker.handle(
         remoteError,
@@ -60,32 +60,5 @@ final class HistoryRepositoryImpl implements HistoryRepository {
       }
       return Left(mapExceptionToFailure(remoteError));
     }
-  }
-
-  Future<List<MatchHistoryRecord>> _mergeWithLocalCache(
-    List<MatchHistoryRecord> remoteRecords,
-  ) async {
-    var localRecords = const <MatchHistoryRecord>[];
-    try {
-      localRecords = await _localDataSource.getCachedHistory();
-    } on Object catch (cacheError, stackTrace) {
-      _talker.handle(
-        cacheError,
-        stackTrace,
-        '[HistoryRepository] Failed reading local cache during merge',
-      );
-    }
-
-    final byId = <String, MatchHistoryRecord>{};
-    for (final local in localRecords) {
-      byId[local.id] = local;
-    }
-    for (final remote in remoteRecords) {
-      byId[remote.id] = remote;
-    }
-
-    final merged = byId.values.toList()
-      ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
-    return List.unmodifiable(merged);
   }
 }

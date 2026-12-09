@@ -8,6 +8,7 @@ import {
 import { normalizeFunctionRequest } from "../_shared/http/hono_app.ts";
 import type {
   GuestProfile,
+  MatchHistoryEntry,
   PlayerSearchItem,
 } from "./domain/entities/profile.ts";
 import type {
@@ -27,14 +28,23 @@ interface StoredProfile extends GuestProfile {
   readonly updatedAtMs: number;
 }
 
+interface StoredHistoryRow extends MatchHistoryEntry {
+  readonly participantUserIds: readonly string[];
+}
+
 class InMemoryProfileRepository implements ProfileRepository {
   private readonly byUserId = new Map<string, StoredProfile>();
   private readonly usedCodes = new Set<string>();
+  private readonly historyRows: StoredHistoryRow[] = [];
   public insertAttempts = 0;
 
   seed(profile: StoredProfile): void {
     this.byUserId.set(profile.userId, profile);
     this.usedCodes.add(profile.guestCode);
+  }
+
+  seedHistory(row: StoredHistoryRow): void {
+    this.historyRows.push(row);
   }
 
   findByUserId(
@@ -107,6 +117,24 @@ class InMemoryProfileRepository implements ProfileRepository {
       }));
 
     return Promise.resolve(ok(matches));
+  }
+
+  listMatchHistory(
+    callerUserId: string,
+    limit: number,
+  ): Promise<Result<readonly MatchHistoryEntry[], BackendError>> {
+    const entries = this.historyRows
+      .filter((row) => row.participantUserIds.includes(callerUserId))
+      .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
+      .slice(0, limit)
+      .map((row): MatchHistoryEntry => ({
+        id: row.id,
+        tableId: row.tableId,
+        matchId: row.matchId,
+        summary: row.summary,
+        finishedAt: row.finishedAt,
+      }));
+    return Promise.resolve(ok(entries));
   }
 }
 
@@ -500,5 +528,147 @@ Deno.test(
         },
       ],
     });
+  },
+);
+
+Deno.test(
+  "Profiles transport: GET /profiles/history returns empty list when user has no matches",
+  async () => {
+    const repo = new InMemoryProfileRepository();
+    const app = createProfilesApp({
+      repository: repo,
+      authOptions: { verifyToken: testTokenVerifier },
+    });
+
+    const res = await app.fetch(
+      normalizeFunctionRequest(
+        new Request("http://localhost/profiles/history", {
+          method: "GET",
+          headers: { Authorization: "Bearer valid-firebase-token" },
+        }),
+        "profiles",
+      ),
+    );
+
+    assertEquals(res.status, 200);
+    const body = await res.json();
+    assertEquals(body.ok, true);
+    assertExists(body.server_time);
+    assertEquals(body.data, { items: [] });
+  },
+);
+
+Deno.test(
+  "Profiles transport: GET /profiles/history returns only caller matches ordered newest first",
+  async () => {
+    const repo = new InMemoryProfileRepository();
+    repo.seedHistory({
+      id: "hist-old",
+      tableId: "table-1",
+      matchId: "match-1",
+      participantUserIds: ["uid-caller", "uid-peer"],
+      summary: {
+        match_number: 1,
+        end_reason: "score_over_limit",
+        players: [
+          {
+            seat_index: 0,
+            user_id: "uid-caller",
+            display_name: "Guest_4821",
+            final_match_score: 45,
+            table_losses_after: 0,
+            is_winner: true,
+            is_loser: false,
+          },
+        ],
+      },
+      finishedAt: "2026-12-08T18:00:00.000Z",
+    });
+    repo.seedHistory({
+      id: "hist-other",
+      tableId: "table-2",
+      matchId: "match-2",
+      participantUserIds: ["uid-peer", "uid-stranger"],
+      summary: { match_number: 1, end_reason: "score_over_limit", players: [] },
+      finishedAt: "2026-12-08T20:00:00.000Z",
+    });
+    repo.seedHistory({
+      id: "hist-new",
+      tableId: "table-1",
+      matchId: "match-3",
+      participantUserIds: ["uid-caller", "uid-peer"],
+      summary: {
+        match_number: 2,
+        end_reason: "instant_negative_win",
+        players: [
+          {
+            seat_index: 0,
+            user_id: "uid-caller",
+            display_name: "Guest_4821",
+            final_match_score: -130,
+            table_losses_after: 0,
+            is_winner: true,
+            is_loser: false,
+          },
+        ],
+      },
+      finishedAt: "2026-12-08T19:30:00.000Z",
+    });
+
+    const app = createProfilesApp({
+      repository: repo,
+      authOptions: { verifyToken: testTokenVerifier },
+    });
+
+    const res = await app.fetch(
+      normalizeFunctionRequest(
+        new Request("http://localhost/profiles/history?limit=10", {
+          method: "GET",
+          headers: { Authorization: "Bearer valid-firebase-token" },
+        }),
+        "profiles",
+      ),
+    );
+
+    assertEquals(res.status, 200);
+    const body = await res.json();
+    assertEquals(body.ok, true);
+    assertEquals(body.data.items.length, 2);
+    assertEquals(body.data.items[0].id, "hist-new");
+    assertEquals(body.data.items[1].id, "hist-old");
+  },
+);
+
+Deno.test(
+  "Profiles transport: GET /profiles/history validates limit and enforces auth",
+  async () => {
+    const repo = new InMemoryProfileRepository();
+    const app = createProfilesApp({
+      repository: repo,
+      authOptions: { verifyToken: testTokenVerifier },
+    });
+
+    const unauthRes = await app.fetch(
+      normalizeFunctionRequest(
+        new Request("http://localhost/profiles/history", { method: "GET" }),
+        "profiles",
+      ),
+    );
+    assertEquals(unauthRes.status, 401);
+
+    for (const badLimit of ["0", "101", "abc"]) {
+      const res = await app.fetch(
+        normalizeFunctionRequest(
+          new Request(`http://localhost/profiles/history?limit=${badLimit}`, {
+            method: "GET",
+            headers: { Authorization: "Bearer valid-firebase-token" },
+          }),
+          "profiles",
+        ),
+      );
+      assertEquals(res.status, 400);
+      const body = await res.json();
+      assertEquals(body.error.code, "VALIDATION_ERROR");
+    }
   },
 );

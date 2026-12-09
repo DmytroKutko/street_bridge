@@ -1,5 +1,9 @@
 import type { BackendError, Result } from "../../../_shared/errors/result.ts";
-import type { GuestProfile, PlayerSearchItem } from "../entities/profile.ts";
+import type {
+  GuestProfile,
+  MatchHistoryEntry,
+  PlayerSearchItem,
+} from "../entities/profile.ts";
 
 /** Parameters required to persist a new anonymous guest profile. */
 export interface InsertGuestProfileInput {
@@ -36,4 +40,10 @@ export interface ProfileRepository {
     digits: string,
     limit: number,
   ): Promise<Result<readonly PlayerSearchItem[], BackendError>>;
+
+  /** Lists completed (`±125`) matches in which `callerUserId` participated, newest first. */
+  listMatchHistory(
+    callerUserId: string,
+    limit: number,
+  ): Promise<Result<readonly MatchHistoryEntry[], BackendError>>;
 }

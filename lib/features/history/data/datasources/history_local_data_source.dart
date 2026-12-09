@@ -14,6 +14,8 @@ abstract interface class HistoryLocalDataSource {
   Future<List<MatchHistoryRecord>> getCachedHistory();
 
   Future<void> cacheHistory(List<MatchHistoryRecord> records);
+
+  Future<void> replaceHistory(List<MatchHistoryRecord> records);
 }
 
 final class HistoryLocalDataSourceImpl implements HistoryLocalDataSource {
@@ -73,6 +75,24 @@ final class HistoryLocalDataSourceImpl implements HistoryLocalDataSource {
     }
   }
 
+  @override
+  Future<void> replaceHistory(List<MatchHistoryRecord> records) async {
+    try {
+      if (_isWeb || _database == null) {
+        await _replaceWebCache(records);
+      } else {
+        await _replaceDriftCache(_database, records);
+      }
+    } on CacheException {
+      rethrow;
+    } on Object catch (error) {
+      throw CacheException(
+        'Failed to replace cached match history.',
+        cause: error,
+      );
+    }
+  }
+
   Future<List<MatchHistoryRecord>> _readDriftCache(AppDatabase db) async {
     final rows = await db.getAllMatchHistory();
     return rows.map((row) {
@@ -104,7 +124,20 @@ final class HistoryLocalDataSourceImpl implements HistoryLocalDataSource {
     AppDatabase db,
     List<MatchHistoryRecord> records,
   ) async {
-    final companions = records.map((record) {
+    await db.upsertMatchHistory(_toCompanions(records));
+  }
+
+  Future<void> _replaceDriftCache(
+    AppDatabase db,
+    List<MatchHistoryRecord> records,
+  ) async {
+    await db.replaceMatchHistory(_toCompanions(records));
+  }
+
+  List<CachedMatchHistoryCompanion> _toCompanions(
+    List<MatchHistoryRecord> records,
+  ) {
+    return records.map((record) {
       final playersPayload = record.players
           .map(
             (player) =>
@@ -121,8 +154,6 @@ final class HistoryLocalDataSourceImpl implements HistoryLocalDataSource {
         finishedAt: record.finishedAt.toUtc(),
       );
     }).toList();
-
-    await db.upsertMatchHistory(companions);
   }
 
   List<MatchHistoryRecord> _readWebCache() {
@@ -161,6 +192,24 @@ final class HistoryLocalDataSourceImpl implements HistoryLocalDataSource {
     final merged = byId.values.toList()
       ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
     final capped = merged.take(_maxCachedRecords).toList();
+    final encoded = jsonEncode(
+      capped
+          .map((record) => MatchHistoryDto.fromEntity(record).toJson())
+          .toList(),
+    );
+
+    await _preferences.put(PreferenceKeys.webHistoryCache, encoded);
+  }
+
+  Future<void> _replaceWebCache(List<MatchHistoryRecord> records) async {
+    if (records.isEmpty) {
+      await _preferences.delete(PreferenceKeys.webHistoryCache);
+      return;
+    }
+
+    final sorted = List<MatchHistoryRecord>.of(records)
+      ..sort((a, b) => b.finishedAt.compareTo(a.finishedAt));
+    final capped = sorted.take(_maxCachedRecords).toList();
     final encoded = jsonEncode(
       capped
           .map((record) => MatchHistoryDto.fromEntity(record).toJson())

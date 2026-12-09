@@ -1,6 +1,7 @@
 import type { Tables } from "../../../_shared/supabase/database.types.ts";
 import type {
   GuestProfile,
+  MatchHistoryEntry,
   PlayerSearchItem,
 } from "../../domain/entities/profile.ts";
 
@@ -11,6 +12,12 @@ export type ProfileRow = Tables<"profiles">;
 export type ProfileSearchRow = Pick<
   ProfileRow,
   "user_id" | "guest_code" | "display_name"
+>;
+
+/** Projected `public.match_history` row returned for participant history queries. */
+export type MatchHistoryRow = Pick<
+  Tables<"match_history">,
+  "id" | "table_id" | "match_id" | "summary" | "finished_at"
 >;
 
 /** Wire snake_case representation of `GuestProfile`. */
@@ -27,6 +34,15 @@ export interface PlayerSearchItemWireDto {
   readonly guest_code: string;
   readonly display_name: string;
   readonly in_table: boolean;
+}
+
+/** Wire snake_case representation of `MatchHistoryEntry`. */
+export interface MatchHistoryEntryWireDto {
+  readonly id: string;
+  readonly table_id: string;
+  readonly match_id: string | null;
+  readonly summary: Readonly<Record<string, unknown>>;
+  readonly finished_at: string;
 }
 
 /** Maps a `public.profiles` row to the pure `GuestProfile` domain entity. */
@@ -73,5 +89,38 @@ export function serializePlayerSearchItem(
     guest_code: item.guestCode,
     display_name: item.displayName,
     in_table: item.inTable,
+  };
+}
+
+/** Maps a projected `public.match_history` row to `MatchHistoryEntry`. */
+export function mapMatchHistoryRowToEntity(
+  row: MatchHistoryRow,
+): MatchHistoryEntry | null {
+  if (
+    row.summary === null ||
+    typeof row.summary !== "object" ||
+    Array.isArray(row.summary)
+  ) {
+    return null;
+  }
+  return {
+    id: row.id,
+    tableId: row.table_id,
+    matchId: row.match_id,
+    summary: row.summary as Readonly<Record<string, unknown>>,
+    finishedAt: row.finished_at,
+  };
+}
+
+/** Serializes `MatchHistoryEntry` into the HTTP wire snake_case contract. */
+export function serializeMatchHistoryEntry(
+  entry: MatchHistoryEntry,
+): MatchHistoryEntryWireDto {
+  return {
+    id: entry.id,
+    table_id: entry.tableId,
+    match_id: entry.matchId,
+    summary: entry.summary,
+    finished_at: entry.finishedAt,
   };
 }

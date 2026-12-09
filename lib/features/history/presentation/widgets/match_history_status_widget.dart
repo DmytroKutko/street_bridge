@@ -50,11 +50,27 @@ class MatchHistoryEmptyWidget extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        child: PixelPanel(
-          child: Text(
-            'history.empty_state'.tr(),
-            textAlign: TextAlign.center,
-            style: AppTypography.body(fontSize: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: PixelPanel(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'history.empty_title'.tr(),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.modalTitle(
+                    color: AppColors.accentTextCyan,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'history.empty_state'.tr(),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
