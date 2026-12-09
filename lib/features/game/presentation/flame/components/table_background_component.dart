@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
-import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_assets.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 
@@ -22,7 +21,8 @@ final class TableBackgroundComponent extends Component {
   late TableLayoutMetrics _metrics;
   int _playerCount = 0;
 
-  static final Paint _fallbackRoomPaint = Paint()..color = AppColors.bgRoomDeep;
+  static final Paint _fallbackRoomPaint = Paint()
+    ..color = const Color(0xFF0C1421);
   static final Paint _fallbackFeltPaint = Paint()
     ..color = const Color(0xFF15385A);
   static final Paint _fallbackRimPaint = Paint()
@@ -30,6 +30,9 @@ final class TableBackgroundComponent extends Component {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 10;
   static final Paint _vignettePaint = Paint()..color = const Color(0x33060B16);
+
+  /// Normalized vertical position of the wall-to-floor baseboard in `game_room_bg.jpg`.
+  static const double _roomBaseboardNormY = 0.396;
 
   late Rect _viewportRect;
   late Rect _fallbackOval;
@@ -52,19 +55,26 @@ final class TableBackgroundComponent extends Component {
   void _recomputeGeometry() {
     final vp = _metrics.viewportSize;
     _viewportRect = Rect.fromLTWH(0, 0, vp.x, vp.y);
-    _fallbackOval = Rect.fromCenter(
-      center: Offset(_metrics.tableCenter.x, _metrics.tableCenter.y),
-      width: _metrics.tableSize.x * 0.78,
-      height: _metrics.tableSize.y * 0.72,
-    );
+    _fallbackOval = _metrics.feltRect;
 
     final bg = assets.roomBg;
     if (bg != null) {
       final src = bg.srcSize;
-      final scale = math.max(vp.x / src.x, vp.y / src.y);
+      // Align the room's wall-to-floor baseboard directly behind the top
+      // opponent's shoulders across Phone, Tablet, and Web so the opponent
+      // always looks seated near the back wall instead of floating on open tiles.
+      final targetBaseboardY =
+          _metrics.tableSpriteTopLeft.y + _metrics.tableSize.y * 0.30;
+      final floorHeightNeeded = math.max<double>(1, vp.y - targetBaseboardY);
+      final drawHForFloor = floorHeightNeeded / (1.0 - _roomBaseboardNormY);
+      final scale = math.max(vp.x / src.x, drawHForFloor / src.y);
       final drawW = src.x * scale;
       final drawH = src.y * scale;
-      _bgPos.setValues((vp.x - drawW) * 0.5, (vp.y - drawH) * 0.5);
+      final bgY = math.min<double>(
+        targetBaseboardY - drawH * _roomBaseboardNormY,
+        vp.y - drawH,
+      );
+      _bgPos.setValues((vp.x - drawW) * 0.5, bgY);
       _bgSize.setValues(drawW, drawH);
     }
 
@@ -72,18 +82,8 @@ final class TableBackgroundComponent extends Component {
   }
 
   void _recomputeTableGeometry() {
-    final tableSprite = assets.tableForPlayerCount(_playerCount);
-    if (tableSprite != null) {
-      final src = tableSprite.srcSize;
-      final aspect = src.x / math.max(1.0, src.y);
-      final targetW = _metrics.tableSize.x;
-      final targetH = targetW / aspect;
-      _tablePos.setValues(
-        _metrics.tableCenter.x - targetW * 0.5,
-        _metrics.tableCenter.y - targetH * 0.5,
-      );
-      _tableSize.setValues(targetW, targetH);
-    }
+    _tablePos.setFrom(_metrics.tableSpriteTopLeft);
+    _tableSize.setFrom(_metrics.tableSize);
   }
 
   @override

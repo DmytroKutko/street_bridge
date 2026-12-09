@@ -1,14 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flame/events.dart';
 import 'package:flame_svg/flame_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/procedural_card_paints.dart';
-import 'package:street_bridge/features/game/presentation/flame/table_assets.dart';
 
 /// Procedural 36-card Street Bridge playing card rendered in Flame with zero
 /// per-frame allocations (`120 × 164` aspect ratio, warm ivory face, vector suit
@@ -29,8 +27,15 @@ final class ProceduralCardComponent extends PositionComponent
     super.angle,
     super.priority,
   }) : super(size: cardSize.clone(), anchor: Anchor.center) {
+    _basePosition.setFrom(position);
+    _startPosition.setFrom(position);
+    _targetPosition.setFrom(position);
+    _startAngle = angle;
+    _targetAngle = angle;
     _rebuildGeometryCache();
   }
+
+  static const double _animDuration = 0.18;
 
   final PlayingCard card;
   final Svg? suitSvg;
@@ -42,7 +47,12 @@ final class ProceduralCardComponent extends PositionComponent
   bool isDimmed;
   int? orderBadge;
   bool _isHovered = false;
-  Vector2 _basePosition = Vector2.zero();
+  final Vector2 _basePosition = Vector2.zero();
+  final Vector2 _startPosition = Vector2.zero();
+  final Vector2 _targetPosition = Vector2.zero();
+  double _startAngle = 0;
+  double _targetAngle = 0;
+  double _animElapsed = _animDuration;
 
   late RRect _cardRRect;
   late RRect _shadowRRect;
@@ -72,7 +82,7 @@ final class ProceduralCardComponent extends PositionComponent
     );
 
     final inkColor = _isRed ? AppColors.cardSuitRed : AppColors.cardSuitBlack;
-    final rankFontSize = (card.rank == CardRank.ten ? 18.5 : 21.0) * scale;
+    final rankFontSize = (card.rank == CardRank.ten ? 20.5 : 23.5) * scale;
     _rankTextPaint = TextPaint(
       style: TextStyle(
         fontFamily: 'Roboto',
@@ -84,22 +94,22 @@ final class ProceduralCardComponent extends PositionComponent
     );
 
     final badgeScale = scale.clamp(0.75, 1.25);
-    _badgeRadius = 11.5 * badgeScale;
+    _badgeRadius = 11.0 * badgeScale;
     _badgeCenter = Offset(size.x * 0.5, -_badgeRadius * 0.55);
     _badgeTextPaint = TextPaint(
       style: TextStyle(
         fontFamily: 'JetBrains Mono',
         fontWeight: FontWeight.w700,
-        fontSize: 12.5 * badgeScale,
+        fontSize: 12.0 * badgeScale,
         color: AppColors.bgRoomDeep,
         height: 1,
       ),
     );
 
-    _cornerRankPos = Vector2(7.0 * scale, 5.5 * scale);
-    _cornerSuitSize = Vector2.all(14.5 * scale);
-    _cornerSuitPos = Vector2(7.0 * scale, rankFontSize + 7.5 * scale);
-    _centerSuitSize = Vector2.all(46.0 * scale);
+    _cornerRankPos = Vector2(6.5 * scale, 5.0 * scale);
+    _cornerSuitSize = Vector2.all(16.0 * scale);
+    _cornerSuitPos = Vector2(6.5 * scale, rankFontSize + 6.5 * scale);
+    _centerSuitSize = Vector2.all(44.0 * scale);
     _centerSuitPos = Vector2(
       (size.x - _centerSuitSize.x) * 0.5,
       (size.y - _centerSuitSize.y) * 0.5,
@@ -118,57 +128,79 @@ final class ProceduralCardComponent extends PositionComponent
     isSelected = selected;
     isDimmed = dimmed;
     orderBadge = badge;
+    if (!playable || dimmed) {
+      _isHovered = false;
+    }
     if (newSize != null && (newSize.x != size.x || newSize.y != size.y)) {
       size.setFrom(newSize);
       _rebuildGeometryCache();
     }
   }
 
-  /// Smoothly animates this card to its target fan slot (`180ms`, `Curves.easeOutCubic`).
+  /// Clears any transient mouse hover state (e.g. when hand cards reflow).
+  void clearHover() {
+    _isHovered = false;
+  }
+
+  /// Smoothly animates this card to its target fan slot (`180ms`, `Curves.easeOutCubic`)
+  /// using deterministic zero-allocation interpolation so rapid hand updates
+  /// always converge to exact uniform fan spacing with zero drift.
   void animateToSlot(
     Vector2 targetPosition,
     double targetAngle, {
     bool instant = false,
   }) {
-    _basePosition = targetPosition.clone();
-    final liftedTarget = _effectiveTargetPosition();
-
-    children.whereType<MoveToEffect>().toList().forEach(
-      (e) => e.removeFromParent(),
-    );
-    children.whereType<RotateEffect>().toList().forEach(
-      (e) => e.removeFromParent(),
-    );
+    _basePosition.setFrom(targetPosition);
+    final hoverOffset =
+        (_isHovered && isInteractive && isPlayable && !isSelected) ? -8.0 : 0.0;
+    final nextTargetX = _basePosition.x;
+    final nextTargetY = _basePosition.y + hoverOffset;
 
     if (instant) {
-      position.setFrom(liftedTarget);
+      position.setValues(nextTargetX, nextTargetY);
       angle = targetAngle;
+      _startPosition.setValues(nextTargetX, nextTargetY);
+      _targetPosition.setValues(nextTargetX, nextTargetY);
+      _startAngle = targetAngle;
+      _targetAngle = targetAngle;
+      _animElapsed = _animDuration;
       return;
     }
 
-    addNow(
-      MoveToEffect(
-        liftedTarget,
-        EffectController(duration: 0.18, curve: Curves.easeOutCubic),
-      ),
-    );
-    addNow(
-      RotateEffect.to(
-        targetAngle,
-        EffectController(duration: 0.18, curve: Curves.easeOutCubic),
-      ),
-    );
-  }
+    if ((_targetPosition.x - nextTargetX).abs() < 0.01 &&
+        (_targetPosition.y - nextTargetY).abs() < 0.01 &&
+        (_targetAngle - targetAngle).abs() < 0.0005) {
+      return;
+    }
 
-  Vector2 _effectiveTargetPosition() {
-    final hoverOffset = (_isHovered && isInteractive && !isSelected)
-        ? -8.0
-        : 0.0;
-    return Vector2(_basePosition.x, _basePosition.y + hoverOffset);
+    _startPosition.setFrom(position);
+    _targetPosition.setValues(nextTargetX, nextTargetY);
+    _startAngle = angle;
+    _targetAngle = targetAngle;
+    _animElapsed = 0;
   }
 
   @override
-  void onTapUp(TapUpEvent event) {
+  void update(double dt) {
+    super.update(dt);
+    if (_animElapsed < _animDuration) {
+      _animElapsed = math.min(_animElapsed + dt, _animDuration);
+      final t = Curves.easeOutCubic.transform(_animElapsed / _animDuration);
+      position.setValues(
+        _startPosition.x + (_targetPosition.x - _startPosition.x) * t,
+        _startPosition.y + (_targetPosition.y - _startPosition.y) * t,
+      );
+      angle = _startAngle + (_targetAngle - _startAngle) * t;
+    } else if (position.x != _targetPosition.x ||
+        position.y != _targetPosition.y ||
+        angle != _targetAngle) {
+      position.setFrom(_targetPosition);
+      angle = _targetAngle;
+    }
+  }
+
+  @override
+  void onTapDown(TapDownEvent event) {
     if (!isInteractive) return;
     onCardTapped?.call(card);
     event.handled = true;
@@ -178,14 +210,14 @@ final class ProceduralCardComponent extends PositionComponent
   void onHoverEnter() {
     if (!isInteractive) return;
     _isHovered = true;
-    animateToSlot(_basePosition, angle);
+    animateToSlot(_basePosition, _targetAngle);
   }
 
   @override
   void onHoverExit() {
     if (!isInteractive) return;
     _isHovered = false;
-    animateToSlot(_basePosition, angle);
+    animateToSlot(_basePosition, _targetAngle);
   }
 
   @override

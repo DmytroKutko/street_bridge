@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
@@ -38,7 +41,11 @@ class ActiveMatchHud extends StatelessWidget {
 
     final view = mpView.view;
     final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final isPhone = formFactorForWidth(size.width).isPhone;
+    final metrics = TableLayoutMetrics.compute(
+      Vector2(size.width, size.height),
+    );
     final selfSeat = mpView.viewerSeat;
     final activeSeat = view.activeSeatIndex != null
         ? mpView.seatByIndex(view.activeSeatIndex!)
@@ -50,85 +57,102 @@ class ActiveMatchHud extends StatelessWidget {
         : null;
 
     final slots = computeOpponentSlots(view.players, view.viewerSeatIndex);
+    final actionBarBottom = math.max<double>(
+      metrics.actionBarBottomOffset,
+      padding.bottom + 10,
+    );
 
-    return SafeArea(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            top: AppSpacing.xs,
-            left: AppSpacing.sm,
-            right: AppSpacing.sm,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (selfSeat != null)
-                  Flexible(
-                    child: PlayerScorePill(
-                      displayName: selfSeat.displayName,
-                      cardCount: view.hand.length,
-                      matchScore: view.matchScores[selfSeat.seatIndex] ?? 0,
-                      tableLosses: view.tableLosses[selfSeat.seatIndex] ?? 0,
-                      isActiveTurn: gameState.isMyTurn,
-                      isConnected: !gameState.isNetworkUnstable,
-                      isSelf: true,
-                      compact: isPhone,
-                      turnBadgeLabel: turnLabel,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final seat in view.players)
+          if (slots.containsKey(seat.seatIndex))
+            PositionedOpponentPill(
+              slot: slots[seat.seatIndex]!,
+              seat: seat,
+              mpView: mpView,
+              presentUserIds: gameState.presentUserIds,
+              metrics: metrics,
+            ),
+        SafeArea(
+          bottom: false,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                top: AppSpacing.xs,
+                left: AppSpacing.sm,
+                right: AppSpacing.sm,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (selfSeat != null)
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: PlayerScorePill(
+                            displayName: selfSeat.displayName,
+                            cardCount: view.hand.length,
+                            matchScore:
+                                view.matchScores[selfSeat.seatIndex] ?? 0,
+                            tableLosses:
+                                view.tableLosses[selfSeat.seatIndex] ?? 0,
+                            isActiveTurn: gameState.isMyTurn,
+                            isConnected: !gameState.isNetworkUnstable,
+                            isSelf: true,
+                            compact: isPhone,
+                            turnBadgeLabel: turnLabel,
+                          ),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    const SizedBox(width: AppSpacing.xs),
+                    HudTopControlsRow(
+                      sfxEnabled: sfxEnabled,
+                      isHost: mpView.isViewerHost,
+                      onToggleSfx: onToggleSfx,
+                      onLeaveConfirmed: onLeaveConfirmed,
+                    ),
+                  ],
+                ),
+              ),
+              if (gameState.isMyTurn && view.uncoveredSixPending)
+                Positioned(
+                  top: isPhone ? 84 : 74,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: UncoveredSixHint(
+                        label: 'game.uncovered_six_hint'.tr(),
+                      ),
                     ),
                   ),
-                const Spacer(),
-                HudTopControlsRow(
-                  sfxEnabled: sfxEnabled,
-                  isHost: mpView.isViewerHost,
-                  onToggleSfx: onToggleSfx,
-                  onLeaveConfirmed: onLeaveConfirmed,
                 ),
-              ],
-            ),
+            ],
           ),
-          for (final seat in view.players)
-            if (slots.containsKey(seat.seatIndex))
-              PositionedOpponentPill(
-                slot: slots[seat.seatIndex]!,
-                seat: seat,
-                mpView: mpView,
-                presentUserIds: gameState.presentUserIds,
-                isPhone: isPhone,
-                viewportHeight: size.height,
-              ),
-          if (gameState.isMyTurn && view.uncoveredSixPending)
-            Positioned(
-              top: isPhone ? 84 : 78,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Center(
-                  child: UncoveredSixHint(
-                    label: 'game.uncovered_six_hint'.tr(),
-                  ),
-                ),
-              ),
-            ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: isPhone ? 136 : 22,
-            child: TurnActionBar(
-              isMyTurn: gameState.isMyTurn,
-              isPhone: isPhone,
-              draftCount: gameState.draftTurn.selectedCards.length,
-              canCommit: gameState.draftTurn.canCommit,
-              canDraw: gameState.canDraw,
-              canPass: gameState.canPass,
-              isSubmitting: gameState.isSubmittingMove,
-              onPlayTurn: onPlayTurn,
-              onClearDraft: onClearDraft,
-              onDrawCard: onDrawCard,
-              onPassTurn: onPassTurn,
-            ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: actionBarBottom,
+          child: TurnActionBar(
+            isMyTurn: gameState.isMyTurn,
+            isPhone: isPhone,
+            useStackedLayout: metrics.useStackedActionBar,
+            draftCount: gameState.draftTurn.selectedCards.length,
+            canCommit: gameState.draftTurn.canCommit,
+            canDraw: gameState.canDraw,
+            canPass: gameState.canPass,
+            isSubmitting: gameState.isSubmittingMove,
+            onPlayTurn: onPlayTurn,
+            onClearDraft: onClearDraft,
+            onDrawCard: onDrawCard,
+            onPassTurn: onPassTurn,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

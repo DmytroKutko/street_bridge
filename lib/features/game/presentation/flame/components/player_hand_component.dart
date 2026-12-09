@@ -7,8 +7,9 @@ import 'package:street_bridge/features/game/presentation/flame/components/proced
 import 'package:street_bridge/features/game/presentation/flame/table_assets.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 
-/// Manages the local player's interactive bottom fanned hand with buttery-smooth
-/// `180ms` fan reflow, `-14 px` selection lift, and exact world-space card anchors.
+/// Manages the local player's interactive bottom fanned hand with smooth
+/// `180ms` fan reflow, subtle selection lift, and natural left-to-right
+/// fan z-order so selected cards never obscure neighboring cards' ranks or suits.
 final class PlayerHandComponent extends Component {
   PlayerHandComponent({
     required this.assets,
@@ -44,6 +45,16 @@ final class PlayerHandComponent extends Component {
     _isMyTurn = isMyTurn;
 
     final nextKeys = {for (final card in hand) card.cardKey};
+
+    final previousKeys = _cardsByKey.keys.toSet();
+    final handChanged =
+        previousKeys.length != nextKeys.length ||
+        !previousKeys.containsAll(nextKeys);
+    if (handChanged) {
+      for (final comp in _cardsByKey.values) {
+        comp.clearHover();
+      }
+    }
 
     // Remove cards that left the hand.
     final removedKeys = _cardsByKey.keys
@@ -82,13 +93,26 @@ final class PlayerHandComponent extends Component {
     if (count == 0) return;
 
     final cardW = _metrics.handCardSize.x;
-    final idealStep = cardW * (_metrics.isPhone ? 0.64 : 0.72);
+    final idealStep =
+        cardW *
+        (_metrics.isPhone
+            ? 0.72
+            : _metrics.isPortrait
+            ? 0.76
+            : 0.78);
+    final minStep = _metrics.isPhone
+        ? 26.0
+        : _metrics.isPortrait
+        ? 32.0
+        : 34.0;
     final maxStep = count > 1
         ? (_metrics.handMaxSpreadWidth - cardW) / (count - 1)
         : 0.0;
-    final step = count > 1 ? math.min(idealStep, math.max(24, maxStep)) : 0.0;
+    final step = count > 1
+        ? math.min(idealStep, math.max(minStep, maxStep))
+        : 0.0;
     final totalSpan = step * (count - 1);
-    final maxFanAngle = count > 1 ? math.min(0.24, count * 0.028) : 0.0;
+    final maxFanAngle = count > 1 ? math.min(0.20, count * 0.024) : 0.0;
 
     for (var i = 0; i < count; i += 1) {
       final card = _orderedHand[i];
@@ -103,13 +127,15 @@ final class PlayerHandComponent extends Component {
       final orderBadge = _draftTurn.orderOf(card);
 
       final x = _metrics.handCenter.x - totalSpan * 0.5 + i * step;
-      final arcDrop = (centered * centered) * (_metrics.isPhone ? 12.0 : 16.0);
-      final selectLift = isSelected ? -14.0 : 0.0;
+      final arcDrop = (centered * centered) * (_metrics.isPhone ? 10.0 : 14.0);
+      final selectLift = isSelected ? -_metrics.handSelectedLift : 0.0;
       final y = _metrics.handCenter.y + arcDrop + selectLift;
       final angle = centered * maxFanAngle * 0.5;
 
+      // Preserve natural left-to-right fan z-order even when selected so
+      // neighboring cards' top-left rank/suit corners stay readable and tappable.
       comp
-        ..priority = isSelected ? 40 + i : 10 + i
+        ..priority = 10 + i
         ..updateVisuals(
           playable: isPlayable,
           selected: isSelected,

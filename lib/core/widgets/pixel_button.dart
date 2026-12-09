@@ -123,10 +123,16 @@ class _PixelButtonState extends State<PixelButton> {
             duration: const Duration(milliseconds: 140),
             curve: Curves.easeOutCubic,
             height: widget.height,
-            width: widget.expand ? double.infinity : null,
-            padding: EdgeInsets.symmetric(
-              horizontal: widget.compact ? AppSpacing.sm : AppSpacing.lg,
-            ),
+            width: widget.expand
+                ? double.infinity
+                : widget.label.isEmpty
+                ? widget.height
+                : null,
+            padding: widget.label.isEmpty
+                ? EdgeInsets.zero
+                : EdgeInsets.symmetric(
+                    horizontal: widget.compact ? AppSpacing.sm : AppSpacing.lg,
+                  ),
             decoration: ShapeDecoration(
               color: _fillColor,
               shape: PixelNotchedBorder(
@@ -138,7 +144,7 @@ class _PixelButtonState extends State<PixelButton> {
               ),
             ),
             child: Center(
-              widthFactor: widget.expand ? null : 1,
+              widthFactor: (widget.expand || widget.label.isEmpty) ? null : 1,
               child: widget.isLoading
                   ? SizedBox(
                       width: 20,
@@ -151,22 +157,22 @@ class _PixelButtonState extends State<PixelButton> {
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (widget.leading != null) ...[
-                          widget.leading!,
+                        if (widget.leading != null) widget.leading!,
+                        if (widget.leading != null && widget.label.isNotEmpty)
                           const SizedBox(width: AppSpacing.xs),
-                        ],
-                        Flexible(
-                          child: Text(
-                            widget.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: AppTypography.gameButton(
-                              fontSize: widget.fontSize,
-                              color: _labelColor,
+                        if (widget.label.isNotEmpty)
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: AppTypography.gameButton(
+                                fontSize: widget.fontSize,
+                                color: _labelColor,
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
             ),

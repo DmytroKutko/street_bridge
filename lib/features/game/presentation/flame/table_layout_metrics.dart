@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flame/components.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
@@ -6,7 +7,8 @@ import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 /// Relative table position of an opponent seat clockwise from the local viewer.
 enum OpponentSlot { left, top, right }
 
-/// Maps each opponent `seatIndex` to its clockwise [OpponentSlot] around the table.
+/// Maps each opponent `seatIndex` to its clockwise [OpponentSlot] matching the
+/// illustrated seats in `table_2_players`, `table_3_players`, and `table_4_players`.
 Map<int, OpponentSlot> computeOpponentSlots(
   List<SanitizedSeatSummary> players,
   int viewerSeatIndex,
@@ -27,9 +29,10 @@ Map<int, OpponentSlot> computeOpponentSlots(
     );
   }
 
+  // `table_3_players.png` seats opponents at Left + Top (not Left + Right).
   final slots = switch (clockwiseOpponents.length) {
     1 => const [OpponentSlot.top],
-    2 => const [OpponentSlot.left, OpponentSlot.right],
+    2 => const [OpponentSlot.left, OpponentSlot.top],
     _ => const [OpponentSlot.left, OpponentSlot.top, OpponentSlot.right],
   };
 
@@ -40,8 +43,8 @@ Map<int, OpponentSlot> computeOpponentSlots(
   return Map<int, OpponentSlot>.unmodifiable(result);
 }
 
-/// Responsive Flame canvas anchor positions and card dimensions across
-/// Phone (`<600`), Tablet Portrait (`600-1024`), Tablet Landscape, and Desktop.
+/// Responsive Flame canvas & HUD anchor positions derived directly from the
+/// exact normalized felt and character coordinates of the `1024×576` table PNGs.
 final class TableLayoutMetrics {
   const TableLayoutMetrics({
     required this.viewportSize,
@@ -49,17 +52,28 @@ final class TableLayoutMetrics {
     required this.isPortrait,
     required this.tableCenter,
     required this.tableSize,
+    required this.tableSpriteTopLeft,
+    required this.feltRect,
+    required this.tableRimBottomY,
     required this.drawDeckPos,
     required this.drawDeckSize,
     required this.discardPos,
     required this.discardCardSize,
+    required this.suitPillPos,
     required this.handCenter,
     required this.handCardSize,
+    required this.handSelectedLift,
     required this.handMaxSpreadWidth,
+    required this.useStackedActionBar,
+    required this.actionBarBottomOffset,
     required this.opponentCardSize,
     required this.opponentTopAnchor,
     required this.opponentLeftAnchor,
     required this.opponentRightAnchor,
+    required this.opponentTopPillBottomY,
+    required this.opponentSidePillBottomY,
+    required this.opponentLeftPillX,
+    required this.opponentRightPillRightInset,
   });
 
   factory TableLayoutMetrics.compute(Vector2 viewportSize) {
@@ -67,95 +81,211 @@ final class TableLayoutMetrics {
     final h = math.max<double>(480, viewportSize.y);
     final isPhone = w < 600;
     final isPortrait = h > w;
+    final useStackedActionBar = isPhone || isPortrait;
 
     // Preserve 120:164 (~0.7317) procedural card aspect ratio everywhere.
     const cardRatio = 120 / 164;
     final handCardW = isPhone
-        ? (w * 0.195).clamp(64.0, 82.0)
+        ? (w * 0.172).clamp(60.0, 72.0)
         : isPortrait
-        ? (w * 0.125).clamp(84.0, 104.0)
-        : (math.min(w, h * 1.45) * 0.088).clamp(82.0, 112.0);
+        ? (w * 0.108).clamp(76.0, 90.0)
+        : (math.min(w, h * 1.45) * 0.074).clamp(74.0, 92.0);
     final handCardH = handCardW / cardRatio;
+    final handSelectedLift = handCardH * selectedLiftRatio;
 
     final discardCardW = isPhone
-        ? (handCardW * 0.96).clamp(62.0, 80.0)
-        : (handCardW * 0.98).clamp(78.0, 108.0);
+        ? (handCardW * 0.90).clamp(56.0, 65.0)
+        : (handCardW * 0.90).clamp(68.0, 84.0);
     final discardCardH = discardCardW / cardRatio;
 
-    final oppCardW = isPhone ? 34.0 : 46.0;
+    final oppCardW = isPhone ? 30.0 : 40.0;
     final oppCardH = oppCardW / cardRatio;
 
-    final tableCenterY = isPhone
-        ? h * 0.455
-        : isPortrait
-        ? h * 0.47
-        : h * 0.49;
-    final tableW = isPhone
-        ? w * 0.95
-        : isPortrait
-        ? w * 0.88
-        : math.min(w * 0.68, h * 1.08);
-    final tableH = tableW * 0.68;
-
-    final drawDeckW = isPhone ? 56.0 : 78.0;
-    final drawDeckH = drawDeckW * 0.86;
-    final drawDeckPos = isPhone
-        ? Vector2(w * 0.31, tableCenterY + tableH * 0.16)
-        : Vector2(w * 0.5 - tableW * 0.24, tableCenterY + tableH * 0.21);
-
-    final discardPos = Vector2(w * 0.5, tableCenterY - (isPhone ? 4 : 12));
-
+    // On Phone & Tablet Portrait, TurnActionBar sits at the very bottom and
+    // the local player's hand sits directly above it so cards gently meet the
+    // front edge of the table. On Phone, shift the composition higher so the
+    // match fills the vertical viewport evenly without excess empty top wall.
+    final actionBarBottomOffset = useStackedActionBar ? 26.0 : 22.0;
+    final stackedControlsHeight = isPhone ? 108.0 : 120.0;
     final handCenterY = isPhone
-        ? h - handCardH * 0.56 - 18
-        : h - handCardH * 0.55 - 24;
-    final handMaxSpread = isPhone ? w * 0.88 : math.min<double>(w * 0.48, 620);
+        ? math.min<double>(
+            h * 0.74,
+            h -
+                actionBarBottomOffset -
+                stackedControlsHeight -
+                handCardH * 0.50,
+          )
+        : isPortrait
+        ? math.min<double>(
+            h * 0.78,
+            h -
+                actionBarBottomOffset -
+                stackedControlsHeight -
+                handCardH * 0.50,
+          )
+        : h - handCardH * 0.48 - 22;
 
-    final opponentTop = Vector2(w * 0.5, tableCenterY - tableH * 0.48);
-    final opponentLeft = Vector2(
-      isPhone ? w * 0.17 : math.max<double>(96, w * 0.5 - tableW * 0.47),
-      tableCenterY - (isPhone ? tableH * 0.08 : tableH * 0.04),
+    // Scale `1024×576` table sprite large enough that the local hand gently
+    // meets/overlaps the front wooden rim as if seated at the table.
+    final spriteW = isPhone
+        ? math.min<double>(w * 2.08, h * 1.02)
+        : isPortrait
+        ? math.min<double>(w * 1.72, h * 1.12)
+        : math.min<double>(w * 1.38, h * 1.88);
+    final spriteH = spriteW / _spriteAspect;
+
+    // Position the front wooden rim (`_rimBottomNormY`) so the player's fanned
+    // hand subtly overlaps the front rim / table edge on every form factor.
+    final handTopY = handCenterY - handCardH * 0.5;
+    final targetRimBottomY = isPhone
+        ? handTopY + 16.0
+        : isPortrait
+        ? handTopY + 14.0
+        : handTopY + 16.0;
+    final spriteTop = targetRimBottomY - spriteH * _rimBottomNormY;
+    final tableCenterY = spriteTop + spriteH * 0.5;
+    final spriteLeft = w * 0.5 - spriteW * 0.5;
+    final tableRimBottomY = spriteTop + spriteH * _rimBottomNormY;
+
+    final feltRect = Rect.fromLTWH(
+      spriteLeft + spriteW * _feltNormLeft,
+      spriteTop + spriteH * _feltNormTop,
+      spriteW * _feltNormWidth,
+      spriteH * _feltNormHeight,
     );
-    final opponentRight = Vector2(
-      isPhone ? w * 0.83 : math.min<double>(w - 96, w * 0.5 + tableW * 0.47),
-      tableCenterY - (isPhone ? tableH * 0.08 : tableH * 0.04),
+
+    // Anchor Draw Deck strictly inside the lower-left blue felt on all screens.
+    final drawDeckW = isPhone
+        ? (feltRect.width * 0.21).clamp(40.0, 50.0)
+        : (feltRect.width * 0.165).clamp(52.0, 68.0);
+    final drawDeckH = drawDeckW * 0.86;
+    final drawDeckPos = Vector2(
+      feltRect.left + feltRect.width * (isPhone ? 0.24 : 0.20),
+      feltRect.top + feltRect.height * (isPhone ? 0.56 : 0.64),
     );
+
+    // Anchor Discard Pile comfortably inside upper-center/right felt with clear
+    // separation from both the top seated character and the lower-left draw deck.
+    final discardPos = Vector2(
+      feltRect.left + feltRect.width * (isPhone ? 0.57 : 0.56),
+      feltRect.top + feltRect.height * (isPhone ? 0.43 : 0.40),
+    );
+
+    // Used only when a Jack declares an active suit (displayed cleanly under
+    // the discard card on the blue felt).
+    final suitPillPos = Vector2(
+      discardPos.x,
+      discardPos.y + discardCardH * 0.5 + 18,
+    );
+
+    final handMaxSpread = isPhone
+        ? w * 0.92
+        : isPortrait
+        ? w * 0.84
+        : math.min<double>(w * 0.54, 680);
+
+    // Card flight anchors aligned directly to the illustrated characters' hands.
+    final opponentTopAnchor = Vector2(
+      spriteLeft + spriteW * 0.500,
+      spriteTop + spriteH * 0.315,
+    );
+    final opponentLeftAnchor = Vector2(
+      spriteLeft + spriteW * 0.365,
+      spriteTop + spriteH * 0.455,
+    );
+    final opponentRightAnchor = Vector2(
+      spriteLeft + spriteW * 0.635,
+      spriteTop + spriteH * 0.455,
+    );
+
+    // Opponent info pill anchors directly adjacent to each illustrated character.
+    final topHeadTopY = spriteTop + spriteH * 0.174;
+    final sideHeadTopY = spriteTop + spriteH * 0.307;
+    final opponentTopPillBottomY = math.max<double>(
+      isPhone ? 184 : 112,
+      topHeadTopY - (isPhone ? 8 : 10),
+    );
+    final opponentSidePillBottomY = math.max<double>(
+      isPhone ? 242 : 176,
+      sideHeadTopY - (isPhone ? 6 : 8),
+    );
+    final opponentLeftPillX = isPhone
+        ? 10.0
+        : isPortrait
+        ? math.max<double>(16, spriteLeft + spriteW * 0.16)
+        : math.max<double>(20, spriteLeft + spriteW * 0.10);
+    final opponentRightPillRightInset = opponentLeftPillX;
 
     return TableLayoutMetrics(
       viewportSize: Vector2(w, h),
       isPhone: isPhone,
       isPortrait: isPortrait,
       tableCenter: Vector2(w * 0.5, tableCenterY),
-      tableSize: Vector2(tableW, tableH),
+      tableSize: Vector2(spriteW, spriteH),
+      tableSpriteTopLeft: Vector2(spriteLeft, spriteTop),
+      feltRect: feltRect,
+      tableRimBottomY: tableRimBottomY,
       drawDeckPos: drawDeckPos,
       drawDeckSize: Vector2(drawDeckW, drawDeckH),
       discardPos: discardPos,
       discardCardSize: Vector2(discardCardW, discardCardH),
+      suitPillPos: suitPillPos,
       handCenter: Vector2(w * 0.5, handCenterY),
       handCardSize: Vector2(handCardW, handCardH),
+      handSelectedLift: handSelectedLift,
       handMaxSpreadWidth: handMaxSpread,
+      useStackedActionBar: useStackedActionBar,
+      actionBarBottomOffset: actionBarBottomOffset,
       opponentCardSize: Vector2(oppCardW, oppCardH),
-      opponentTopAnchor: opponentTop,
-      opponentLeftAnchor: opponentLeft,
-      opponentRightAnchor: opponentRight,
+      opponentTopAnchor: opponentTopAnchor,
+      opponentLeftAnchor: opponentLeftAnchor,
+      opponentRightAnchor: opponentRightAnchor,
+      opponentTopPillBottomY: opponentTopPillBottomY,
+      opponentSidePillBottomY: opponentSidePillBottomY,
+      opponentLeftPillX: opponentLeftPillX,
+      opponentRightPillRightInset: opponentRightPillRightInset,
     );
   }
+
+  /// Normalized blue felt oval bounds inside all `1024×576` `table_*.png` sprites.
+  static const double _spriteAspect = 1024 / 576;
+  static const double _feltNormLeft = 0.354;
+  static const double _feltNormWidth = 0.292;
+  static const double _feltNormTop = 0.354;
+  static const double _feltNormHeight = 0.415;
+  static const double _rimBottomNormY = 0.825;
+
+  /// Subtle selected hand card vertical lift ratio (natural fan z-order keeps
+  /// neighboring cards readable without needing an exaggerated lift).
+  static const double selectedLiftRatio = 0.22;
 
   final Vector2 viewportSize;
   final bool isPhone;
   final bool isPortrait;
   final Vector2 tableCenter;
   final Vector2 tableSize;
+  final Vector2 tableSpriteTopLeft;
+  final Rect feltRect;
+  final double tableRimBottomY;
   final Vector2 drawDeckPos;
   final Vector2 drawDeckSize;
   final Vector2 discardPos;
   final Vector2 discardCardSize;
+  final Vector2 suitPillPos;
   final Vector2 handCenter;
   final Vector2 handCardSize;
+  final double handSelectedLift;
   final double handMaxSpreadWidth;
+  final bool useStackedActionBar;
+  final double actionBarBottomOffset;
   final Vector2 opponentCardSize;
   final Vector2 opponentTopAnchor;
   final Vector2 opponentLeftAnchor;
   final Vector2 opponentRightAnchor;
+  final double opponentTopPillBottomY;
+  final double opponentSidePillBottomY;
+  final double opponentLeftPillX;
+  final double opponentRightPillRightInset;
 
   Vector2 anchorForOpponentSlot(OpponentSlot slot) => switch (slot) {
     OpponentSlot.top => opponentTopAnchor,

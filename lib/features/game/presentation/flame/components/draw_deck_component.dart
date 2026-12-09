@@ -72,9 +72,9 @@ final class DrawDeckComponent extends PositionComponent with TapCallbacks {
       Rect.fromLTWH(-4, -4, size.x + 8, size.y + 8),
       const Radius.circular(8),
     );
-    final pillW = _isPhone ? 52.0 : 88.0;
-    const pillH = 24.0;
-    final pillY = size.y + 6.0;
+    final pillW = _isPhone ? 44.0 : 84.0;
+    final pillH = _isPhone ? 20.0 : 22.0;
+    final pillY = size.y + (_isPhone ? 4.0 : 6.0);
     final pillX = (size.x - pillW) * 0.5;
     _pillRRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(pillX, pillY, pillW, pillH),
@@ -136,7 +136,7 @@ final class DrawDeckComponent extends PositionComponent with TapCallbacks {
   }
 
   @override
-  void onTapUp(TapUpEvent event) {
+  void onTapDown(TapDownEvent event) {
     if (!_isVisible || !_isDrawable) return;
     addNow(
       SequenceEffect([

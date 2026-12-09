@@ -58,6 +58,8 @@ final class ComputeDraftTurnUseCaseImpl implements ComputeDraftTurnUseCase {
 
     final endsWithJack =
         selected.isNotEmpty && selected.last.rank == CardRank.jack;
+    final emptiesHand =
+        selected.isNotEmpty && selected.length == view.hand.length;
     // Pass a placeholder suit when ending on a Jack so the pure validator verifies
     // sequence legality & uncovered-6 invariants while flagging suit selection.
     final canCommit =
@@ -69,16 +71,18 @@ final class ComputeDraftTurnUseCaseImpl implements ComputeDraftTurnUseCase {
           consecutiveSameRankCount: view.consecutiveSameRankCount,
           hand: view.hand,
           draftCards: selected,
-          declaredSuit: endsWithJack ? CardSuit.spades : null,
+          declaredSuit: endsWithJack ? selected.last.suit : null,
           uncoveredSixPending: view.uncoveredSixPending,
         );
 
+    // Finishing a round on a Jack (emptying the hand) needs no manual suit
+    // selection; the round ends immediately with the Jack negative-point bonus.
     return Right<Failure, DraftTurnState>(
       DraftTurnState(
         selectedCards: selected,
         selectableNextCards: Set<PlayingCard>.unmodifiable(selectableList),
         canCommit: canCommit,
-        requiresSuitSelection: canCommit && endsWithJack,
+        requiresSuitSelection: canCommit && endsWithJack && !emptiesHand,
       ),
     );
   }
