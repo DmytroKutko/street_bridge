@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:street_bridge/core/theme/app_colors.dart';
+import 'package:street_bridge/core/theme/app_spacing.dart';
+import 'package:street_bridge/core/theme/app_typography.dart';
+import 'package:street_bridge/core/theme/pixel_notched_border.dart';
+import 'package:street_bridge/core/widgets/player_status_dot.dart';
+
+/// Compact Midnight Club HUD pill showing a player's name, connection dot,
+/// card count, cumulative match score (`/ 125`), and table losses (`L:X`).
+class PlayerScorePill extends StatelessWidget {
+  const PlayerScorePill({
+    required this.displayName,
+    required this.cardCount,
+    required this.matchScore,
+    required this.tableLosses,
+    required this.isActiveTurn,
+    required this.isConnected,
+    this.isSelf = false,
+    this.compact = false,
+    this.turnBadgeLabel,
+    super.key,
+  });
+
+  final String displayName;
+  final int cardCount;
+  final int matchScore;
+  final int tableLosses;
+  final bool isActiveTurn;
+  final bool isConnected;
+  final bool isSelf;
+  final bool compact;
+  final String? turnBadgeLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = isActiveTurn
+        ? AppColors.accentNeonCyan
+        : AppColors.borderHud;
+    final statsLine = isSelf
+        ? (compact
+              ? '$matchScore/125 • L:$tableLosses'
+              : 'Score: $matchScore / 125 • Table Losses: $tableLosses')
+        : (compact
+              ? '${cardCount}c • ${matchScore}p • L:$tableLosses'
+              : '$cardCount cards • $matchScore/125 • L:$tableLosses');
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: AppColors.surfaceHud.withValues(alpha: 0.94),
+        shape: PixelNotchedBorder(
+          borderColor: borderColor,
+          strokeWidth: isActiveTurn
+              ? AppSpacing.pixelStroke
+              : AppSpacing.pixelStrokeSm,
+          notchSize: AppSpacing.pixelNotchSm,
+          glowColor: isActiveTurn
+              ? AppColors.accentNeonCyan.withValues(alpha: 0.45)
+              : null,
+          glowBlurSigma: isActiveTurn ? 10 : 0,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? AppSpacing.xs : AppSpacing.sm,
+          vertical: compact ? 6 : 8,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PlayerStatusDot(
+                  kind: isConnected
+                      ? StatusDotKind.online
+                      : StatusDotKind.warning,
+                  size: compact ? 7 : 8,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    isSelf && !compact ? '$displayName (You)' : displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.gameHud(
+                      fontSize: compact ? 12.5 : 14.5,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                ),
+                if (turnBadgeLabel != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  _TurnTagChip(label: turnBadgeLabel!, isMyTurn: isActiveTurn),
+                ],
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              statsLine,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.mono(
+                fontSize: compact ? 10.5 : 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TurnTagChip extends StatelessWidget {
+  const _TurnTagChip({required this.label, required this.isMyTurn});
+
+  final String label;
+  final bool isMyTurn;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isMyTurn ? AppColors.accentNeonCyan : AppColors.borderHud;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: isMyTurn ? AppColors.surfaceButtonHover : AppColors.bgPanelDark,
+        border: Border.all(color: accent, width: 1.2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          label.toUpperCase(),
+          style: AppTypography.gameStatus(
+            fontSize: 10,
+            color: isMyTurn
+                ? AppColors.accentNeonTube
+                : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}

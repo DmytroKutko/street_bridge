@@ -1,0 +1,142 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:street_bridge/core/error/exceptions.dart';
+import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/network/realtime_connection_service.dart';
+import 'package:street_bridge/features/lobby/data/datasources/lobby_remote_data_source.dart';
+import 'package:street_bridge/features/lobby/data/dtos/lobby_dtos.dart';
+import 'package:street_bridge/features/lobby/data/repositories/lobby_repository_impl.dart';
+import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
+import 'package:talker_flutter/talker_flutter.dart';
+
+class _MockLobbyRemoteDataSource extends Mock implements LobbyRemoteDataSource;
+
+void main() {
+  late _MockLobbyRemoteDataSource remoteDataSource;
+  late LobbyRepositoryImpl repository;
+
+  setUp(() {
+    remoteDataSource = _MockLobbyRemoteDataSource();
+    repository = LobbyRepositoryImpl(
+      remoteDataSource,
+      Talker(settings: TalkerSettings(useConsoleLogs: false)),
+    );
+  });
+
+  group('LobbyRepositoryImpl.searchPlayers availability & sorting', () {
+    test(
+      'should compute Online/Busy/Offline and sort Online -> Busy -> Offline',
+      () async {
+        when(() => remoteDataSource.searchPlayers('85')).thenAnswer(
+          (_) async => const [
+            PlayerSearchItemDto(
+              userId: 'u_offline',
+              guestCode: '8512',
+              displayName: 'Guest_8512',
+              inTable: false,
+            ),
+            PlayerSearchItemDto(
+              userId: 'u_busy',
+              guestCode: '8591',
+              displayName: 'Guest_8591',
+              inTable: true,
+            ),
+            PlayerSearchItemDto(
+              userId: 'u_online',
+              guestCode: '8537',
+              displayName: 'Guest_8537',
+              inTable: false,
+            ),
+            PlayerSearchItemDto(
+              userId: 'u_stale_presence_in_table',
+              guestCode: '8504',
+              displayName: 'Guest_8504',
+              inTable: false,
+            ),
+          ],
+        );
+
+        when(() => remoteDataSource.latestGlobalPresence)
+            .thenReturn(const <String, GlobalPresenceEntry>{
+              'u_busy': GlobalPresenceEntry(
+                userId: 'u_busy',
+                guestCode: '8591',
+                displayName: 'Guest_8591',
+                availability: 'online',
+              ),
+              'u_online': GlobalPresenceEntry(
+                userId: 'u_online',
+                guestCode: '8537',
+                displayName: 'Guest_8537',
+                availability: 'online',
+              ),
+              'u_stale_presence_in_table': GlobalPresenceEntry(
+                userId: 'u_stale_presence_in_table',
+                guestCode: '8504',
+                displayName: 'Guest_8504',
+                availability: 'in_table',
+              ),
+            });
+
+        final result = await repository.searchPlayers(digits: 'Guest_85');
+
+        expect(result.isRight(), isTrue);
+        final players = result.getOrElse((_) => const []);
+        expect(players.map((p) => p.userId).toList(), [
+          'u_online',
+          'u_busy',
+          'u_offline',
+          'u_stale_presence_in_table',
+        ]);
+        expect(players.map((p) => p.availability).toList(), [
+          PlayerAvailability.online,
+          PlayerAvailability.inTable,
+          PlayerAvailability.offline,
+          PlayerAvailability.offline,
+        ]);
+        verify(() => remoteDataSource.searchPlayers('85')).called(1);
+      },
+    );
+
+    test('should map AppExceptions into typed Failure subclasses', () async {
+      when(() => remoteDataSource.searchPlayers('4'))
+          .thenThrow(const NetworkException('No network'));
+
+      final networkRes = await repository.searchPlayers(digits: '4');
+      expect(networkRes.isLeft(), isTrue);
+      networkRes.fold(
+        (failure) => expect(failure, isA<NetworkFailure>()),
+        (_) => fail('Expected Left'),
+      );
+
+      when(() => remoteDataSource.closeTable('t-1')).thenThrow(
+        const ServerException('Forbidden', statusCode: 403, code: 'FORBIDDEN'),
+      );
+      final serverRes = await repository.closeTable('t-1');
+      serverRes.fold((failure) {
+        expect(failure, isA<ServerFailure>());
+        expect(failure.code, 'FORBIDDEN');
+      }, (_) => fail('Expected Left'));
+    });
+  });
+
+  group('LobbyRepositoryImpl presence side effects', () {
+    test(
+      'should leave table channel and restore online presence on closeTable',
+      () async {
+        when(() => remoteDataSource.closeTable('t-1')).thenAnswer((_) async {});
+        when(() => remoteDataSource.leaveTableChannel())
+            .thenAnswer((_) async {});
+        when(() => remoteDataSource.updateGlobalAvailability('online'))
+            .thenAnswer((_) async {});
+
+        final result = await repository.closeTable('t-1');
+
+        expect(result.isRight(), isTrue);
+        verify(() => remoteDataSource.leaveTableChannel()).called(1);
+        verify(() => remoteDataSource.updateGlobalAvailability('online'))
+            .called(1);
+      },
+    );
+  });
+}

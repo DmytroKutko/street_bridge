@@ -1,0 +1,138 @@
+{
+  "common": {
+    "app_name": "Street Bridge",
+    "actions": {
+      "close": "Close",
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "continue": "Continue",
+      "retry": "Retry",
+      "leave": "Leave",
+      "back": "Back",
+      "refresh": "Refresh"
+    },
+    "status": {
+      "online": "Online",
+      "reconnecting": "Reconnecting...",
+      "offline": "Offline",
+      "busy": "In Table",
+      "connecting": "Connecting..."
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "network": "Network connection unavailable.",
+      "auth": "Failed to start guest session.",
+      "unsupported_platform": "Multiplayer authentication is unavailable on this desktop target."
+    }
+  },
+  "splash": {
+    "connecting_session": "Connecting guest session...",
+    "provisioning_profile": "Assigning guest profile...",
+    "joining_network": "Joining Midnight Club...",
+    "error_title": "Connection Failed"
+  },
+  "main_menu": {
+    "create_table": "Create Table",
+    "options": "Options",
+    "exit": "Exit",
+    "history": "History",
+    "reconnect": "Reconnect",
+    "leave_match": "Leave Match",
+    "paused_banner": "Match in progress — paused",
+    "web_exit_notice": "Guest session signed out. Refresh the tab to start a fresh guest session.",
+    "table_closed_notice": "Table was closed by the host.",
+    "host_disconnected_notice": "Host disconnected — table closed."
+  },
+  "options": {
+    "title": "Options",
+    "sound_effects": "Sound Effects",
+    "on": "ON",
+    "off": "OFF"
+  },
+  "invite": {
+    "title": "Table Invitation",
+    "body": "{host} invited you to a table",
+    "expires_in": "Expires in {time}",
+    "accept": "Accept",
+    "decline": "Decline",
+    "cancelled": "Invitation was cancelled by the host.",
+    "expired": "This invitation has expired.",
+    "kicked_toast": "You were removed from the table by the host.",
+    "declined_toast": "{player} declined the invitation."
+  },
+  "lobby": {
+    "title": "Table Lobby",
+    "waiting_for_host": "Waiting for host to start the game...",
+    "add_player": "Add Player",
+    "search_placeholder": "Enter 1–4 digits (e.g. 4821)",
+    "search_empty": "No players found",
+    "start_game": "Start Game",
+    "close_table": "Close Table",
+    "leave_table": "Leave Table",
+    "kick": "Kick",
+    "pending": "Pending...",
+    "host_badge": "HOST",
+    "you_badge": "YOU",
+    "seated_count": "{count} / {max} Players",
+    "min_players_hint": "Invite at least 1 player (2–4 players required to start).",
+    "invite_sent": "Invitation sent to {player}."
+  },
+  "game": {
+    "play_turn": "Play Turn",
+    "play_turn_count": "Play ({count})",
+    "clear": "Clear",
+    "draw": "Draw",
+    "pass_turn": "Pass Turn",
+    "choose_suit": "Choose Next Suit",
+    "your_turn": "Your Turn",
+    "waiting_turn": "{player}'s Turn",
+    "uncovered_six_hint": "Cover your 6 or draw from the deck",
+    "bridge_banner": "BRIDGE!",
+    "jack_bonus": "Jack finish bonus (-{points})",
+    "reset_125": "Exact 125 — score reset to 0!",
+    "round_summary": "Round {round} Complete",
+    "round_reason_empty_hand": "{player} emptied their hand",
+    "round_reason_bridge": "Four of a kind — BRIDGE!",
+    "round_reason_deck_exhausted": "Deck exhausted — hands tallied",
+    "deck_reshuffled": "Discard pile reshuffled into deck",
+    "connection_unstable": "Connection unstable — reconnecting...",
+    "leave_confirm_title": "Leave Active Match?",
+    "leave_confirm_body_guest": "Leaving aborts the current match and returns the remaining players to the lobby.",
+    "leave_confirm_body_host": "Closing the table aborts the current match and disconnects all seated players.",
+    "suits": {
+      "spades": "Spades",
+      "hearts": "Hearts",
+      "diamonds": "Diamonds",
+      "clubs": "Clubs"
+    },
+    "score_pill": "{score} / 125",
+    "losses_short": "L:{count}",
+    "cards_short": "{count} cards"
+  },
+  "pause": {
+    "title": "Game Paused",
+    "waiting_for_player": "Waiting for {player} to reconnect...",
+    "end_game_now": "End Game Now",
+    "host_closed_toast": "Host disconnected — table closed.",
+    "returned_to_lobby_toast": "Match ended — returned to table lobby."
+  },
+  "match_end": {
+    "title": "Match #{number} Finished",
+    "winner": "WINNER",
+    "loser": "LOSS +1",
+    "score_over_limit": "Exceeded +125 points",
+    "instant_negative_win": "Instant victory below -125 points!",
+    "play_again": "Play Again",
+    "close_table": "Close Table",
+    "leave_table": "Leave Table",
+    "waiting_host_rematch": "Waiting for host to start next match...",
+    "losses_label": "Table Losses"
+  },
+  "history": {
+    "title": "Match History",
+    "empty_state": "No completed matches yet.\nFinish a match (±125 points) to see it recorded here.",
+    "match_number": "Match #{number}",
+    "score_over_limit": "+125 Limit Reached",
+    "instant_negative_win": "-125 Instant Win"
+  }
+}

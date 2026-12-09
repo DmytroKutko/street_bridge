@@ -1,0 +1,193 @@
+import 'package:flutter/material.dart';
+import 'package:street_bridge/core/theme/app_colors.dart';
+import 'package:street_bridge/core/theme/app_spacing.dart';
+import 'package:street_bridge/core/theme/app_typography.dart';
+import 'package:street_bridge/core/theme/pixel_notched_border.dart';
+
+/// Visual emphasis variants for Midnight Club pixel-notched buttons.
+enum PixelButtonVariant { primary, secondary, danger, warning, success }
+
+/// Interactive Midnight Club button with stepped pixel-notched frame,
+/// hover/press smoothness, and deterministic `ValueKey` + `Semantics`.
+class PixelButton extends StatefulWidget {
+  const PixelButton({
+    required this.label,
+    required this.onPressed,
+    this.semanticsId,
+    this.variant = PixelButtonVariant.secondary,
+    this.leading,
+    this.height = 54,
+    this.fontSize = 20,
+    this.compact = false,
+    this.expand = false,
+    this.isLoading = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final String? semanticsId;
+  final PixelButtonVariant variant;
+  final Widget? leading;
+  final double height;
+  final double fontSize;
+  final bool compact;
+  final bool expand;
+  final bool isLoading;
+
+  @override
+  State<PixelButton> createState() => _PixelButtonState();
+}
+
+class _PixelButtonState extends State<PixelButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  bool get _enabled => widget.onPressed != null && !widget.isLoading;
+
+  Color get _borderColor {
+    if (!_enabled) return AppColors.textMuted;
+    if (_hovered || _pressed) {
+      return switch (widget.variant) {
+        PixelButtonVariant.primary => AppColors.accentNeonTube,
+        PixelButtonVariant.secondary => AppColors.accentNeonCyan,
+        PixelButtonVariant.danger => AppColors.statusError,
+        PixelButtonVariant.warning => AppColors.statusWarning,
+        PixelButtonVariant.success => AppColors.statusOnline,
+      };
+    }
+    return switch (widget.variant) {
+      PixelButtonVariant.primary => AppColors.accentNeonCyan,
+      PixelButtonVariant.secondary => AppColors.borderButton,
+      PixelButtonVariant.danger => AppColors.statusError,
+      PixelButtonVariant.warning => AppColors.statusWarning,
+      PixelButtonVariant.success => AppColors.statusOnline,
+    };
+  }
+
+  Color get _fillColor {
+    if (!_enabled) return AppColors.bgPanelDark;
+    if (_pressed) return AppColors.surfaceAvatarBg;
+    if (_hovered) return AppColors.surfaceButtonHover;
+    return switch (widget.variant) {
+      PixelButtonVariant.primary => AppColors.surfaceButtonHover,
+      PixelButtonVariant.secondary => AppColors.surfaceButton,
+      PixelButtonVariant.danger => const Color(0xFF2B1322),
+      PixelButtonVariant.warning => const Color(0xFF2B2112),
+      PixelButtonVariant.success => const Color(0xFF102B22),
+    };
+  }
+
+  Color get _labelColor {
+    if (!_enabled) return AppColors.textMuted;
+    if (_hovered || _pressed) return AppColors.textLight;
+    return switch (widget.variant) {
+      PixelButtonVariant.primary => AppColors.textLight,
+      PixelButtonVariant.secondary => AppColors.textPrimary,
+      PixelButtonVariant.danger => AppColors.statusError,
+      PixelButtonVariant.warning => AppColors.statusWarning,
+      PixelButtonVariant.success => AppColors.statusOnline,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notch = widget.compact
+        ? AppSpacing.pixelNotchSm
+        : AppSpacing.pixelNotch;
+    final stroke = widget.compact
+        ? AppSpacing.pixelStrokeSm
+        : AppSpacing.pixelStroke;
+    final glowColor =
+        _enabled && (_hovered || widget.variant == PixelButtonVariant.primary)
+        ? _borderColor.withValues(alpha: _hovered ? 0.5 : 0.25)
+        : null;
+
+    Widget content = MouseRegion(
+      cursor: _enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: _enabled ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: _enabled ? (_) => setState(() => _pressed = false) : null,
+        onTapCancel: _enabled ? () => setState(() => _pressed = false) : null,
+        onTap: _enabled ? widget.onPressed : null,
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+            height: widget.height,
+            width: widget.expand ? double.infinity : null,
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.compact ? AppSpacing.sm : AppSpacing.lg,
+            ),
+            decoration: ShapeDecoration(
+              color: _fillColor,
+              shape: PixelNotchedBorder(
+                borderColor: _borderColor,
+                strokeWidth: stroke,
+                notchSize: notch,
+                glowColor: glowColor,
+                glowBlurSigma: glowColor != null ? 8 : 0,
+              ),
+            ),
+            child: Center(
+              widthFactor: widget.expand ? null : 1,
+              child: widget.isLoading
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: _labelColor,
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.leading != null) ...[
+                          widget.leading!,
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        Flexible(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.gameButton(
+                              fontSize: widget.fontSize,
+                              color: _labelColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (widget.semanticsId != null) {
+      content = Semantics(
+        identifier: widget.semanticsId,
+        button: true,
+        enabled: _enabled,
+        label: widget.label,
+        child: KeyedSubtree(
+          key: ValueKey<String>(widget.semanticsId!),
+          child: content,
+        ),
+      );
+    }
+
+    return content;
+  }
+}
