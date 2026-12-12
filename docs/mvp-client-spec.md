@@ -12,10 +12,12 @@ This document is the authoritative functional and architectural specification fo
 
 ## 1. Session Lifecycle & Platform Rules
 
-### 1.1 Fresh Anonymous Guest Identity on Cold Launch
-* **MVP Auth Rule:** Whenever the user launches the app from a cold start (or exits and reopens the app), the client MUST sign out any previous persisted Firebase anonymous user and call `FirebaseAuth.instance.signInAnonymously()` to create a **brand-new Firebase UID**.
-* Immediately after sign-in, the client calls `POST /functions/v1/profiles/ensure` to obtain a server-guaranteed unique 4-digit **`Guest_XXXX`** profile.
-* **In-Memory Survival During Brief Backgrounding / Network Drops:** While the app process remains alive (e.g., temporary Wi-Fi/cellular drop or briefly switching apps), the client keeps the current Firebase UID in memory so **short auto-reconnect (`< 15s`)** and **Main Menu manual Reconnect (`<= 120s`)** work seamlessly.
+### 1.1 Persistent Anonymous Guest Identity
+* **MVP Auth Rule:** The same device/browser profile is always the **same anonymous guest**. On every cold launch (including after **`Exit`** or a Web reload) the client reuses the Firebase user persisted by the SDK (Android/iOS native storage, Web IndexedDB) — keeping the same Firebase UID and the same `Guest_XXXX`. On Web the client first waits for the SDK to restore the persisted user (`authStateChanges().first`, `5s` timeout).
+* The stored session is validated once per launch with a forced ID-token refresh. `FirebaseAuth.instance.signInAnonymously()` is called **only** when no user is stored or the stored one is permanently invalid (`user-not-found`, `user-disabled`, `user-token-expired`, `invalid-user-token`, `user-mismatch`, `invalid-credential`); transient errors such as `network-request-failed` keep the identity and show the Splash **`Retry`** card.
+* After the session is resolved, the client calls `POST /functions/v1/profiles/ensure` (idempotent per UID) to obtain the server-guaranteed unique 4-digit **`Guest_XXXX`** profile. The response is the source of truth and overwrites a local cache (`userId`, `guestCode`, `displayName`, `createdAt` in `ReactivePreferences`); the cache only drives an instant **"Welcome back, `Guest_XXXX`"** hint on Splash and is discarded when it belongs to a different UID.
+* **Known limits (no login yet):** uninstalling the app, clearing app/site data, or switching browser/device creates a new anonymous guest. Real sign-in and account linking are post-MVP.
+* **In-Memory Survival During Brief Backgrounding / Network Drops:** While the app process remains alive (e.g., temporary Wi-Fi/cellular drop or briefly switching apps), the same Firebase UID stays active so **short auto-reconnect (`< 15s`)** and **Main Menu manual Reconnect (`<= 120s`)** work seamlessly. Because the UID also survives a full relaunch, a player who killed the app can return through the same Main Menu Reconnect while the match is still paused.
 * **Backgrounded = Disconnected (Android/iOS):** `RealtimeLifecycleBinder` suspends every Realtime channel when the app is paused (presence leaves, so other players pause the match after the `15s` grace window) and restores them on resume. Web/desktop keep their channels while hidden.
 * **Resync After Any Channel Drop:** When `table:<tableId>` is subscribed again after a drop or suspension, the client calls `POST /game/:matchId/resume` and applies the returned view. `403 FORBIDDEN` (removed while away) returns the player to the Main Menu; `409 MATCH_NOT_PAUSED` reloads `GET /game/:matchId/state`. A Realtime `Unauthorized` on the table channel is treated the same way and the channel is dropped instead of retried. Older snapshots never overwrite a newer `stateVersion` of the same match.
 * **Session Guard:** `GoRouter` redirects every route except `/splash` to Splash until a guest session exists, so a Web reload on a deep link (e.g. `/#/menu`) always signs in first.
@@ -46,9 +48,9 @@ This document is the authoritative functional and architectural specification fo
 ### 2.2 Splash Screen (`/splash`)
 * Matches native splash background `#0C1421` (`AppColors.bgIcon`) + centered `app_icon_1024.png` to eliminate white flash frames.
 * Executes sequential bootstrap steps:
-  1. Reset previous anonymous Firebase session and call `signInAnonymously()`.
-  2. Call `POST /profiles/ensure` → receive `GuestProfile` (`Guest_XXXX`).
-  3. Call `GET /tables/current` (always empty for brand-new UID, kept for uniform session contract).
+  1. Show the cached `Guest_XXXX` ("Welcome back, …") if one exists, then restore the persisted anonymous Firebase user (signing in anonymously only when none/invalid — see §1.1).
+  2. Call `POST /profiles/ensure` → receive `GuestProfile` (`Guest_XXXX`) and refresh the local profile cache.
+  3. On `/menu`, call `GET /tables/current` to surface any seat or paused match left over from a previous launch.
   4. Subscribe to `presence:players` (track `availability: 'online'`) and `user:<uid>`.
   5. Navigate via `context.go('/menu')`.
 * On network failure during splash: display Midnight Club pixel-notched error card with **`Retry`** button.
@@ -58,10 +60,11 @@ This document is the authoritative functional and architectural specification fo
 * **Top HUD Bar:**
   * **Top-Left:** Pixel-notched `Guest_XXXX` pill (Tabler guest avatar SVG + `displayName`).
   * **Top-Right:** Pixel-notched **`Exit`** button (Tabler exit SVG).
-    * If the user has an active/paused match awaiting reconnect, tapping **`Exit`** first calls `POST /tables/:tableId/leave` (immediately ending the wait for other players) before untracking Presence, signing out, and closing the app (`SystemNavigator.pop()` on mobile/desktop; session reset notice on Web).
+    * If the user is seated at a table or has an active/paused match awaiting reconnect, tapping **`Exit`** first calls `POST /tables/:tableId/leave` (immediately ending the wait for other players) before untracking Presence and closing the app (`SystemNavigator.pop()` on mobile/desktop; "refresh to continue" notice on Web). Exit **never signs out**: the next launch returns as the same guest.
 * **Center Menu Panel (`bgPanelDark` `#0E1D31` + `3 px` pixel-notched border):**
   * **Primary Buttons (ONLY 2 buttons, centered text, no icons):**
-    1. **`Create Table`** — disabled while an active reconnectable match exists (or while offline). Calls `POST /tables`, updates `presence:players` to `in_table`, and navigates to `/table/:tableId`.
+    1. **`Create Table`** — disabled while an active reconnectable match exists, while still seated at a table, or while offline. Calls `POST /tables`, updates `presence:players` to `in_table`, and navigates to `/table/:tableId`.
+       * **`Return to Table`** replaces it when `GET /tables/current` reports an open `activeTable` without a reconnectable match (e.g. the app was killed while waiting in a lobby). It navigates back to `/table/:tableId`, where the player can continue or **`Leave`** — so a stale seat never blocks `POST /tables` (`409 ALREADY_IN_TABLE`).
     2. **`Options`** — opens the **Options Modal**.
   * **Contextual Reconnect Section (hidden by default; shown ONLY after a long disconnect while the player's paused/active match is still alive):**
     * Displays highlighted status banner (`"Match in progress — paused"`).
@@ -195,7 +198,7 @@ lib/
 │   ├── usecases/           # UseCase, SyncUseCase, StreamUseCase, NoParams
 │   └── widgets/            # PixelButton, PixelPanel, PixelModal, PlayerStatusDot, GuestAvatarPill
 └── features/
-    ├── auth/               # Firebase Anonymous cold-launch reset + POST /profiles/ensure
+    ├── auth/               # Persistent Firebase Anonymous guest + POST /profiles/ensure + local profile cache
     ├── settings/           # Sound Effects (SFX) toggle + AppThemeMode preference
     ├── menu/               # Main Menu, presence:players tracking, contextual Reconnect, incoming invite listener
     ├── lobby/              # Private table creation, progressive Add Player 1->2->3, digit search, Kick, Start
@@ -237,9 +240,9 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 
 | BLoC | State Slice | Key Events & Transformers | Consumed UseCases |
 | --- | --- | --- | --- |
-| `AuthBloc` | `status`, `profile?`, `failure?` | `BootstrapSessionRequested` (`droppable`), `ExitAppRequested` (`droppable`) | `EnsureFreshGuestSessionUseCase`, `SignOutGuestUseCase` |
+| `AuthBloc` | `status`, `profile?` (cached while loading, authoritative once authenticated), `failure?` | `BootstrapSessionRequested` (`droppable`) | `EnsureGuestSessionUseCase`, `GetCachedGuestProfileUseCase` |
 | `SettingsBloc` | `sfxEnabled`, `themeMode` | `WatchSettingsStarted` (`emit.forEach`), `ToggleSfxRequested` (`sequential`) | `WatchSettingsUseCase`, `SetSfxEnabledUseCase` |
-| `MenuBloc` | `status`, `connectionPhase`, `activeMatch?`, `incomingInvite?`, `failure?` | `MenuStarted` (`emit.forEach` presence + `user:<uid>`), `CreateTableRequested` (`droppable`), `ReconnectMatchRequested` (`droppable`), `LeavePausedMatchRequested` (`droppable`), `RespondInviteRequested` (`droppable`) | `GetCurrentSessionUseCase`, `WatchIncomingInvitesUseCase`, `WatchGlobalPresenceUseCase`, `CreateTableUseCase`, `RespondInviteUseCase`, `ResumeMatchUseCase`, `LeaveTableUseCase` |
+| `MenuBloc` | `status`, `connectionPhase`, `activeMatch?`, `incomingInvite?`, `failure?` | `MenuStarted` (`emit.forEach` presence + `user:<uid>`), `CreateTableRequested` (`droppable`), `ReturnToTableRequested` (`droppable`), `ReconnectMatchRequested` (`droppable`), `LeavePausedMatchRequested` (`droppable`), `RespondInviteRequested` (`droppable`) | `GetCurrentSessionUseCase`, `WatchIncomingInvitesUseCase`, `WatchGlobalPresenceUseCase`, `CreateTableUseCase`, `RespondInviteUseCase`, `ResumeMatchUseCase`, `LeaveTableUseCase` |
 | `LobbyBloc` | `status`, `lobby?`, `searchDigits`, `searchResults`, `isPickerOpen`, `failure?` | `LobbySubscribed` (`emit.forEach` `table:<id>`), `SearchDigitsChanged` (`restartable` + 150ms debounce), `InvitePlayerRequested` (`droppable`), `CancelInviteRequested` (`droppable`), `KickPlayerRequested` (`droppable`), `StartMatchRequested` (`droppable`), `LeaveTableRequested` (`droppable`), `CloseTableRequested` (`droppable`) | `WatchTableLobbyUseCase`, `SearchPlayersUseCase`, `InvitePlayerUseCase`, `CancelInviteUseCase`, `KickPlayerUseCase`, `StartMatchUseCase`, `LeaveTableUseCase`, `CloseTableUseCase` |
 | `GameBloc` | `status`, `playerView?`, `draftTurn`, `pendingSuitPicker`, `latestEvents`, `connectionPhase`, `pauseRemainingSeconds`, `failure?` | `GameSubscribed` (`emit.forEach` `table:<id>` + `hand:<id>:<secret>`), `CardTapped` (`sequential`, local rules validation), `ClearDraftTapped`, `CommitTurnRequested` (`droppable`), `JackSuitSelected` (`droppable`), `DrawCardRequested` (`droppable`), `PassTurnRequested` (`droppable`), `PresenceDropElapsed` (`droppable`, after 15s grace → `PauseMatchUseCase`), `ReconnectRecovered` (`droppable` → `ResumeMatchUseCase`), `AbortMatchRequested` (`droppable`), `PlayAgainRequested` (`droppable`), `RemoteEventReceived` (`sequential`) | `GetMatchStateUseCase`, `WatchMatchEventsUseCase`, `WatchPrivateHandUseCase`, `PlayTurnUseCase`, `DrawCardUseCase`, `PassTurnUseCase`, `PauseMatchUseCase`, `ResumeMatchUseCase`, `AbortMatchUseCase`, `PlayAgainUseCase`, `ComputeDraftTurnUseCase` (`SyncUseCase` over `domain/rules/`) |
 | `HistoryBloc` | `status`, `records`, `failure?` | `HistoryLoaded` (`restartable`), `HistoryRefreshed` (`restartable`) | `GetMatchHistoryUseCase` |
@@ -275,6 +278,7 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_guest_pill` | Top-left `Guest_XXXX` badge |
 | Main Menu | `menu_exit_button` | Top-right `Exit` button |
 | Main Menu | `menu_create_table_button` | Primary `Create Table` button |
+| Main Menu | `menu_return_to_table_button` | Primary `Return to Table` button (still seated after relaunch) |
 | Main Menu | `menu_options_button` | Primary `Options` button |
 | Main Menu | `menu_reconnect_button` | Contextual `Reconnect` button (long disconnect) |
 | Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |

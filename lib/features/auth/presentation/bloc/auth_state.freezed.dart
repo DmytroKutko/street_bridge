@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AuthState {
 
- AuthStatus get status; GuestProfile? get profile; Failure? get failure;
+ AuthStatus get status;/// Device-cached profile while [AuthStatus.loading], then the authoritative
+/// `/profiles/ensure` profile once [AuthStatus.authenticated].
+ GuestProfile? get profile; Failure? get failure;
 /// Create a copy of AuthState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -230,6 +232,8 @@ class _AuthState implements AuthState {
   
 
 @override@JsonKey() final  AuthStatus status;
+/// Device-cached profile while [AuthStatus.loading], then the authoritative
+/// `/profiles/ensure` profile once [AuthStatus.authenticated].
 @override final  GuestProfile? profile;
 @override final  Failure? failure;
 

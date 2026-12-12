@@ -9,7 +9,7 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
-import 'package:street_bridge/features/auth/domain/usecases/sign_out_guest_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/entities/session_context.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart';
@@ -48,7 +48,8 @@ class _MockLeaveTableUseCase extends Mock implements LeaveTableUseCase;
 
 class _MockRespondInviteUseCase extends Mock implements RespondInviteUseCase;
 
-class _MockSignOutGuestUseCase extends Mock implements SignOutGuestUseCase;
+class _MockDisconnectGuestSessionUseCase extends Mock
+    implements DisconnectGuestSessionUseCase;
 
 class _MockAudioService extends Mock implements AudioService;
 
@@ -62,7 +63,7 @@ void main() {
   late _MockResumePausedMatchUseCase resumePausedMatch;
   late _MockLeaveTableUseCase leaveTable;
   late _MockRespondInviteUseCase respondInvite;
-  late _MockSignOutGuestUseCase signOutGuest;
+  late _MockDisconnectGuestSessionUseCase disconnectGuestSession;
   late _MockAudioService audioService;
 
   final nowUtc = DateTime.utc(2026, 12, 8, 18);
@@ -141,7 +142,7 @@ void main() {
     resumePausedMatch,
     leaveTable,
     respondInvite,
-    signOutGuest,
+    disconnectGuestSession,
     audioService,
   );
 
@@ -168,7 +169,7 @@ void main() {
     resumePausedMatch = _MockResumePausedMatchUseCase();
     leaveTable = _MockLeaveTableUseCase();
     respondInvite = _MockRespondInviteUseCase();
-    signOutGuest = _MockSignOutGuestUseCase();
+    disconnectGuestSession = _MockDisconnectGuestSessionUseCase();
     audioService = _MockAudioService();
 
     when(() => authRepository.currentProfile).thenReturn(profile);
@@ -230,6 +231,30 @@ void main() {
       await connController.close();
       await userEventsController.close();
     });
+
+    test(
+      'should show the guest nickname before the session request resolves',
+      () async {
+        final sessionCompleter =
+            Completer<Either<Failure, CurrentSessionContext>>();
+        when(() => getCurrentSession(any()))
+            .thenAnswer((_) => sessionCompleter.future);
+
+        final bloc = buildBloc();
+        final states = <MenuState>[];
+        final sub = bloc.stream.listen(states.add);
+
+        bloc.add(const MenuStarted());
+        await Future<void>.delayed(Duration.zero);
+
+        expect(states.first.displayName, 'Guest_8401');
+        expect(states.first.status, MenuStatus.initial);
+
+        sessionCompleter.complete(const Right(emptySession));
+        await sub.cancel();
+        await bloc.close();
+      },
+    );
 
     blocTest<MenuBloc, MenuState>(
       'should drop duplicate CreateTableRequested while in flight (droppable)',
@@ -398,11 +423,11 @@ void main() {
     );
 
     blocTest<MenuBloc, MenuState>(
-      'should leave paused match before signing out when ExitAppRequested is dispatched',
+      'should leave paused match then only disconnect presence (identity kept) on ExitAppRequested',
       build: () {
         when(() => leaveTable(const LeaveTableParams(tableId: 'tbl-100')))
             .thenAnswer((_) async => const Right('aborted_to_lobby'));
-        when(() => signOutGuest(any()))
+        when(() => disconnectGuestSession(any()))
             .thenAnswer((_) async => const Right(unit));
         return buildBloc();
       },
@@ -423,7 +448,7 @@ void main() {
           activeMatch: pausedMatch,
         ),
         const MenuState(
-          status: MenuStatus.signedOut,
+          status: MenuStatus.exited,
           displayName: 'Guest_8401',
           connectionStatus: MenuConnectionStatus.online,
         ),
@@ -431,9 +456,84 @@ void main() {
       verify: (_) {
         verifyInOrder([
           () => leaveTable(const LeaveTableParams(tableId: 'tbl-100')),
-          () => signOutGuest(any()),
+          () => disconnectGuestSession(any()),
         ]);
       },
     );
+
+    blocTest<MenuBloc, MenuState>(
+      'should navigate back to the open table when ReturnToTableRequested is dispatched',
+      build: buildBloc,
+      seed: () => MenuState(
+        status: MenuStatus.ready,
+        displayName: 'Guest_8401',
+        connectionStatus: MenuConnectionStatus.online,
+        activeTable: sampleLobby,
+      ),
+      act: (bloc) => bloc.add(const ReturnToTableRequested()),
+      expect: () => [
+        MenuState(
+          status: MenuStatus.ready,
+          displayName: 'Guest_8401',
+          connectionStatus: MenuConnectionStatus.online,
+          activeTable: sampleLobby,
+          navigateToTableId: sampleLobby.tableId,
+        ),
+      ],
+      verify: (_) {
+        verifyNever(() => createTable(any()));
+      },
+    );
+
+    blocTest<MenuBloc, MenuState>(
+      'should ignore ReturnToTableRequested when not seated at any table',
+      build: buildBloc,
+      seed: () => const MenuState(
+        status: MenuStatus.ready,
+        connectionStatus: MenuConnectionStatus.online,
+      ),
+      act: (bloc) => bloc.add(const ReturnToTableRequested()),
+      expect: () => const <MenuState>[],
+    );
+  });
+
+  group('MenuState seated-table gating', () {
+    test('disables Create Table and offers Return to Table while seated', () {
+      final state = MenuState(
+        status: MenuStatus.ready,
+        connectionStatus: MenuConnectionStatus.online,
+        activeTable: sampleLobby,
+      );
+
+      expect(state.hasOpenTable, isTrue);
+      expect(state.canCreateTable, isFalse);
+      expect(state.canReturnToTable, isTrue);
+    });
+
+    test(
+      'prefers the Reconnect strip over Return to Table for a live match',
+      () {
+        final state = MenuState(
+          status: MenuStatus.ready,
+          connectionStatus: MenuConnectionStatus.online,
+          activeTable: sampleLobby,
+          activeMatch: pausedMatch,
+        );
+
+        expect(state.hasOpenTable, isFalse);
+        expect(state.canReturnToTable, isFalse);
+        expect(state.canCreateTable, isFalse);
+      },
+    );
+
+    test('enables Create Table when not seated', () {
+      const state = MenuState(
+        status: MenuStatus.ready,
+        connectionStatus: MenuConnectionStatus.online,
+      );
+
+      expect(state.canCreateTable, isTrue);
+      expect(state.canReturnToTable, isFalse);
+    });
   });
 }

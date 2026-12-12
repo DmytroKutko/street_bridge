@@ -128,7 +128,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         BlocListener<MenuBloc, MenuState>(
           listenWhen: (previous, current) =>
               previous.status != current.status &&
-              current.status == MenuStatus.signedOut,
+              current.status == MenuStatus.exited,
           listener: (context, _) {
             if (!kIsWeb) {
               unawaited(SystemNavigator.pop());

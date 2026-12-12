@@ -10,7 +10,8 @@ This document is the authoritative engineering specification for the **Street Br
 
 * **Scope (MVP):** Strictly **2 to 4 human players** (minimum 2 seated players to start). Bots, registered accounts, editable nicknames, custom avatars, and public table browsers are post-MVP.
 * **Authentication Model:**
-  * Every cold launch (or relaunch after exiting the app) signs in fresh with **Firebase Anonymous Auth** (`signInAnonymously()`), producing a new Firebase UID (`text`, non-UUID).
+  * Each device/browser profile keeps one **persistent Firebase Anonymous** user across launches and Exit (`text`, non-UUID UID). The client calls `signInAnonymously()` only on first launch or when the stored user is permanently invalid; uninstalling, clearing app data, or switching browser/device yields a new UID (real login is post-MVP).
+  * `POST /profiles/ensure` is idempotent per UID, so a returning guest always receives the same `Guest_XXXX` profile and keeps its match history.
   * The client calls `POST /functions/v1/profiles/ensure` with `Authorization: Bearer <firebase_id_token>` and `apikey: <supabase_publishable_key>`.
   * Edge Functions validate Firebase RS256 ID tokens cryptographically via `supabase/functions/_shared/auth/firebase_jwt.ts` (compatible with both Firebase Spark free tier and Blaze).
   * Database mutations execute through the server-only Supabase admin client inside Edge Functions; direct client access via PostgREST is strictly `SELECT`-only and gated by RLS using `((select auth.jwt()) ->> 'sub')`.
@@ -516,11 +517,12 @@ stateDiagram-v2
    * Remaining clients wait `15 seconds` after receiving a Presence `leave` on `table:<tableId>` before calling `POST /game/:matchId/pause`. If the player re-appears in Presence within `15s`, gameplay continues uninterrupted (reconnected client calls `GET /game/:matchId/state` to catch any missed turn).
 2. **Long disconnect (`>= 15s`):**
    * Remaining connected client(s) call `POST /game/:matchId/pause` (idempotent). Server sets `status = 'paused'`, `pause_expires_at = paused_at + 120s`, and broadcasts `match_paused`.
-   * Disconnected client (once offline past the 15s grace window) falls back to **Main Menu** showing an offline/reconnecting status. When connectivity returns (same in-memory Firebase UID session), `GET /tables/current` detects `activeMatch.canReconnect == true` and surfaces the contextual **`Reconnect`** button (plus a direct **`Leave Match`** / **`Exit`** option).
+   * Disconnected client (once offline past the 15s grace window) falls back to **Main Menu** showing an offline/reconnecting status. When connectivity returns (same persistent Firebase UID), `GET /tables/current` detects `activeMatch.canReconnect == true` and surfaces the contextual **`Reconnect`** button (plus a direct **`Leave Match`** / **`Exit`** option).
    * Tapping **`Reconnect`** calls `POST /game/:matchId/resume`, re-joins `table:<tableId>` Presence and `hand:<matchId>:<secret>`, and restores the exact table scene.
    * Tapping **`Leave Match`** or **`Exit`** from Main Menu while seated calls `POST /tables/:tableId/leave`, ending the wait for other players immediately.
 3. **Full app kill / restart:**
-   * Killing and reopening the app signs in with a **brand-new** Firebase Anonymous UID (`Guest_YYYY`). The old UID cannot reconnect; remaining players either tap **`End Game Now`** or let the **2-minute (`120s`) timer** expire.
+   * Killing and reopening the app restores the **same** Firebase Anonymous UID (`Guest_XXXX`). If the match is still paused, `GET /tables/current` returns it and the Main Menu shows **`Reconnect`**; otherwise remaining players tap **`End Game Now`** or let the **2-minute (`120s`) timer** expire.
+   * If the player is still seated at a table without a live match (e.g. a waiting lobby), the Main Menu offers **`Return to Table`** instead of `Create Table`, so the seat can be resumed or left rather than blocking `POST /tables` with `409 ALREADY_IN_TABLE`.
 4. **Post-Abort Destination Rules:**
    * **Guest departed/disconnected:** Only that guest is removed from `table_players`. The **host and all other remaining guests stay seated** at the table (`tables.status = 'waiting'`). Host can invite replacement player(s), kick a guest, start a new match (if `>= 2` seated), or close the table.
    * **Host departed/disconnected:** Table transitions to `closed`. All seated players return to Main Menu (`online`).

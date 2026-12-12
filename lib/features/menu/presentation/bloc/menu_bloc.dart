@@ -8,7 +8,7 @@ import 'package:street_bridge/core/audio/audio_service.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
-import 'package:street_bridge/features/auth/domain/usecases/sign_out_guest_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/get_current_session_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/leave_table_use_case.dart';
@@ -37,11 +37,12 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     this._resumePausedMatch,
     this._leaveTable,
     this._respondInvite,
-    this._signOutGuest,
+    this._disconnectGuestSession,
     this._audioService,
   ) : super(const MenuState()) {
     on<MenuStarted>(_onStarted, transformer: restartable());
     on<CreateTableRequested>(_onCreateTable, transformer: droppable());
+    on<ReturnToTableRequested>(_onReturnToTable, transformer: droppable());
     on<ReconnectMatchRequested>(_onReconnectMatch, transformer: droppable());
     on<LeavePausedMatchRequested>(
       _onLeavePausedMatch,
@@ -64,12 +65,15 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
   final ResumePausedMatchUseCase _resumePausedMatch;
   final LeaveTableUseCase _leaveTable;
   final RespondInviteUseCase _respondInvite;
-  final SignOutGuestUseCase _signOutGuest;
+  final DisconnectGuestSessionUseCase _disconnectGuestSession;
   final AudioService _audioService;
 
   Future<void> _onStarted(MenuStarted event, Emitter<MenuState> emit) async {
     final fallbackName =
         _authRepository.currentProfile?.displayName ?? state.displayName;
+    if (fallbackName != state.displayName) {
+      emit(state.copyWith(displayName: fallbackName));
+    }
     final versionRes = await _getAppVersion(const NoParams());
     final appVersion = versionRes.fold((_) => state.appVersion, (v) => v);
 
@@ -135,6 +139,12 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
         ),
       ),
     );
+  }
+
+  void _onReturnToTable(ReturnToTableRequested _, Emitter<MenuState> emit) {
+    final table = state.activeTable;
+    if (table == null || !state.canReturnToTable) return;
+    emit(state.copyWith(navigateToTableId: table.tableId));
   }
 
   Future<void> _onReconnectMatch(
@@ -215,8 +225,7 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
   ) => emit(state.copyWith(isOptionsOpen: event.isOpen));
 
   Future<void> _onExitApp(ExitAppRequested _, Emitter<MenuState> emit) async {
-    if (state.status == MenuStatus.busy ||
-        state.status == MenuStatus.signedOut) {
+    if (state.status == MenuStatus.busy || state.status == MenuStatus.exited) {
       return;
     }
     emit(state.copyWith(status: MenuStatus.busy, failure: null));
@@ -224,10 +233,11 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     if (tableId != null) {
       await _leaveTable(LeaveTableParams(tableId: tableId));
     }
-    await _signOutGuest(const NoParams());
+    // Exit keeps the persistent anonymous identity: only presence goes away.
+    await _disconnectGuestSession(const NoParams());
     emit(
       state.copyWith(
-        status: MenuStatus.signedOut,
+        status: MenuStatus.exited,
         activeTable: null,
         activeMatch: null,
         incomingInvite: null,

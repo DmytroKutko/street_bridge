@@ -2,16 +2,22 @@ import 'package:fpdart/fpdart.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 
-/// Manages the cold-start anonymous Firebase guest identity and session lifecycle.
+/// Manages the persistent anonymous Firebase guest identity and its session
+/// lifecycle.
 abstract interface class AuthRepository {
-  /// Returns the currently authenticated [GuestProfile] held in memory, if any.
+  /// Returns the authoritative [GuestProfile] confirmed this launch, if any.
   GuestProfile? get currentProfile;
 
-  /// Resets any prior persisted Firebase anonymous user, signs in fresh,
-  /// provisions a unique `Guest_XXXX` profile, connects global Realtime
-  /// channels, and preloads SFX.
-  Future<Either<Failure, GuestProfile>> ensureFreshGuestSession();
+  /// Returns the device-cached profile from a previous launch for an instant
+  /// nickname, or `null` when absent or owned by a different Firebase UID.
+  GuestProfile? getCachedProfile();
 
-  /// Untracks global Realtime presence and signs out the anonymous guest user.
-  Future<Either<Failure, Unit>> signOutGuest();
+  /// Restores (or, if missing/invalid, creates) the persistent anonymous user,
+  /// ensures its `Guest_XXXX` profile, refreshes the local cache, connects
+  /// global Realtime channels, and preloads SFX.
+  Future<Either<Failure, GuestProfile>> ensureGuestSession();
+
+  /// Untracks global Realtime presence while keeping the anonymous identity,
+  /// so the same guest returns on the next launch.
+  Future<Either<Failure, Unit>> disconnectGuestSession();
 }

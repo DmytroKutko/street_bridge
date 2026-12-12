@@ -20,6 +20,11 @@ final class CreateTableRequested extends MenuEvent {
   const CreateTableRequested();
 }
 
+/// Navigates back to the open table the guest is still seated at.
+final class ReturnToTableRequested extends MenuEvent {
+  const ReturnToTableRequested();
+}
+
 /// Resumes the player's paused multiplayer match (`droppable`).
 final class ReconnectMatchRequested extends MenuEvent {
   const ReconnectMatchRequested();
@@ -61,7 +66,8 @@ final class OptionsModalToggled extends MenuEvent {
   List<Object?> get props => [isOpen];
 }
 
-/// Leaves any active table, disconnects Realtime presence, and signs out (`droppable`).
+/// Leaves any active table and disconnects Realtime presence, keeping the
+/// persistent guest identity (`droppable`).
 final class ExitAppRequested extends MenuEvent {
   const ExitAppRequested();
 }
