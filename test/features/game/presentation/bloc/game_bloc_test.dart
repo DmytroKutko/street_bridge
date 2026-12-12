@@ -1,0 +1,745 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:street_bridge/core/audio/audio_service.dart';
+import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/network/connectivity_service.dart';
+import 'package:street_bridge/core/network/realtime_connection_service.dart';
+import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/game/domain/entities/game_realtime_event.dart';
+import 'package:street_bridge/features/game/domain/entities/match_pause_state.dart';
+import 'package:street_bridge/features/game/domain/entities/move_receipt.dart';
+import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
+import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
+import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/draw_card_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/get_match_state_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/get_server_now_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/pass_turn_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/pause_match_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/play_turn_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/resume_match_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/watch_game_realtime_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/watch_table_presence_use_case.dart';
+import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
+import 'package:street_bridge/features/game/presentation/bloc/game_event.dart';
+import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
+
+class _MockGetMatchState extends Mock implements GetMatchStateUseCase;
+
+class _MockPlayTurn extends Mock implements PlayTurnUseCase;
+
+class _MockDrawCard extends Mock implements DrawCardUseCase;
+
+class _MockPassTurn extends Mock implements PassTurnUseCase;
+
+class _MockPauseMatch extends Mock implements PauseMatchUseCase;
+
+class _MockResumeMatch extends Mock implements ResumeMatchUseCase;
+
+class _MockAbortMatch extends Mock implements AbortMatchUseCase;
+
+class _MockWatchRealtime extends Mock implements WatchGameRealtimeUseCase;
+
+class _MockWatchPresence extends Mock implements WatchTablePresenceUseCase;
+
+class _MockGetServerNow extends Mock implements GetServerNowUseCase;
+
+class _MockConnectivity extends Mock implements ConnectivityService;
+
+class _MockAudio extends Mock implements AudioService;
+
+const _spade9 = PlayingCard(suit: CardSuit.spades, rank: CardRank.nine);
+const _heart9 = PlayingCard(suit: CardSuit.hearts, rank: CardRank.nine);
+const _club7 = PlayingCard(suit: CardSuit.clubs, rank: CardRank.seven);
+const _spadeJ = PlayingCard(suit: CardSuit.spades, rank: CardRank.jack);
+
+MultiplayerPlayerView _buildView({
+  int version = 1,
+  MultiplayerMatchStatus status = MultiplayerMatchStatus.inProgress,
+  MatchPauseState? pauseState,
+  int activeSeat = 0,
+  bool hasDrawn = false,
+  List<PlayingCard> hand = const [_spade9, _heart9, _spadeJ, _club7],
+}) {
+  return MultiplayerPlayerView(
+    matchId: 'match-1',
+    tableId: 'table-1',
+    stateVersion: version,
+    matchStatus: status,
+    pauseState: pauseState,
+    handChannelTopic: 'hand:match-1:secret',
+    view: SanitizedPlayerView(
+      tableId: 'table-1',
+      hostUserId: 'uid-host',
+      status: TableSessionStatus.playing,
+      viewerSeatIndex: 0,
+      matchNumber: 1,
+      matchStatus: MatchStatus.inProgress,
+      roundNumber: 1,
+      hand: hand,
+      players: const [
+        SanitizedSeatSummary(
+          seatIndex: 0,
+          userId: 'uid-host',
+          displayName: 'Guest_8401',
+          cardCount: 4,
+        ),
+        SanitizedSeatSummary(
+          seatIndex: 1,
+          userId: 'uid-guest',
+          displayName: 'Guest_4192',
+          cardCount: 5,
+        ),
+      ],
+      drawDeckCount: 16,
+      topDiscardCard: const PlayingCard(
+        suit: CardSuit.spades,
+        rank: CardRank.king,
+      ),
+      activeSuit: CardSuit.spades,
+      topRank: CardRank.king,
+      consecutiveSameRankCount: 1,
+      matchScores: const {0: 20, 1: 35},
+      tableLosses: const {0: 0, 1: 1},
+      activeSeatIndex: activeSeat,
+      hasDrawnThisTurn: hasDrawn,
+      uncoveredSixPending: false,
+      winnerSeatIndex: null,
+      loserSeatIndices: const [],
+    ),
+  );
+}
+
+void main() {
+  late _MockGetMatchState getMatchState;
+  late _MockPlayTurn playTurn;
+  late _MockDrawCard drawCard;
+  late _MockPassTurn passTurn;
+  late _MockPauseMatch pauseMatch;
+  late _MockResumeMatch resumeMatch;
+  late _MockAbortMatch abortMatch;
+  late _MockWatchRealtime watchRealtime;
+  late _MockWatchPresence watchPresence;
+  late _MockGetServerNow getServerNow;
+  late _MockConnectivity connectivity;
+  late _MockAudio audio;
+  late StreamController<Either<Failure, GameRealtimeEvent>> realtimeController;
+  late StreamController<Either<Failure, TablePresenceSnapshot>>
+  presenceController;
+  late StreamController<bool> onlineController;
+  late DateTime fakeNow;
+
+  setUpAll(() {
+    registerFallbackValue(const GetMatchStateParams(matchId: 'm'));
+    registerFallbackValue(
+      const PlayTurnParams(matchId: 'm', expectedVersion: 1, cards: [_spade9]),
+    );
+    registerFallbackValue(
+      const DrawCardParams(matchId: 'm', expectedVersion: 1),
+    );
+    registerFallbackValue(
+      const PassTurnParams(matchId: 'm', expectedVersion: 1),
+    );
+    registerFallbackValue(
+      const PauseMatchParams(matchId: 'm', disconnectedUserId: 'u'),
+    );
+    registerFallbackValue(const ResumeMatchParams(matchId: 'm'));
+    registerFallbackValue(
+      const AbortMatchParams(matchId: 'm', reason: 'user_decision'),
+    );
+    registerFallbackValue(
+      const WatchGameRealtimeParams(tableId: 't', matchId: 'm'),
+    );
+    registerFallbackValue(const NoParams());
+    registerFallbackValue(GameSfx.invalidMove);
+  });
+
+  setUp(() {
+    getMatchState = _MockGetMatchState();
+    playTurn = _MockPlayTurn();
+    drawCard = _MockDrawCard();
+    passTurn = _MockPassTurn();
+    pauseMatch = _MockPauseMatch();
+    resumeMatch = _MockResumeMatch();
+    abortMatch = _MockAbortMatch();
+    watchRealtime = _MockWatchRealtime();
+    watchPresence = _MockWatchPresence();
+    getServerNow = _MockGetServerNow();
+    connectivity = _MockConnectivity();
+    audio = _MockAudio();
+    realtimeController =
+        StreamController<Either<Failure, GameRealtimeEvent>>.broadcast();
+    presenceController =
+        StreamController<Either<Failure, TablePresenceSnapshot>>.broadcast();
+    onlineController = StreamController<bool>.broadcast();
+    fakeNow = DateTime.utc(2026, 12, 8, 18);
+
+    when(() => watchRealtime(any()))
+        .thenAnswer((_) => realtimeController.stream);
+    when(() => watchPresence(any()))
+        .thenAnswer((_) => presenceController.stream);
+    when(() => connectivity.watchOnline())
+        .thenAnswer((_) => onlineController.stream);
+    when(() => getServerNow(any())).thenAnswer((_) => Right(fakeNow));
+    when(() => audio.play(any(), volume: any(named: 'volume')))
+        .thenAnswer((_) async {});
+  });
+
+  tearDown(() async {
+    await realtimeController.close();
+    await presenceController.close();
+    await onlineController.close();
+  });
+
+  GameBloc buildBloc() => GameBloc.forTest(
+    getMatchState,
+    playTurn,
+    drawCard,
+    passTurn,
+    pauseMatch,
+    resumeMatch,
+    abortMatch,
+    watchRealtime,
+    watchPresence,
+    const ComputeDraftTurnUseCaseImpl(),
+    getServerNow,
+    connectivity,
+    audio,
+    graceDuration: const Duration(milliseconds: 25),
+    pauseTickInterval: const Duration(milliseconds: 50),
+  );
+
+  group('GameBloc', () {
+    blocTest<GameBloc, GameState>(
+      'should append legal cards, undo LIFO, and play invalidMove on unplayable card',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const CardTapped(_club7)) // unplayable against K♠
+          ..add(const CardTapped(_spade9)) // legal suit match
+          ..add(const CardTapped(_heart9)) // legal same-rank chain
+          ..add(const CardTapped(_heart9)); // LIFO undo
+      },
+      expect: () => [
+        isA<GameState>().having((s) => s.status, 'status', GameStatus.active),
+        isA<GameState>()
+            .having((s) => s.draftTurn.selectedCards, 'selected', [_spade9])
+            .having((s) => s.draftTurn.selectableNextCards, 'next', {_heart9}),
+        isA<GameState>().having((s) => s.draftTurn.selectedCards, 'selected', [
+          _spade9,
+          _heart9,
+        ]),
+        isA<GameState>().having((s) => s.draftTurn.selectedCards, 'selected', [
+          _spade9,
+        ]),
+      ],
+      verify: (_) {
+        verify(() => audio.play(GameSfx.invalidMove)).called(1);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should open Jack suit picker when committing a Jack and submit declared suit',
+      build: () {
+        when(() => playTurn(any())).thenAnswer(
+          (_) async => Right(
+            MoveReceipt(
+              matchId: 'match-1',
+              moveId: 'move-1',
+              idempotentReplay: false,
+              stateVersion: 2,
+              events: const [
+                CardsPlayedEvent(
+                  seatIndex: 0,
+                  cards: [_spadeJ],
+                  declaredSuit: CardSuit.hearts,
+                  activeSuit: CardSuit.hearts,
+                  consecutiveSameRankCount: 1,
+                ),
+              ],
+              playerView: _buildView(version: 2, activeSeat: 1),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const CardTapped(_spadeJ))
+          ..add(const CommitTurnRequested())
+          ..add(const JackSuitSelected(CardSuit.hearts));
+      },
+      expect: () => [
+        isA<GameState>().having((s) => s.status, 'status', GameStatus.active),
+        isA<GameState>().having(
+          (s) => s.draftTurn.requiresSuitSelection,
+          'requiresSuitSelection',
+          isTrue,
+        ),
+        isA<GameState>().having(
+          (s) => s.pendingSuitPicker,
+          'pendingSuitPicker',
+          isTrue,
+        ),
+        isA<GameState>().having(
+          (s) => s.pendingSuitPicker,
+          'pendingSuitPicker',
+          isFalse,
+        ),
+        isA<GameState>().having(
+          (s) => s.isSubmittingMove,
+          'isSubmittingMove',
+          isTrue,
+        ),
+        isA<GameState>()
+            .having((s) => s.playerView?.stateVersion, 'version', 2)
+            .having((s) => s.eventBatchId, 'eventBatchId', 1),
+      ],
+      verify: (_) {
+        final captured =
+            verify(() => playTurn(captureAny())).captured.single
+                as PlayTurnParams;
+        expect(captured.declaredSuit, CardSuit.hearts);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should skip JackSuitPickerModal and commit immediately when finishing hand on a Jack',
+      build: () {
+        when(() => playTurn(any())).thenAnswer(
+          (_) async => Right(
+            MoveReceipt(
+              matchId: 'match-1',
+              moveId: 'move-finish-jack',
+              idempotentReplay: false,
+              stateVersion: 2,
+              events: const [
+                CardsPlayedEvent(
+                  seatIndex: 0,
+                  cards: [_spadeJ],
+                  declaredSuit: CardSuit.spades,
+                  activeSuit: CardSuit.spades,
+                  consecutiveSameRankCount: 1,
+                ),
+              ],
+              playerView: _buildView(
+                version: 2,
+                activeSeat: 1,
+                hand: const <PlayingCard>[],
+              ),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(hand: const [_spadeJ]),
+            ),
+          )
+          ..add(const CardTapped(_spadeJ))
+          ..add(const CommitTurnRequested());
+      },
+      expect: () => [
+        isA<GameState>().having((s) => s.status, 'status', GameStatus.active),
+        isA<GameState>()
+            .having((s) => s.draftTurn.canCommit, 'canCommit', isTrue)
+            .having(
+              (s) => s.draftTurn.requiresSuitSelection,
+              'requiresSuitSelection',
+              isFalse,
+            ),
+        isA<GameState>()
+            .having((s) => s.pendingSuitPicker, 'pendingSuitPicker', isFalse)
+            .having((s) => s.isSubmittingMove, 'isSubmittingMove', isTrue),
+        isA<GameState>().having(
+          (s) => s.playerView?.stateVersion,
+          'version',
+          2,
+        ),
+      ],
+      verify: (_) {
+        final captured =
+            verify(() => playTurn(captureAny())).captured.single
+                as PlayTurnParams;
+        expect(captured.declaredSuit, CardSuit.spades);
+        expect(captured.cards, const [_spadeJ]);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should enforce droppable() guard on rapid CommitTurnRequested events',
+      build: () {
+        final completer = Completer<Either<Failure, MoveReceipt>>();
+        when(() => playTurn(any())).thenAnswer((_) => completer.future);
+        Future<void>.delayed(const Duration(milliseconds: 20), () {
+          completer.complete(
+            Right(
+              MoveReceipt(
+                matchId: 'match-1',
+                moveId: 'm1',
+                idempotentReplay: false,
+                stateVersion: 2,
+                events: const [],
+                playerView: _buildView(version: 2, activeSeat: 1),
+              ),
+            ),
+          );
+        });
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const CardTapped(_spade9))
+          ..add(const CommitTurnRequested())
+          ..add(const CommitTurnRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      },
+      verify: (_) {
+        verify(() => playTurn(any())).called(1);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should immediately resync state on VersionConflictFailure with resyncPayload',
+      build: () {
+        when(() => drawCard(any())).thenAnswer(
+          (_) async => Left(
+            VersionConflictFailure(
+              'Conflict',
+              resyncPayload: _buildView(version: 4, activeSeat: 1),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const DrawCardRequested());
+      },
+      expect: () => [
+        isA<GameState>().having((s) => s.playerView?.stateVersion, 'v', 1),
+        isA<GameState>().having(
+          (s) => s.isSubmittingMove,
+          'submitting',
+          isTrue,
+        ),
+        isA<GameState>()
+            .having((s) => s.isSubmittingMove, 'submitting', isFalse)
+            .having((s) => s.playerView?.stateVersion, 'v', 4)
+            .having((s) => s.failure, 'failure', isNull),
+      ],
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should transition to paused on MatchPausedFailure and auto-abort when countdown hits 0',
+      build: () {
+        final pauseState = MatchPauseState(
+          disconnectedUserIds: const ['uid-guest'],
+          disconnectedDisplayNames: const ['Guest_4192'],
+          pausedAt: fakeNow.subtract(const Duration(seconds: 120)),
+          pauseExpiresAt: fakeNow,
+        );
+        when(() => drawCard(any())).thenAnswer(
+          (_) async => Left(
+            MatchPausedFailure(
+              'Paused',
+              resyncPayload: _buildView(
+                version: 2,
+                status: MultiplayerMatchStatus.paused,
+                pauseState: pauseState,
+              ),
+            ),
+          ),
+        );
+        when(() => abortMatch(any())).thenAnswer(
+          (_) async => const Right(AbortMatchOutcome.abortedToLobby),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const DrawCardRequested())
+          ..add(const PauseTicked());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (_) {
+        final captured =
+            verify(() => abortMatch(captureAny())).captured.single
+                as AbortMatchParams;
+        expect(captured.reason, 'disconnect_timeout');
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should not replay animations when the receipt follows its own turn_resolved',
+      build: () {
+        when(() => drawCard(any())).thenAnswer(
+          (_) async => Right(
+            MoveReceipt(
+              matchId: 'match-1',
+              moveId: 'move-1',
+              idempotentReplay: false,
+              stateVersion: 2,
+              events: const [
+                CardDrawnEvent(seatIndex: 0, count: 1, voluntary: true),
+              ],
+              playerView: _buildView(version: 2, hasDrawn: true),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: _buildView(),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        // The broadcast wins the race against the HTTP reply.
+        realtimeController.add(
+          const Right(
+            TurnResolvedRealtimeEvent(
+              stateVersion: 2,
+              actorSeatIndex: 0,
+              events: [CardDrawnEvent(seatIndex: 0, count: 1, voluntary: true)],
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const DrawCardRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        expect(bloc.state.eventBatchId, 1);
+        expect(bloc.state.playerView?.stateVersion, 2);
+        expect(bloc.state.isSubmittingMove, isFalse);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should ignore a receipt older than an already applied player_state_synced',
+      build: () {
+        final receipt = Completer<Either<Failure, MoveReceipt>>();
+        when(() => drawCard(any())).thenAnswer((_) => receipt.future);
+        addTearDown(() {
+          if (!receipt.isCompleted) {
+            receipt.complete(
+              Right(
+                MoveReceipt(
+                  matchId: 'match-1',
+                  moveId: 'move-1',
+                  idempotentReplay: false,
+                  stateVersion: 2,
+                  events: const [],
+                  playerView: _buildView(version: 2),
+                ),
+              ),
+            );
+          }
+        });
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const DrawCardRequested());
+        await Future<void>.delayed(Duration.zero);
+        realtimeController.add(
+          Right(
+            PlayerStateSyncedRealtimeEvent(
+              stateVersion: 3,
+              playerView: _buildView(version: 3, activeSeat: 1),
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        final pending =
+            verify(() => drawCard(captureAny())).captured.single
+                as DrawCardParams;
+        expect(pending.expectedVersion, 1);
+      },
+      verify: (bloc) {
+        expect(bloc.state.playerView?.stateVersion, 3);
+        expect(bloc.state.playerView?.view.activeSeatIndex, 1);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should clear a stale nextMatchId when a new match starts',
+      build: buildBloc,
+      seed: () => const GameState(nextMatchId: 'match-old'),
+      act: (bloc) => bloc.add(
+        GameStarted(
+          tableId: 'table-1',
+          matchId: 'match-1',
+          initialPlayerView: _buildView(),
+        ),
+      ),
+      verify: (bloc) => expect(bloc.state.nextMatchId, isNull),
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should show failure on a failed first load and recover on retry',
+      build: () {
+        var calls = 0;
+        when(() => getMatchState(any())).thenAnswer((_) async {
+          calls++;
+          return calls == 1
+              ? const Left(NetworkFailure('offline'))
+              : Right(_buildView());
+        });
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(const GameStarted(tableId: 'table-1', matchId: 'match-1'));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.status, GameStatus.failure);
+        expect(bloc.state.playerView, isNull);
+        bloc.add(const GameRetryRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        expect(bloc.state.status, GameStatus.active);
+        expect(bloc.state.playerView?.matchId, 'match-1');
+        verify(() => getMatchState(any())).called(2);
+      },
+    );
+
+    group('resync after a channel drop', () {
+      Future<void> startAndSignal(
+        GameBloc bloc,
+        GameRealtimeEvent signal,
+      ) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: _buildView(),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        realtimeController.add(Right(signal));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      blocTest<GameBloc, GameState>(
+        'rejoining the table channel resumes and applies the fresh view',
+        build: () {
+          when(() => resumeMatch(any())).thenAnswer(
+            (_) async => Right(
+              ResumeMatchResult(
+                resumed: true,
+                playerView: _buildView(version: 5, activeSeat: 1),
+              ),
+            ),
+          );
+          return buildBloc();
+        },
+        act: (bloc) =>
+            startAndSignal(bloc, const TableChannelRejoinedRealtimeEvent()),
+        verify: (bloc) {
+          verify(() => resumeMatch(any())).called(1);
+          expect(bloc.state.playerView?.stateVersion, 5);
+        },
+      );
+
+      blocTest<GameBloc, GameState>(
+        'being removed while away (FORBIDDEN) leaves the table',
+        build: () {
+          when(() => resumeMatch(any())).thenAnswer(
+            (_) async => const Left(
+              AuthFailure(
+                'Only active seated participants can resume this match.',
+                code: 'FORBIDDEN',
+              ),
+            ),
+          );
+          return buildBloc();
+        },
+        act: (bloc) =>
+            startAndSignal(bloc, const TableChannelAccessDeniedRealtimeEvent()),
+        verify: (bloc) {
+          expect(bloc.state.status, GameStatus.abortedToLobby);
+          expect(bloc.state.removedUserIds, ['uid-host']);
+        },
+      );
+
+      blocTest<GameBloc, GameState>(
+        'a match that ended meanwhile is reloaded from the server',
+        build: () {
+          when(() => resumeMatch(any())).thenAnswer(
+            (_) async => const Left(
+              ServerFailure('Match ended', code: 'MATCH_NOT_PAUSED'),
+            ),
+          );
+          when(() => getMatchState(any())).thenAnswer(
+            (_) async => Right(
+              _buildView(version: 9, status: MultiplayerMatchStatus.aborted),
+            ),
+          );
+          return buildBloc();
+        },
+        act: (bloc) =>
+            startAndSignal(bloc, const TableChannelRejoinedRealtimeEvent()),
+        verify: (bloc) {
+          expect(bloc.state.status, GameStatus.abortedToLobby);
+          expect(bloc.state.playerView?.stateVersion, 9);
+        },
+      );
+    });
+  });
+}

@@ -1,0 +1,65 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/features/game/domain/entities/draft_turn_state.dart';
+import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
+import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
+
+part 'game_state.freezed.dart';
+
+/// Lifecycle states of an active multiplayer match managed by `GameBloc`.
+enum GameStatus {
+  initial,
+  loading,
+  active,
+  paused,
+  finished,
+  abortedToLobby,
+  tableClosed,
+  failure,
+}
+
+/// Single immutable state class emitted by `GameBloc`.
+@freezed
+abstract class GameState with _$GameState {
+  const factory GameState({
+    @Default(GameStatus.initial) GameStatus status,
+    MultiplayerPlayerView? playerView,
+    @Default(DraftTurnState()) DraftTurnState draftTurn,
+    @Default(false) bool pendingSuitPicker,
+    @Default(<TurnEvent>[]) List<TurnEvent> latestEvents,
+    @Default(0) int eventBatchId,
+    RoundEndedEvent? roundSummary,
+    @Default(false) bool isNetworkUnstable,
+    @Default(false) bool isSubmittingMove,
+    @Default(0) int pauseRemainingSeconds,
+    String? toastMessage,
+    Failure? failure,
+    String? abortedReason,
+    @Default(<String>[]) List<String> removedUserIds,
+    String? nextMatchId,
+    @Default(<String>{}) Set<String> presentUserIds,
+  }) = _GameState;
+
+  const GameState._();
+
+  /// True when the match is actively running and it is the local player's turn.
+  bool get isMyTurn => playerView?.isMyTurn ?? false;
+
+  /// True when the local player can legally draw from the deck right now.
+  bool get canDraw => (playerView?.canDraw ?? false) && !isSubmittingMove;
+
+  /// True when the local player can legally pass after drawing right now.
+  bool get canPass =>
+      (playerView?.canPass ?? false) &&
+      draftTurn.selectedCards.isEmpty &&
+      !isSubmittingMove;
+
+  /// True when the local player is seat 0 (table host).
+  bool get isViewerHost => playerView?.isViewerHost ?? false;
+
+  /// Active match ID if loaded.
+  String? get matchId => playerView?.matchId;
+
+  /// Active table ID if loaded.
+  String? get tableId => playerView?.tableId;
+}

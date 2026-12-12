@@ -1,30 +1,73 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:street_bridge/app.dart';
+import 'package:street_bridge/core/config/app_flavor.dart';
+import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/settings/domain/entities/app_settings.dart';
+import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
+import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart';
+import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.dart';
 
-import 'package:street_bridge/main.dart';
+class _MockWatchSettingsUseCase extends Mock implements WatchSettingsUseCase;
+
+class _MockSetSfxEnabledUseCase extends Mock implements SetSfxEnabledUseCase;
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await EasyLocalization.ensureInitialized();
+    registerFallbackValue(const NoParams());
+    registerFallbackValue(const SetSfxEnabledParams(enabled: true));
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  group('StreetBridgeApp root shell', () {
+    testWidgets('mounts Midnight Club theme, router, and SettingsBloc', (
+      tester,
+    ) async {
+      final watchSettings = _MockWatchSettingsUseCase();
+      final setSfx = _MockSetSfxEnabledUseCase();
+      when(() => watchSettings(any()))
+          .thenAnswer((_) => Stream.value(const Right(AppSettings())));
+      when(() => setSfx(any())).thenAnswer((_) async => const Right(unit));
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      final settingsBloc = SettingsBloc(watchSettings, setSfx);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const Scaffold(
+              body: Center(child: Text('Street Bridge Ready')),
+            ),
+          ),
+        ],
+      );
+      addTearDown(() async {
+        router.dispose();
+        await settingsBloc.close();
+      });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      final config = AppConfig.fromEnvironment(AppFlavor.dev);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('en')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('en'),
+          child: StreetBridgeApp(
+            config: config,
+            router: router,
+            settingsBloc: settingsBloc,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Street Bridge Ready'), findsOneWidget);
+    });
   });
 }
