@@ -143,7 +143,7 @@ class _GameTableScreenState extends State<GameTableScreen> {
     }
 
     if (state.status == GameStatus.tableClosed) {
-      _navigateToMenu(toast: 'pause.host_closed_toast'.tr());
+      _navigateToMenu(toast: tableClosedToastKey(state.abortedReason).tr());
       return;
     }
 
@@ -206,3 +206,11 @@ class _GameTableScreenState extends State<GameTableScreen> {
     );
   }
 }
+
+/// Translation key for the Main Menu toast after `table_closed` mid-match:
+/// a deliberate close/leave by the host must not read as a disconnect.
+@visibleForTesting
+String tableClosedToastKey(String? reason) => switch (reason) {
+  'host_closed' || 'host_left' => 'main_menu.table_closed_notice',
+  _ => 'pause.host_closed_toast',
+};

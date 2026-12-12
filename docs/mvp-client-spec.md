@@ -115,7 +115,7 @@ This document is the authoritative functional and architectural specification fo
       * ⚫ **`#64748B` Offline** — disabled (`onTap: null`, muted row styling).
   * **Footer Actions:**
     * **`Start Game`** — enabled ONLY when `seatedPlayers.length >= 2` (2 to 4 players). Calls `POST /tables/:tableId/start`.
-    * **`Close Table`** — calls `POST /tables/:tableId/close`, returning everyone to `/menu`.
+    * **`Close Table`** — calls `POST /tables/:tableId/close`, returning everyone to `/menu` (guests see the toast `"Table was closed by the host."`; the `"Host disconnected — table closed"` toast is reserved for a host who dropped).
 * **Guest View — Waiting in Lobby Modal:**
   * Displays current seated players (`Guest_XXXX`, Host badge on seat 0) and status message `"Waiting for host to start the game..."`.
   * Displays **`Leave Table`** button (`POST /tables/:tableId/leave`) to return to `/menu` (`online`).
