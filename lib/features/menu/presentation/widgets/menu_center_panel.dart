@@ -127,12 +127,20 @@ class _PrimaryMenuButtonsPanel extends StatelessWidget {
     return BlocSelector<
       MenuBloc,
       MenuState,
-      ({bool canCreateTable, bool isBusy, bool hasReconnectableMatch})
+      ({
+        bool canCreateTable,
+        bool isBusy,
+        bool hasReconnectableMatch,
+        bool hasOpenTable,
+        bool canReturnToTable,
+      })
     >(
       selector: (state) => (
         canCreateTable: state.canCreateTable,
         isBusy: state.status == MenuStatus.busy,
         hasReconnectableMatch: state.hasReconnectableMatch,
+        hasOpenTable: state.hasOpenTable,
+        canReturnToTable: state.canReturnToTable,
       ),
       builder: (context, slice) {
         return PixelPanel(
@@ -142,20 +150,35 @@ class _PrimaryMenuButtonsPanel extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              PixelButton(
-                semanticsId: 'menu_create_table_button',
-                label: 'main_menu.create_table'.tr(),
-                variant: PixelButtonVariant.primary,
-                expand: true,
-                height: buttonHeight,
-                fontSize: buttonFontSize,
-                isLoading: slice.isBusy && !slice.hasReconnectableMatch,
-                onPressed: slice.canCreateTable
-                    ? () => context.read<MenuBloc>().add(
-                        const CreateTableRequested(),
-                      )
-                    : null,
-              ),
+              if (slice.hasOpenTable)
+                PixelButton(
+                  semanticsId: 'menu_return_to_table_button',
+                  label: 'main_menu.return_to_table'.tr(),
+                  variant: PixelButtonVariant.primary,
+                  expand: true,
+                  height: buttonHeight,
+                  fontSize: buttonFontSize,
+                  onPressed: slice.canReturnToTable
+                      ? () => context.read<MenuBloc>().add(
+                          const ReturnToTableRequested(),
+                        )
+                      : null,
+                )
+              else
+                PixelButton(
+                  semanticsId: 'menu_create_table_button',
+                  label: 'main_menu.create_table'.tr(),
+                  variant: PixelButtonVariant.primary,
+                  expand: true,
+                  height: buttonHeight,
+                  fontSize: buttonFontSize,
+                  isLoading: slice.isBusy && !slice.hasReconnectableMatch,
+                  onPressed: slice.canCreateTable
+                      ? () => context.read<MenuBloc>().add(
+                          const CreateTableRequested(),
+                        )
+                      : null,
+                ),
               const SizedBox(height: AppSpacing.md),
               PixelButton(
                 semanticsId: 'menu_options_button',

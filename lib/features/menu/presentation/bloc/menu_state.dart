@@ -7,7 +7,7 @@ import 'package:street_bridge/features/menu/domain/entities/menu_connection_stat
 part 'menu_state.freezed.dart';
 
 /// Lifecycle states for the Main Menu screen managed by `MenuBloc`.
-enum MenuStatus { initial, ready, busy, signedOut }
+enum MenuStatus { initial, ready, busy, exited }
 
 /// Single immutable state class emitted by `MenuBloc`.
 @freezed
@@ -32,10 +32,21 @@ abstract class MenuState with _$MenuState {
   /// True when an active or paused match can be resumed from the Main Menu.
   bool get hasReconnectableMatch => activeMatch?.canReconnect ?? false;
 
+  /// True when the guest is still seated at an open table (e.g. after a cold
+  /// relaunch of the same persistent identity) without a reconnectable match.
+  bool get hasOpenTable => activeTable != null && !hasReconnectableMatch;
+
   /// `Create Table` is enabled only when idle, online/connecting, and not
-  /// holding a reconnectable match.
+  /// already seated at a table or holding a reconnectable match.
   bool get canCreateTable =>
       status == MenuStatus.ready &&
       connectionStatus != MenuConnectionStatus.offline &&
+      activeTable == null &&
       !hasReconnectableMatch;
+
+  /// `Return to Table` replaces `Create Table` while [hasOpenTable].
+  bool get canReturnToTable =>
+      status == MenuStatus.ready &&
+      connectionStatus != MenuConnectionStatus.offline &&
+      hasOpenTable;
 }

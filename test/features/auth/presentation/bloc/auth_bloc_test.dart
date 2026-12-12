@@ -7,20 +7,21 @@ import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
-import 'package:street_bridge/features/auth/domain/usecases/ensure_fresh_guest_session_use_case.dart';
-import 'package:street_bridge/features/auth/domain/usecases/sign_out_guest_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/ensure_guest_session_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/get_cached_guest_profile_use_case.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_state.dart';
 
-class _MockEnsureFreshGuestSessionUseCase extends Mock
-    implements EnsureFreshGuestSessionUseCase;
+class _MockEnsureGuestSessionUseCase extends Mock
+    implements EnsureGuestSessionUseCase;
 
-class _MockSignOutGuestUseCase extends Mock implements SignOutGuestUseCase;
+class _MockGetCachedGuestProfileUseCase extends Mock
+    implements GetCachedGuestProfileUseCase;
 
 void main() {
-  late _MockEnsureFreshGuestSessionUseCase ensureFreshGuestSession;
-  late _MockSignOutGuestUseCase signOutGuest;
+  late _MockEnsureGuestSessionUseCase ensureGuestSession;
+  late _MockGetCachedGuestProfileUseCase getCachedProfile;
 
   final profile = GuestProfile(
     userId: 'uid-7777',
@@ -34,17 +35,20 @@ void main() {
   });
 
   setUp(() {
-    ensureFreshGuestSession = _MockEnsureFreshGuestSessionUseCase();
-    signOutGuest = _MockSignOutGuestUseCase();
+    ensureGuestSession = _MockEnsureGuestSessionUseCase();
+    getCachedProfile = _MockGetCachedGuestProfileUseCase();
+    when(() => getCachedProfile(any())).thenReturn(const Right(null));
   });
+
+  AuthBloc buildBloc() => AuthBloc(ensureGuestSession, getCachedProfile);
 
   group('AuthBloc', () {
     blocTest<AuthBloc, AuthState>(
       'should emit loading then authenticated when BootstrapSessionRequested succeeds',
       build: () {
-        when(() => ensureFreshGuestSession(any()))
+        when(() => ensureGuestSession(any()))
             .thenAnswer((_) async => Right(profile));
-        return AuthBloc(ensureFreshGuestSession, signOutGuest);
+        return buildBloc();
       },
       act: (bloc) => bloc.add(const BootstrapSessionRequested()),
       expect: () => [
@@ -54,17 +58,36 @@ void main() {
     );
 
     blocTest<AuthBloc, AuthState>(
+      'should expose the cached profile while loading, then the authoritative one',
+      build: () {
+        final cached = profile.copyWith(displayName: 'Guest_OLD');
+        when(() => getCachedProfile(any())).thenReturn(Right(cached));
+        when(() => ensureGuestSession(any()))
+            .thenAnswer((_) async => Right(profile));
+        return buildBloc();
+      },
+      act: (bloc) => bloc.add(const BootstrapSessionRequested()),
+      expect: () => [
+        AuthState(
+          status: AuthStatus.loading,
+          profile: profile.copyWith(displayName: 'Guest_OLD'),
+        ),
+        AuthState(status: AuthStatus.authenticated, profile: profile),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
       'should clear stale failure before loading and emit authenticated on retry',
       build: () {
         var calls = 0;
-        when(() => ensureFreshGuestSession(any())).thenAnswer((_) async {
+        when(() => ensureGuestSession(any())).thenAnswer((_) async {
           calls += 1;
           if (calls == 1) {
             return const Left(NetworkFailure('No internet'));
           }
           return Right(profile);
         });
-        return AuthBloc(ensureFreshGuestSession, signOutGuest);
+        return buildBloc();
       },
       act: (bloc) async {
         bloc.add(const BootstrapSessionRequested());
@@ -86,14 +109,14 @@ void main() {
       'should drop duplicate BootstrapSessionRequested while in flight (droppable)',
       build: () {
         final completer = Completer<Either<Failure, GuestProfile>>();
-        when(() => ensureFreshGuestSession(any())).thenAnswer((_) {
+        when(() => ensureGuestSession(any())).thenAnswer((_) {
           Future<void>.delayed(
             const Duration(milliseconds: 20),
             () => completer.complete(Right(profile)),
           );
           return completer.future;
         });
-        return AuthBloc(ensureFreshGuestSession, signOutGuest);
+        return buildBloc();
       },
       act: (bloc) {
         bloc
@@ -106,23 +129,8 @@ void main() {
         AuthState(status: AuthStatus.authenticated, profile: profile),
       ],
       verify: (_) {
-        verify(() => ensureFreshGuestSession(any())).called(1);
+        verify(() => ensureGuestSession(any())).called(1);
       },
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'should reset state to initial when ExitAppRequested succeeds',
-      build: () {
-        when(() => signOutGuest(any()))
-            .thenAnswer((_) async => const Right(unit));
-        return AuthBloc(ensureFreshGuestSession, signOutGuest);
-      },
-      seed: () => AuthState(status: AuthStatus.authenticated, profile: profile),
-      act: (bloc) => bloc.add(const ExitAppRequested()),
-      expect: () => [
-        AuthState(status: AuthStatus.loading, profile: profile),
-        const AuthState(),
-      ],
     );
   });
 }

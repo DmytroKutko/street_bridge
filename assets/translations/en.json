@@ -29,19 +29,21 @@
   },
   "splash": {
     "connecting_session": "Connecting guest session...",
+    "welcome_back": "Welcome back, {name}",
     "provisioning_profile": "Assigning guest profile...",
     "joining_network": "Joining Midnight Club...",
     "error_title": "Connection Failed"
   },
   "main_menu": {
     "create_table": "Create Table",
+    "return_to_table": "Return to Table",
     "options": "Options",
     "exit": "Exit",
     "history": "History",
     "reconnect": "Reconnect",
     "leave_match": "Leave Match",
     "paused_banner": "Match in progress — paused",
-    "web_exit_notice": "Guest session signed out. Refresh the tab to start a fresh guest session.",
+    "web_exit_notice": "Disconnected. Refresh the tab to continue as the same guest.",
     "table_closed_notice": "Table was closed by the host.",
     "host_disconnected_notice": "Host disconnected — table closed."
   },

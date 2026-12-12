@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/audio/audio_service.dart';
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
@@ -6,12 +7,17 @@ import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/supabase_edge_client.dart';
 import 'package:street_bridge/features/auth/data/dtos/guest_profile_dto.dart';
 
-/// Thin remote I/O wrapper orchestrating anonymous sign-in, profile ensure,
-/// global Realtime registration, and SFX preload.
+/// Thin remote I/O wrapper orchestrating persistent anonymous sign-in, profile
+/// ensure, global Realtime registration, and SFX preload.
 abstract interface class AuthRemoteDataSource {
-  Future<GuestProfileDto> ensureFreshGuestSession();
+  /// UID of the anonymous Firebase user persisted on this device, if already
+  /// restored by the SDK.
+  String? get currentUid;
 
-  Future<void> signOut();
+  Future<GuestProfileDto> ensureGuestSession();
+
+  /// Untracks global Realtime presence while keeping the Firebase identity.
+  Future<void> disconnectGuestSession();
 }
 
 @LazySingleton(as: AuthRemoteDataSource)
@@ -31,15 +37,30 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final AudioService _audioService;
 
   @override
-  Future<GuestProfileDto> ensureFreshGuestSession() async {
+  String? get currentUid => _authService.currentUid;
+
+  @override
+  Future<GuestProfileDto> ensureGuestSession() async {
     final AnonymousSession session;
     try {
-      session = await _authService.signInFreshAnonymous();
+      session = await _authService.ensureSignedIn();
     } on AppException {
       rethrow;
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'network-request-failed') {
+        throw NetworkException(
+          'No connection while restoring the guest session.',
+          cause: error,
+        );
+      }
+      throw AuthException(
+        'Failed to restore anonymous guest session.',
+        code: 'UNAUTHORIZED',
+        cause: error,
+      );
     } on Object catch (error) {
       throw AuthException(
-        'Failed to start fresh anonymous session.',
+        'Failed to restore anonymous guest session.',
         code: 'UNAUTHORIZED',
         cause: error,
       );
@@ -83,18 +104,7 @@ final class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> signOut() async {
-    await _realtimeService.disconnectGlobalSession();
-    try {
-      await _authService.signOut();
-    } on AppException {
-      rethrow;
-    } on Object catch (error) {
-      throw AuthException(
-        'Failed to sign out anonymous guest session.',
-        code: 'UNAUTHORIZED',
-        cause: error,
-      );
-    }
+  Future<void> disconnectGuestSession() {
+    return _realtimeService.disconnectGlobalSession();
   }
 }

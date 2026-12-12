@@ -24,16 +24,20 @@ import 'package:street_bridge/core/network/supabase_edge_client.dart' as _i486;
 import 'package:street_bridge/core/storage/reactive_preferences.dart' as _i698;
 import 'package:street_bridge/core/storage/secure_storage_service.dart'
     as _i583;
+import 'package:street_bridge/features/auth/data/datasources/auth_local_data_source.dart'
+    as _i921;
 import 'package:street_bridge/features/auth/data/datasources/auth_remote_data_source.dart'
     as _i339;
 import 'package:street_bridge/features/auth/data/repositories/auth_repository_impl.dart'
     as _i52;
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart'
     as _i431;
-import 'package:street_bridge/features/auth/domain/usecases/ensure_fresh_guest_session_use_case.dart'
-    as _i1065;
-import 'package:street_bridge/features/auth/domain/usecases/sign_out_guest_use_case.dart'
-    as _i190;
+import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart'
+    as _i395;
+import 'package:street_bridge/features/auth/domain/usecases/ensure_guest_session_use_case.dart'
+    as _i147;
+import 'package:street_bridge/features/auth/domain/usecases/get_cached_guest_profile_use_case.dart'
+    as _i50;
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart'
     as _i194;
 import 'package:street_bridge/features/game/data/datasources/game_remote_data_source.dart'
@@ -187,6 +191,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i458.ComputeDraftTurnUseCase>(
       () => const _i458.ComputeDraftTurnUseCaseImpl(),
     );
+    gh.lazySingleton<_i921.AuthLocalDataSource>(
+      () => _i921.AuthLocalDataSourceImpl(gh<_i698.ReactivePreferences>()),
+    );
     gh.lazySingleton<_i339.AuthRemoteDataSource>(
       () => _i339.AuthRemoteDataSourceImpl(
         gh<_i543.AnonymousAuthService>(),
@@ -214,6 +221,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i423.AbortMatchUseCase>(
       () => _i423.AbortMatchUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.lazySingleton<_i431.AuthRepository>(
+      () => _i52.AuthRepositoryImpl(
+        gh<_i339.AuthRemoteDataSource>(),
+        gh<_i921.AuthLocalDataSource>(),
+        gh<_i207.Talker>(),
+      ),
+    );
     gh.lazySingleton<_i289.GetMatchStateUseCase>(
       () => _i289.GetMatchStateUseCaseImpl(gh<_i955.GameRepository>()),
     );
@@ -236,6 +250,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i668.PlayTurnUseCase>(
       () => _i668.PlayTurnUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.lazySingleton<_i50.GetCachedGuestProfileUseCase>(
+      () => _i50.GetCachedGuestProfileUseCaseImpl(gh<_i431.AuthRepository>()),
+    );
     gh.lazySingleton<_i705.SetSfxEnabledUseCase>(
       () => _i705.SetSfxEnabledUseCaseImpl(gh<_i261.SettingsRepository>()),
     );
@@ -248,17 +265,17 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i631.WatchSettingsUseCase>(
       () => _i631.WatchSettingsUseCaseImpl(gh<_i261.SettingsRepository>()),
     );
+    gh.lazySingleton<_i395.DisconnectGuestSessionUseCase>(
+      () => _i395.DisconnectGuestSessionUseCaseImpl(gh<_i431.AuthRepository>()),
+    );
     gh.lazySingleton<_i242.CloseTableUseCase>(
       () => _i242.CloseTableUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
+    gh.lazySingleton<_i147.EnsureGuestSessionUseCase>(
+      () => _i147.EnsureGuestSessionUseCaseImpl(gh<_i431.AuthRepository>()),
+    );
     gh.lazySingleton<_i589.GetMatchHistoryUseCase>(
       () => _i589.GetMatchHistoryUseCaseImpl(gh<_i482.HistoryRepository>()),
-    );
-    gh.lazySingleton<_i431.AuthRepository>(
-      () => _i52.AuthRepositoryImpl(
-        gh<_i339.AuthRemoteDataSource>(),
-        gh<_i207.Talker>(),
-      ),
     );
     gh.lazySingleton<_i559.WatchGameRealtimeUseCase>(
       () => _i559.WatchGameRealtimeUseCaseImpl(gh<_i955.GameRepository>()),
@@ -292,6 +309,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i42.AudioService>(),
       ),
     );
+    gh.factory<_i194.AuthBloc>(
+      () => _i194.AuthBloc(
+        gh<_i147.EnsureGuestSessionUseCase>(),
+        gh<_i50.GetCachedGuestProfileUseCase>(),
+      ),
+    );
     gh.lazySingleton<_i480.LeaveTableUseCase>(
       () => _i480.LeaveTableUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
@@ -319,9 +342,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i361.InvitePlayerUseCase>(
       () => _i361.InvitePlayerUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
-    gh.lazySingleton<_i190.SignOutGuestUseCase>(
-      () => _i190.SignOutGuestUseCaseImpl(gh<_i431.AuthRepository>()),
-    );
     gh.lazySingleton<_i678.PlayAgainUseCase>(
       () => _i678.PlayAgainUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
@@ -337,10 +357,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i208.HistoryBloc>(
       () => _i208.HistoryBloc(gh<_i589.GetMatchHistoryUseCase>()),
     );
-    gh.lazySingleton<_i1065.EnsureFreshGuestSessionUseCase>(
-      () =>
-          _i1065.EnsureFreshGuestSessionUseCaseImpl(gh<_i431.AuthRepository>()),
-    );
     gh.factory<_i396.MenuBloc>(
       () => _i396.MenuBloc(
         gh<_i431.AuthRepository>(),
@@ -352,7 +368,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i959.ResumePausedMatchUseCase>(),
         gh<_i480.LeaveTableUseCase>(),
         gh<_i516.RespondInviteUseCase>(),
-        gh<_i190.SignOutGuestUseCase>(),
+        gh<_i395.DisconnectGuestSessionUseCase>(),
         gh<_i42.AudioService>(),
       ),
     );
@@ -369,12 +385,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i480.LeaveTableUseCase>(),
         gh<_i242.CloseTableUseCase>(),
         gh<_i42.AudioService>(),
-      ),
-    );
-    gh.factory<_i194.AuthBloc>(
-      () => _i194.AuthBloc(
-        gh<_i1065.EnsureFreshGuestSessionUseCase>(),
-        gh<_i190.SignOutGuestUseCase>(),
       ),
     );
     return this;

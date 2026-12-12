@@ -2,33 +2,40 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
-import 'package:street_bridge/features/auth/domain/usecases/ensure_fresh_guest_session_use_case.dart';
-import 'package:street_bridge/features/auth/domain/usecases/sign_out_guest_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/ensure_guest_session_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/get_cached_guest_profile_use_case.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_state.dart';
 
-/// Orchestrates cold-start anonymous guest bootstrap and exit sign-out.
+/// Orchestrates the cold-start restore of the persistent anonymous guest.
 @injectable
 final class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc(this._ensureFreshGuestSession, this._signOutGuest)
+  AuthBloc(this._ensureGuestSession, this._getCachedGuestProfile)
     : super(const AuthState()) {
     on<BootstrapSessionRequested>(
       _onBootstrapSessionRequested,
       transformer: droppable(),
     );
-    on<ExitAppRequested>(_onExitAppRequested, transformer: droppable());
   }
 
-  final EnsureFreshGuestSessionUseCase _ensureFreshGuestSession;
-  final SignOutGuestUseCase _signOutGuest;
+  final EnsureGuestSessionUseCase _ensureGuestSession;
+  final GetCachedGuestProfileUseCase _getCachedGuestProfile;
 
   Future<void> _onBootstrapSessionRequested(
     BootstrapSessionRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(state.copyWith(status: AuthStatus.loading, failure: null));
+    final cached = _getCachedGuestProfile(const NoParams())
+        .getOrElse((_) => null);
+    emit(
+      state.copyWith(
+        status: AuthStatus.loading,
+        profile: state.profile ?? cached,
+        failure: null,
+      ),
+    );
 
-    final result = await _ensureFreshGuestSession(const NoParams());
+    final result = await _ensureGuestSession(const NoParams());
     result.fold(
       (failure) =>
           emit(state.copyWith(status: AuthStatus.failure, failure: failure)),
@@ -39,25 +46,6 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
           failure: null,
         ),
       ),
-    );
-  }
-
-  Future<void> _onExitAppRequested(
-    ExitAppRequested event,
-    Emitter<AuthState> emit,
-  ) async {
-    emit(state.copyWith(status: AuthStatus.loading, failure: null));
-
-    final result = await _signOutGuest(const NoParams());
-    result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: AuthStatus.failure,
-          profile: null,
-          failure: failure,
-        ),
-      ),
-      (_) => emit(const AuthState()),
     );
   }
 }

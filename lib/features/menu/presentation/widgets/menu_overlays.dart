@@ -64,7 +64,7 @@ class MenuOverlays extends StatelessWidget {
           },
         ),
         BlocSelector<MenuBloc, MenuState, bool>(
-          selector: (state) => kIsWeb && state.status == MenuStatus.signedOut,
+          selector: (state) => kIsWeb && state.status == MenuStatus.exited,
           builder: (context, showWebNotice) {
             if (!showWebNotice) {
               return const SizedBox.shrink();

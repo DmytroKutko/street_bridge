@@ -38,9 +38,16 @@ abstract final class PreferenceKeys {
     defaultValue: '[]',
   );
 
+  /// JSON snapshot of the last `POST /profiles/ensure` guest profile.
+  static const PreferenceKey<String> guestProfileCache = PreferenceKey<String>(
+    name: 'auth_cached_guest_profile_json',
+    defaultValue: '',
+  );
+
   static final Set<String> allowList = {
     sfxEnabled.name,
     themeMode.name,
     webHistoryCache.name,
+    guestProfileCache.name,
   };
 }

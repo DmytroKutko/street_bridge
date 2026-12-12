@@ -65,7 +65,7 @@ class MenuTopHudBar extends StatelessWidget {
           BlocSelector<MenuBloc, MenuState, bool>(
             selector: (state) =>
                 state.status == MenuStatus.busy ||
-                state.status == MenuStatus.signedOut,
+                state.status == MenuStatus.exited,
             builder: (context, isDisabled) {
               return _ExitHudButton(
                 compact: isPhone,

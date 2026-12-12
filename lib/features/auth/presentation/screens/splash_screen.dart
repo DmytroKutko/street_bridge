@@ -15,7 +15,7 @@ import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_state.dart';
 import 'package:street_bridge/gen/assets.gen.dart';
 
-/// Cold-start Midnight Club splash screen bootstrapping the anonymous session.
+/// Cold-start Midnight Club splash screen restoring the persistent guest.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -42,7 +42,8 @@ class SplashScreen extends StatelessWidget {
                     BlocBuilder<AuthBloc, AuthState>(
                       buildWhen: (previous, current) =>
                           previous.status != current.status ||
-                          previous.failure != current.failure,
+                          previous.failure != current.failure ||
+                          previous.profile != current.profile,
                       builder: (context, state) {
                         if (state.status == AuthStatus.failure) {
                           return _SplashErrorCard(
@@ -52,7 +53,9 @@ class SplashScreen extends StatelessWidget {
                             ),
                           );
                         }
-                        return const _SplashLoadingStatus();
+                        return _SplashLoadingStatus(
+                          displayName: state.profile?.displayName,
+                        );
                       },
                     ),
                   ],
@@ -84,7 +87,10 @@ class _SplashLogo extends StatelessWidget {
 }
 
 class _SplashLoadingStatus extends StatelessWidget {
-  const _SplashLoadingStatus();
+  const _SplashLoadingStatus({this.displayName});
+
+  /// Cached nickname of the returning guest, shown before the session resolves.
+  final String? displayName;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +106,17 @@ class _SplashLoadingStatus extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
+        if (displayName case final name? when name.isNotEmpty) ...[
+          Text(
+            'splash.welcome_back'.tr(namedArgs: {'name': name}),
+            textAlign: TextAlign.center,
+            style: AppTypography.gameStatus(
+              fontSize: 17,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
         Text(
           'splash.connecting_session'.tr(),
           textAlign: TextAlign.center,

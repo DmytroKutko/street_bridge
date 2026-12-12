@@ -8,13 +8,8 @@ sealed class AuthEvent extends Equatable {
   List<Object?> get props => const [];
 }
 
-/// Triggers cold-start anonymous authentication, profile ensure, and global
-/// Realtime connection.
+/// Restores the persistent anonymous guest, ensures its profile, and connects
+/// global Realtime.
 final class BootstrapSessionRequested extends AuthEvent {
   const BootstrapSessionRequested();
-}
-
-/// Signs out the active anonymous guest and disconnects global Realtime presence.
-final class ExitAppRequested extends AuthEvent {
-  const ExitAppRequested();
 }

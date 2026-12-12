@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/audio/audio_service.dart';
@@ -37,11 +38,10 @@ void main() {
   });
 
   group('AuthRemoteDataSourceImpl', () {
-    test('should sign in fresh, ensure profile, connect global Realtime, and preload SFX', () async {
-      when(() => authService.signInFreshAnonymous()).thenAnswer(
+    test('should restore the persistent guest, ensure profile, connect global Realtime, and preload SFX', () async {
+      when(() => authService.ensureSignedIn()).thenAnswer(
         (_) async => const AnonymousSession(
           uid: 'uid-4821',
-          displayName: '',
           isAnonymous: true,
           isPlatformSupported: true,
         ),
@@ -66,14 +66,14 @@ void main() {
       ).thenAnswer((_) async {});
       when(() => audioService.preloadAll()).thenAnswer((_) async {});
 
-      final dto = await dataSource.ensureFreshGuestSession();
+      final dto = await dataSource.ensureGuestSession();
 
       expect(dto.userId, 'uid-4821');
       expect(dto.guestCode, '4821');
       expect(dto.displayName, 'Guest_4821');
 
       verifyInOrder([
-        () => authService.signInFreshAnonymous(),
+        () => authService.ensureSignedIn(),
         () => edgeClient.post('/profiles/ensure'),
         () => realtimeService.connectGlobalSession(
           userId: 'uid-4821',
@@ -86,11 +86,11 @@ void main() {
 
     test('should throw AuthException with UNSUPPORTED_PLATFORM when platform is unsupported', () async {
       when(
-        () => authService.signInFreshAnonymous(),
+        () => authService.ensureSignedIn(),
       ).thenAnswer((_) async => const AnonymousSession.unsupportedPlatform());
 
       await expectLater(
-        dataSource.ensureFreshGuestSession,
+        dataSource.ensureGuestSession,
         throwsA(
           isA<AuthException>().having(
             (error) => error.code,
@@ -102,19 +102,52 @@ void main() {
       verifyNever(() => edgeClient.post(any()));
     });
 
+    test('should map a Firebase network error to NetworkException', () async {
+      when(() => authService.ensureSignedIn())
+          .thenThrow(FirebaseAuthException(code: 'network-request-failed'));
+
+      await expectLater(
+        dataSource.ensureGuestSession,
+        throwsA(isA<NetworkException>()),
+      );
+      verifyNever(() => edgeClient.post(any()));
+    });
+
     test(
-      'should disconnect global Realtime before signing out anonymous user',
+      'should map other sign-in errors to UNAUTHORIZED AuthException',
+      () async {
+        when(() => authService.ensureSignedIn())
+            .thenThrow(FirebaseAuthException(code: 'operation-not-allowed'));
+
+        await expectLater(
+          dataSource.ensureGuestSession,
+          throwsA(
+            isA<AuthException>().having(
+              (error) => error.code,
+              'code',
+              'UNAUTHORIZED',
+            ),
+          ),
+        );
+      },
+    );
+
+    test('should expose the persisted Firebase UID', () {
+      when(() => authService.currentUid).thenReturn('uid-4821');
+
+      expect(dataSource.currentUid, 'uid-4821');
+    });
+
+    test(
+      'should only disconnect global Realtime on disconnect (identity kept)',
       () async {
         when(() => realtimeService.disconnectGlobalSession())
             .thenAnswer((_) async {});
-        when(() => authService.signOut()).thenAnswer((_) async {});
 
-        await dataSource.signOut();
+        await dataSource.disconnectGuestSession();
 
-        verifyInOrder([
-          () => realtimeService.disconnectGlobalSession(),
-          () => authService.signOut(),
-        ]);
+        verify(() => realtimeService.disconnectGlobalSession()).called(1);
+        verifyNoMoreInteractions(authService);
       },
     );
   });
