@@ -93,3 +93,12 @@ Set<String> parseTablePresentUserIds(List<SinglePresenceState> rawStates) {
   }
   return present;
 }
+
+/// Synthetic `table:<id>` event emitted locally (never by the server) when the
+/// table channel is subscribed again after a drop or app suspension, so the
+/// game can resync state it may have missed while disconnected.
+const String kTableChannelRejoinedEvent = 'realtime_channel_rejoined';
+
+/// Synthetic `table:<id>` event emitted locally when Realtime RLS refuses the
+/// table channel, i.e. the server no longer considers us seated.
+const String kTableChannelAccessDeniedEvent = 'realtime_channel_access_denied';

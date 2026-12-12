@@ -11,8 +11,11 @@ import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/config/firebase_config.dart';
 import 'package:street_bridge/core/di/injection.dart';
+import 'package:street_bridge/core/lifecycle/app_lifecycle_service.dart';
 import 'package:street_bridge/core/logging/app_logger.dart';
 import 'package:street_bridge/core/logging/frame_timing_monitor.dart';
+import 'package:street_bridge/core/network/realtime_connection_service.dart';
+import 'package:street_bridge/core/network/realtime_lifecycle_binder.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
 import 'package:street_bridge/core/storage/reactive_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -64,6 +67,17 @@ Future<void> bootstrap(AppFlavor flavor) async {
     analyticsEnabled: analyticsEnabled,
     supabaseClient: supabaseClient,
   );
+
+  if (shouldSuspendRealtimeInBackground(
+    isWeb: kIsWeb,
+    platform: defaultTargetPlatform,
+  )) {
+    RealtimeLifecycleBinder(
+      FlutterAppLifecycleService(),
+      getIt<RealtimeConnectionService>(),
+      talker,
+    ).start();
+  }
 
   runApp(
     EasyLocalization(

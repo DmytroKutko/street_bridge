@@ -6,6 +6,8 @@ import 'package:street_bridge/core/network/realtime_token_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+part 'supabase_realtime_channel_helpers.dart';
+
 /// Supabase Realtime implementation of [RealtimeConnectionService] using
 /// private channels authorized by `realtime.messages` RLS.
 final class SupabaseRealtimeConnectionService
@@ -55,6 +57,16 @@ final class SupabaseRealtimeConnectionService
 
   String? _activeTableId;
   String? _activeHandTopic;
+
+  /// Parameters of the current table join, kept to rejoin after [suspend].
+  _TableJoin? _tableJoin;
+
+  /// Set when the table channel dropped (or we suspended) so the next
+  /// successful subscribe tells the game to resync.
+  bool _tableNeedsResync = false;
+
+  /// What to restore in [resumeAfterSuspend]; `null` when not suspended.
+  _SuspendedSession? _suspended;
   String? _userId;
   String? _guestCode;
   String? _displayName;
@@ -203,6 +215,12 @@ final class SupabaseRealtimeConnectionService
     if (_activeTableId == tableId && _tableChannel != null) return;
     await leaveTableChannel();
     _activeTableId = tableId;
+    _tableJoin = (
+      tableId: tableId,
+      userId: userId,
+      displayName: displayName,
+      seatIndex: seatIndex,
+    );
     await _authRefresher.refreshNow();
 
     final channel = client.channel(
@@ -223,6 +241,8 @@ final class SupabaseRealtimeConnectionService
       )
       ..subscribe((status, [error]) {
         _logChannelStatus('table', status, error);
+        // Callbacks of a channel we already replaced or left are stale.
+        if (!identical(channel, _tableChannel)) return;
         if (status == RealtimeSubscribeStatus.subscribed) {
           unawaited(
             channel.track(<String, dynamic>{
@@ -232,28 +252,19 @@ final class SupabaseRealtimeConnectionService
               'joined_at': DateTime.now().toUtc().toIso8601String(),
             }),
           );
+          if (_tableNeedsResync) {
+            _tableNeedsResync = false;
+            _emitSyntheticTableEvent(kTableChannelRejoinedEvent);
+          }
+        } else if (_isAccessDenied(error)) {
+          // RLS refused the topic: we are no longer seated. Stop the
+          // client's endless rejoin attempts and let the game resync.
+          _emitSyntheticTableEvent(kTableChannelAccessDeniedEvent);
+          unawaited(leaveTableChannel());
+        } else {
+          _tableNeedsResync = true;
         }
       });
-  }
-
-  Set<String> _uids(List<Presence> presences, String fallbackKey) => presences
-      .map((p) => p.payload['user_id'] as String? ?? fallbackKey)
-      .where((id) => id.isNotEmpty)
-      .toSet();
-
-  void _emitTablePresence(
-    RealtimeChannel channel, {
-    Set<String> joined = const <String>{},
-    Set<String> left = const <String>{},
-  }) {
-    if (_tablePresenceCtrl.isClosed) return;
-    _tablePresenceCtrl.add(
-      TablePresenceSnapshot(
-        presentUserIds: parseTablePresentUserIds(channel.presenceState()),
-        joinedUserIds: joined,
-        leftUserIds: left,
-      ),
-    );
   }
 
   @override
@@ -261,6 +272,10 @@ final class SupabaseRealtimeConnectionService
     final channel = _tableChannel;
     _tableChannel = null;
     _activeTableId = null;
+    _tableJoin = null;
+    _tableNeedsResync = false;
+    // A hand channel only exists for a match at this table.
+    await leaveHandChannel();
     await _removeChannel(channel, untrack: true);
   }
 
@@ -281,9 +296,12 @@ final class SupabaseRealtimeConnectionService
     _bindBroadcastEvents(channel, const [
       'player_state_synced',
     ], _handEventsCtrl);
-    channel.subscribe(
-      (status, [error]) => _logChannelStatus('hand', status, error),
-    );
+    channel.subscribe((status, [error]) {
+      _logChannelStatus('hand', status, error);
+      if (identical(channel, _handChannel) && _isAccessDenied(error)) {
+        unawaited(leaveHandChannel());
+      }
+    });
   }
 
   @override
@@ -294,59 +312,45 @@ final class SupabaseRealtimeConnectionService
     await _removeChannel(channel);
   }
 
-  /// Logs channel lifecycle changes; topics with secrets are never logged.
-  void _logChannelStatus(
-    String scope,
-    RealtimeSubscribeStatus status,
-    Object? error,
-  ) {
-    // Server errors echo the topic, which for `hand:` contains the secret.
-    final detail = error == null
-        ? ''
-        : scope == 'hand'
-        ? ' err=<redacted>'
-        : ' err=$error';
-    final message = '[Realtime] $scope status=${status.name}$detail';
-    if (status == RealtimeSubscribeStatus.subscribed) {
-      _talker.debug(message);
-    } else {
-      _talker.warning(message);
-    }
+  @override
+  Future<void> suspend() async {
+    final userId = _userId;
+    if (_suspended != null || userId == null) return;
+    _suspended = (
+      userId: userId,
+      guestCode: _guestCode ?? '',
+      displayName: _displayName ?? '',
+      availability: _availability,
+      table: _tableJoin,
+      handTopic: _activeHandTopic,
+    );
+    await disconnectGlobalSession();
+    if (!_connectedCtrl.isClosed) _connectedCtrl.add(false);
   }
 
-  void _bindBroadcastEvents(
-    RealtimeChannel channel,
-    List<String> events,
-    StreamController<RealtimeEventMessage> controller,
-  ) {
-    for (final eventName in events) {
-      channel.onBroadcast(
-        event: eventName,
-        callback: (rawPayload) {
-          final unwrapped = unwrapBroadcastPayload(rawPayload);
-          _talker.debug('[Realtime] broadcast event=$eventName');
-          if (!controller.isClosed) {
-            controller.add(
-              RealtimeEventMessage(event: eventName, payload: unwrapped),
-            );
-          }
-        },
-      );
-    }
-  }
-
-  Future<void> _removeChannel(
-    RealtimeChannel? channel, {
-    bool untrack = false,
-  }) async {
-    final client = _client;
-    if (client == null || channel == null) return;
-    try {
-      if (untrack) await channel.untrack();
-      await client.removeChannel(channel);
-    } on Object {
-      // Ignore cleanup errors on already closed sockets.
-    }
+  @override
+  Future<void> resumeAfterSuspend() async {
+    final session = _suspended;
+    if (session == null) return;
+    _suspended = null;
+    await connectGlobalSession(
+      userId: session.userId,
+      guestCode: session.guestCode,
+      displayName: session.displayName,
+      availability: session.availability,
+    );
+    final table = session.table;
+    if (table == null) return;
+    await joinTableChannel(
+      tableId: table.tableId,
+      userId: table.userId,
+      displayName: table.displayName,
+      seatIndex: table.seatIndex,
+    );
+    // We may have missed moves, pauses or even removal while away.
+    _tableNeedsResync = true;
+    final handTopic = session.handTopic;
+    if (handTopic != null) await joinHandChannel(handTopic);
   }
 
   @override

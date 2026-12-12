@@ -102,6 +102,9 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
   final GameTimerCoordinator _timers;
   int _lastAppliedEventVersion = 0;
 
+  /// Last `GameStarted` request, replayed by `GameRetryRequested`.
+  GameStarted? _lastStart;
+
   DateTime get _serverNow =>
       _getServerNow(const NoParams()).getOrElse((_) => DateTime.now().toUtc());
 
@@ -126,6 +129,11 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     on<PauseTicked>(_onPauseTicked, transformer: sequential());
     on<AbortMatchRequested>(_onAbortMatch, transformer: droppable());
     on<ResumeMatchRequested>(_onResumeMatch, transformer: droppable());
+    on<GameRetryRequested>((_, _) {
+      final last = _lastStart;
+      if (last == null) return;
+      add(GameStarted(tableId: last.tableId, matchId: last.matchId));
+    });
     on<RoundSummaryDismissed>(
       (_, emit) => emit(state.copyWith(roundSummary: null)),
     );
