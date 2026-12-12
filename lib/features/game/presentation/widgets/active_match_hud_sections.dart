@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
@@ -46,6 +47,8 @@ class HudTopControlsRow extends StatelessWidget {
         PixelButton(
           semanticsId: 'game_leave_button',
           label: '',
+          semanticsLabel:
+              (isHost ? 'lobby.close_table' : 'common.actions.leave').tr(),
           height: 40,
           fontSize: 13,
           compact: true,

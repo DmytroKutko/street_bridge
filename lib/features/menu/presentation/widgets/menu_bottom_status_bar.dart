@@ -77,6 +77,7 @@ class _ConnectionStatusBadge extends StatelessWidget {
     return Semantics(
       identifier: 'menu_online_status',
       label: label,
+      excludeSemantics: true,
       child: Row(
         key: const ValueKey<String>('menu_online_status'),
         mainAxisSize: MainAxisSize.min,

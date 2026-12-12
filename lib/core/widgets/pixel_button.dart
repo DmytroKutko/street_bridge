@@ -14,6 +14,7 @@ class PixelButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.semanticsId,
+    this.semanticsLabel,
     this.variant = PixelButtonVariant.secondary,
     this.leading,
     this.height = 54,
@@ -27,6 +28,9 @@ class PixelButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final String? semanticsId;
+
+  /// Accessibility label override for icon-only buttons (defaults to [label]).
+  final String? semanticsLabel;
   final PixelButtonVariant variant;
   final Widget? leading;
   final double height;
@@ -186,7 +190,11 @@ class _PixelButtonState extends State<PixelButton> {
         identifier: widget.semanticsId,
         button: true,
         enabled: _enabled,
-        label: widget.label,
+        label: widget.semanticsLabel ?? widget.label,
+        onTap: _enabled ? widget.onPressed : null,
+        // One node per button: the inner Text/GestureDetector would otherwise
+        // repeat the label ("Exit Exit") in the UI tree and for screen readers.
+        excludeSemantics: true,
         child: KeyedSubtree(
           key: ValueKey<String>(widget.semanticsId!),
           child: content,

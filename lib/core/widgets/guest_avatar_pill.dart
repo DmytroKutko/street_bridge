@@ -27,6 +27,7 @@ class GuestAvatarPill extends StatelessWidget {
     return Semantics(
       identifier: semanticsId,
       label: displayName,
+      excludeSemantics: true,
       child: DecoratedBox(
         key: ValueKey<String>(semanticsId),
         decoration: const ShapeDecoration(

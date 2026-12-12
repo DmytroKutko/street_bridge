@@ -99,7 +99,9 @@ class _PickerSearchInput extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       identifier: 'lobby_search_digits_input',
-      textField: true,
+      // Container only: the inner TextField provides the editable node, so a
+      // second `textField` node here would surface as a disabled duplicate.
+      container: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppColors.bgRoomDeep,
