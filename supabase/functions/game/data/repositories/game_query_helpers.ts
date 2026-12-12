@@ -93,109 +93,74 @@ export async function loadTableLobby(
   );
 }
 
-/** Marks a paused match aborted and closes the table + removes all seated players. */
-export async function executeAbortAndCloseTable(
+/**
+ * Runs the row-locked `abort_paused_match` RPC so the match abort, table
+ * transition, seat removals and invite cancellation commit (or fail) together.
+ */
+async function abortPausedMatch(
+  client: SupabaseAdminClient,
+  params: {
+    readonly matchId: string;
+    readonly tableId: string;
+    readonly abortedReason: string;
+    readonly closeTable: boolean;
+    readonly removedUserIds: readonly string[];
+    readonly nowIso: string;
+  },
+): Promise<Result<boolean, BackendError>> {
+  const rpcRes = await client.rpc("abort_paused_match", {
+    p_match_id: params.matchId,
+    p_table_id: params.tableId,
+    p_aborted_reason: params.abortedReason,
+    p_close_table: params.closeTable,
+    p_removed_user_ids: [...params.removedUserIds],
+    p_now: params.nowIso,
+  });
+  if (rpcRes.error) {
+    return dbError("Failed to abort paused match.", rpcRes.error.message);
+  }
+  return ok(rpcRes.data === true);
+}
+
+/** Atomically aborts a paused match, closes the table and removes all seated players. */
+export function executeAbortAndCloseTable(
   client: SupabaseAdminClient,
   input: AbortMatchAndCloseTableInput,
 ): Promise<Result<boolean, BackendError>> {
-  const matchRes = await client
-    .from("matches")
-    .update({
-      status: "aborted",
-      aborted_reason: input.abortedReason,
-      finished_at: input.nowIso,
-      paused_at: null,
-      pause_expires_at: null,
-    })
-    .eq("id", input.matchId)
-    .eq("status", "paused")
-    .select("id")
-    .maybeSingle();
-
-  if (matchRes.error) {
-    return dbError("Failed to abort paused match.", matchRes.error.message);
-  }
-  if (!matchRes.data) {
-    return ok(false);
-  }
-
-  const [tableRes, playersRes, invitesRes] = await Promise.all([
-    client
-      .from("tables")
-      .update({ status: "closed" })
-      .eq("id", input.tableId),
-    client
-      .from("table_players")
-      .update({ left_at: input.nowIso })
-      .eq("table_id", input.tableId)
-      .is("left_at", null),
-    client
-      .from("table_invites")
-      .update({ status: "cancelled", responded_at: input.nowIso })
-      .eq("table_id", input.tableId)
-      .eq("status", "pending"),
-  ]);
-
-  if (tableRes.error || playersRes.error || invitesRes.error) {
-    return dbError(
-      "Failed to close table after match abort.",
-      tableRes.error?.message ?? playersRes.error?.message ??
-        invitesRes.error?.message ?? "Unknown error",
-    );
-  }
-  return ok(true);
+  return abortPausedMatch(client, {
+    matchId: input.matchId,
+    tableId: input.tableId,
+    abortedReason: input.abortedReason,
+    closeTable: true,
+    removedUserIds: [],
+    nowIso: input.nowIso,
+  });
 }
 
-/** Marks a paused match aborted, removes disconnected guests, and returns the waiting lobby. */
+/** Atomically aborts a paused match, removes disconnected guests, then reads the waiting lobby. */
 export async function executeAbortToLobby(
   client: SupabaseAdminClient,
   input: AbortMatchToLobbyInput,
 ): Promise<Result<TableLobby | null, BackendError>> {
-  const matchRes = await client
-    .from("matches")
-    .update({
-      status: "aborted",
-      aborted_reason: input.abortedReason,
-      finished_at: input.nowIso,
-      paused_at: null,
-      pause_expires_at: null,
-    })
-    .eq("id", input.matchId)
-    .eq("status", "paused")
-    .select("id")
-    .maybeSingle();
-
-  if (matchRes.error) {
-    return dbError("Failed to abort paused match.", matchRes.error.message);
-  }
-  if (!matchRes.data) {
-    return ok(null);
-  }
-
-  if (input.removedUserIds.length > 0) {
-    const removeRes = await client
-      .from("table_players")
-      .update({ left_at: input.nowIso })
-      .eq("table_id", input.tableId)
-      .is("left_at", null)
-      .in("user_id", [...input.removedUserIds]);
-    if (removeRes.error) {
-      return dbError(
-        "Failed to remove disconnected players from table.",
-        removeRes.error.message,
-      );
-    }
-  }
+  const abortRes = await abortPausedMatch(client, {
+    matchId: input.matchId,
+    tableId: input.tableId,
+    abortedReason: input.abortedReason,
+    closeTable: false,
+    removedUserIds: input.removedUserIds,
+    nowIso: input.nowIso,
+  });
+  if (!abortRes.ok) return abortRes;
+  if (!abortRes.value) return ok(null);
 
   const tableRes = await client
     .from("tables")
-    .update({ status: "waiting" })
-    .eq("id", input.tableId)
     .select("*")
+    .eq("id", input.tableId)
     .single();
   if (tableRes.error) {
     return dbError(
-      "Failed to transition table back to waiting.",
+      "Failed to load table after match abort.",
       tableRes.error.message,
     );
   }

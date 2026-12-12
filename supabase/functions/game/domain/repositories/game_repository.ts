@@ -45,13 +45,26 @@ export type CommitMoveOutcome =
     readonly currentStatus: MultiplayerMatchStatus | null;
   };
 
-/** Parameters for updating disconnect pause metadata on `public.matches`. */
-export interface UpdateMatchPauseInput {
+/**
+ * Parameters for the atomic `set_match_player_connection` RPC: marks one seated
+ * player disconnected (pausing the match) or reconnected (resuming once nobody
+ * is left disconnected) under a `matches` row lock.
+ */
+export interface SetPlayerConnectionInput {
   readonly matchId: string;
-  readonly status: "in_progress" | "paused";
-  readonly disconnectedUserIds: readonly string[];
-  readonly pausedAt: string | null;
-  readonly pauseExpiresAt: string | null;
+  readonly userId: string;
+  readonly connected: boolean;
+  /** Pause start used only when this call transitions `in_progress -> paused`. */
+  readonly nowIso: string;
+  readonly pauseTimeoutSeconds: number;
+}
+
+/** Outcome of an atomic connection change, used by UseCases to pick broadcasts. */
+export interface PlayerConnectionChange {
+  readonly previousStatus: MultiplayerMatchStatus;
+  /** Whether the user was listed in `disconnected_user_ids` before this call. */
+  readonly wasDisconnected: boolean;
+  readonly match: MatchRecord;
 }
 
 /** Parameters for aborting a paused match and closing the table (host disconnected). */
@@ -86,9 +99,10 @@ export interface GameRepository {
     input: CommitMoveInput,
   ): Promise<Result<CommitMoveOutcome, BackendError>>;
 
-  updateMatchPauseState(
-    input: UpdateMatchPauseInput,
-  ): Promise<Result<MatchRecord | null, BackendError>>;
+  /** Returns `null` when the match is no longer `in_progress` or `paused`. */
+  setPlayerConnection(
+    input: SetPlayerConnectionInput,
+  ): Promise<Result<PlayerConnectionChange | null, BackendError>>;
 
   abortMatchAndCloseTable(
     input: AbortMatchAndCloseTableInput,

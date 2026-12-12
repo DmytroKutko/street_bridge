@@ -211,6 +211,12 @@ final class LobbyRepositoryImpl implements LobbyRepository {
       await for (final event in _remoteDataSource.watchTableLobbyEvents(
         tableId,
       )) {
+        // The server already vacated our seat: drop the table channel and
+        // advertise `online` again, or other players keep seeing us as
+        // in a table (shown offline, not inviteable).
+        if (_removesSelf(event, userId)) {
+          await _safeLeaveChannelAndSetOnline();
+        }
         yield Right<Failure, LobbyRealtimeEvent>(event);
       }
     } on Object catch (error, stackTrace) {
@@ -218,6 +224,15 @@ final class LobbyRepositoryImpl implements LobbyRepository {
       yield Left<Failure, LobbyRealtimeEvent>(mapExceptionToFailure(error));
     }
   }
+
+  bool _removesSelf(LobbyRealtimeEvent event, String? userId) =>
+      switch (event) {
+        TableClosedEvent() => true,
+        PlayerKickedEvent(:final kickedUserId) => kickedUserId == userId,
+        LobbyMatchAbortedEvent(:final removedUserIds) =>
+          userId != null && removedUserIds.contains(userId),
+        _ => false,
+      };
 
   Future<Either<Failure, T>> _guard<T>(
     String operation,

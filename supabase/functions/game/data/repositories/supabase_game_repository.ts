@@ -14,7 +14,6 @@ import type { SupabaseAdminClient } from "../../../_shared/supabase/clients.ts";
 import type { Json } from "../../../_shared/supabase/database.types.ts";
 import type {
   MatchAggregate,
-  MatchRecord,
   RecordedMove,
 } from "../../domain/entities/match.ts";
 import type {
@@ -23,7 +22,8 @@ import type {
   CommitMoveInput,
   CommitMoveOutcome,
   GameRepository,
-  UpdateMatchPauseInput,
+  PlayerConnectionChange,
+  SetPlayerConnectionInput,
 } from "../../domain/repositories/game_repository.ts";
 import {
   mapActiveSeatedPlayers,
@@ -206,42 +206,49 @@ export class SupabaseGameRepository implements GameRepository {
     });
   }
 
-  async updateMatchPauseState(
-    input: UpdateMatchPauseInput,
-  ): Promise<Result<MatchRecord | null, BackendError>> {
-    const updateRes = await this.#client
-      .from("matches")
-      .update({
-        status: input.status,
-        disconnected_user_ids: [...input.disconnectedUserIds],
-        paused_at: input.pausedAt,
-        pause_expires_at: input.pauseExpiresAt,
-      })
-      .eq("id", input.matchId)
-      .in("status", ["in_progress", "paused"])
-      .select("*")
-      .maybeSingle();
-
-    if (updateRes.error) {
+  async setPlayerConnection(
+    input: SetPlayerConnectionInput,
+  ): Promise<Result<PlayerConnectionChange | null, BackendError>> {
+    // Row-locked array_append/array_remove in SQL so concurrent pause/resume
+    // calls from different players can never overwrite each other's entries.
+    const rpcRes = await this.#client.rpc("set_match_player_connection", {
+      p_match_id: input.matchId,
+      p_user_id: input.userId,
+      p_connected: input.connected,
+      p_now: input.nowIso,
+      p_pause_timeout_seconds: input.pauseTimeoutSeconds,
+    });
+    if (rpcRes.error) {
       return dbError(
-        "Failed to update match pause state.",
-        updateRes.error.message,
+        "Failed to update match connection state.",
+        rpcRes.error.message,
       );
     }
-    if (!updateRes.data) {
+    const row = rpcRes.data?.[0];
+    if (!row) {
       return ok(null);
     }
 
-    const tableRes = await this.#client
-      .from("tables")
-      .select("host_user_id")
-      .eq("id", updateRes.data.table_id)
+    const matchRes = await this.#client
+      .from("matches")
+      .select("*, tables!inner(host_user_id)")
+      .eq("id", input.matchId)
       .single();
-    if (tableRes.error) {
-      return dbError("Failed to resolve table host.", tableRes.error.message);
+    if (matchRes.error) {
+      return dbError(
+        "Failed to reload match after connection update.",
+        matchRes.error.message,
+      );
     }
 
-    return ok(mapMatchRowToRecord(updateRes.data, tableRes.data.host_user_id));
+    return ok({
+      previousStatus: row.previous_status as MultiplayerMatchStatus,
+      wasDisconnected: row.was_disconnected,
+      match: mapMatchRowToRecord(
+        matchRes.data,
+        matchRes.data.tables.host_user_id,
+      ),
+    });
   }
 
   abortMatchAndCloseTable(

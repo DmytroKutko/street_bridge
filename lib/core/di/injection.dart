@@ -8,6 +8,7 @@ import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/di/injection.config.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
+import 'package:street_bridge/core/network/realtime_token_provider.dart';
 import 'package:street_bridge/core/network/supabase_edge_client.dart';
 import 'package:street_bridge/core/storage/app_database.dart';
 import 'package:street_bridge/core/storage/reactive_preferences.dart';
@@ -55,14 +56,25 @@ Future<void> configureDependencies({
         talker: talker,
       ),
     )
-    ..registerLazySingleton<RealtimeConnectionService>(
-      () => SupabaseRealtimeConnectionService(
+    ..registerLazySingleton<RealtimeTokenProvider>(
+      () => EdgeRealtimeTokenProvider(getIt<SupabaseEdgeClient>(), talker),
+    )
+    ..registerLazySingleton<RealtimeConnectionService>(() {
+      final tokenProvider = getIt<RealtimeTokenProvider>();
+      return SupabaseRealtimeConnectionService(
         config.hasSupabaseConfig
-            ? SupabaseClient(config.supabaseUrl, config.supabasePublishableKey)
+            ? SupabaseClient(
+                config.supabaseUrl,
+                config.supabasePublishableKey,
+                // Private channels are authorized with a Supabase-signed
+                // Realtime token exchanged for the Firebase identity.
+                accessToken: tokenProvider.getToken,
+              )
             : null,
         talker,
-      ),
-    )
+        tokenProvider,
+      );
+    })
     ..registerLazySingleton<HistoryRemoteDataSource>(
       () => HistoryRemoteDataSourceImpl(getIt<SupabaseEdgeClient>()),
     )

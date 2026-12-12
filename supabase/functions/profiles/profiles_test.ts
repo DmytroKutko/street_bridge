@@ -21,6 +21,7 @@ import {
   MAX_GUEST_CODE_ATTEMPTS,
 } from "./domain/usecases/ensure_guest_profile_use_case.ts";
 import { SearchPlayersUseCase } from "./domain/usecases/search_players_use_case.ts";
+import { HmacRealtimeTokenSigner } from "../_shared/auth/realtime_token.ts";
 import { createProfilesApp } from "./app.ts";
 
 interface StoredProfile extends GuestProfile {
@@ -670,5 +671,56 @@ Deno.test(
       const body = await res.json();
       assertEquals(body.error.code, "VALIDATION_ERROR");
     }
+  },
+);
+
+Deno.test(
+  "Profiles transport: POST /profiles/realtime-token signs a token for the verified caller and fails closed without a secret",
+  async () => {
+    const repo = new InMemoryProfileRepository();
+    const signer = new HmacRealtimeTokenSigner({
+      secret: "local-test-secret-with-at-least-32-characters",
+      now: () => new Date("2026-12-12T10:00:00.000Z"),
+    });
+    const app = createProfilesApp({
+      repository: repo,
+      authOptions: { verifyToken: testTokenVerifier },
+      realtimeTokenSigner: signer,
+    });
+    const request = (target: typeof app, auth?: string) =>
+      target.fetch(
+        normalizeFunctionRequest(
+          new Request("http://localhost/profiles/realtime-token", {
+            method: "POST",
+            headers: auth ? { Authorization: auth } : {},
+          }),
+          "profiles",
+        ),
+      );
+
+    const unauthRes = await request(app);
+    assertEquals(unauthRes.status, 401);
+
+    const res = await request(app, "Bearer valid-firebase-token");
+    assertEquals(res.status, 200);
+    const body = await res.json();
+    assertEquals(body.ok, true);
+    assertEquals(body.data.expires_at, "2026-12-12T11:00:00.000Z");
+    const payload = JSON.parse(
+      atob(
+        body.data.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"),
+      ),
+    );
+    assertEquals(payload.sub, "uid-caller");
+    assertEquals(payload.role, "authenticated");
+
+    const unconfigured = createProfilesApp({
+      repository: repo,
+      authOptions: { verifyToken: testTokenVerifier },
+    });
+    const failRes = await request(unconfigured, "Bearer valid-firebase-token");
+    assertEquals(failRes.status, 500);
+    const failBody = await failRes.json();
+    assertEquals(failBody.error.code, "INTERNAL_ERROR");
   },
 );

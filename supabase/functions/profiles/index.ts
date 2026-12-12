@@ -1,5 +1,6 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
+import { HmacRealtimeTokenSigner } from "../_shared/auth/realtime_token.ts";
 import { loadBackendEnv } from "../_shared/config/env.ts";
 import { preflightResponse } from "../_shared/http/cors.ts";
 import { normalizeFunctionRequest } from "../_shared/http/hono_app.ts";
@@ -23,6 +24,11 @@ const authenticatedHandler = withSupabase(
     const app = createProfilesApp({
       repository,
       authOptions: { firebaseProjectId: envResult.value.firebaseProjectId },
+      realtimeTokenSigner: envResult.value.realtimeJwtSecret
+        ? new HmacRealtimeTokenSigner({
+          secret: envResult.value.realtimeJwtSecret,
+        })
+        : null,
     });
 
     return await app.fetch(normalizeFunctionRequest(req, "profiles"));

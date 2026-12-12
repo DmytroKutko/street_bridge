@@ -7,6 +7,7 @@ import {
 } from "../../../_shared/errors/result.ts";
 import {
   type MultiplayerPlayerView,
+  PAUSE_AUTO_TIMEOUT_SECONDS,
   serializeMatchPauseState,
 } from "../../../_shared/multiplayer/index.ts";
 import type { RealtimeBroadcaster } from "../../../_shared/realtime/broadcaster.ts";
@@ -37,10 +38,16 @@ export interface ResumeMatchUseCase {
 export class ResumeMatchUseCaseImpl implements ResumeMatchUseCase {
   readonly #repository: GameRepository;
   readonly #broadcaster: RealtimeBroadcaster;
+  readonly #now: () => Date;
 
-  constructor(repository: GameRepository, broadcaster: RealtimeBroadcaster) {
+  constructor(
+    repository: GameRepository,
+    broadcaster: RealtimeBroadcaster,
+    now: () => Date = () => new Date(),
+  ) {
     this.#repository = repository;
     this.#broadcaster = broadcaster;
+    this.#now = now;
   }
 
   async execute(
@@ -75,37 +82,30 @@ export class ResumeMatchUseCaseImpl implements ResumeMatchUseCase {
       );
     }
 
-    const nextDisconnected = match.disconnectedUserIds.filter(
-      (uid) => uid !== input.callerUserId,
-    );
-    const wasPaused = match.status === "paused";
-    const shouldResume = wasPaused && nextDisconnected.length === 0;
-    const removedCaller =
-      nextDisconnected.length !== match.disconnectedUserIds.length;
-
-    let effectiveMatch = match;
-
-    if (shouldResume || removedCaller) {
-      const updatedRes = await this.#repository.updateMatchPauseState({
-        matchId: match.matchId,
-        status: shouldResume ? "in_progress" : match.status,
-        disconnectedUserIds: nextDisconnected,
-        pausedAt: shouldResume ? null : match.pausedAt,
-        pauseExpiresAt: shouldResume ? null : match.pauseExpiresAt,
-      });
-      if (!updatedRes.ok) {
-        return updatedRes;
-      }
-      if (!updatedRes.value) {
-        return err(
-          backendError(
-            "MATCH_NOT_PAUSED",
-            "Match is no longer active or resumable.",
-          ),
-        );
-      }
-      effectiveMatch = updatedRes.value;
+    // Atomic in SQL: removes only the caller, so a concurrent pause of another
+    // player can never be lost; resumes once nobody is left disconnected.
+    const changeRes = await this.#repository.setPlayerConnection({
+      matchId: match.matchId,
+      userId: input.callerUserId,
+      connected: true,
+      nowIso: this.#now().toISOString(),
+      pauseTimeoutSeconds: PAUSE_AUTO_TIMEOUT_SECONDS,
+    });
+    if (!changeRes.ok) {
+      return changeRes;
     }
+    if (!changeRes.value) {
+      return err(
+        backendError(
+          "MATCH_NOT_PAUSED",
+          "Match is no longer active or resumable.",
+        ),
+      );
+    }
+    const { previousStatus, wasDisconnected } = changeRes.value;
+    const effectiveMatch = changeRes.value.match;
+    const shouldResume = previousStatus === "paused" &&
+      effectiveMatch.status === "in_progress";
 
     if (shouldResume) {
       await this.#broadcaster.publishBatch([
@@ -120,7 +120,7 @@ export class ResumeMatchUseCaseImpl implements ResumeMatchUseCase {
           },
         },
       ]);
-    } else if (removedCaller && effectiveMatch.status === "paused") {
+    } else if (wasDisconnected && effectiveMatch.status === "paused") {
       const pauseState = buildPauseStateForMatch(
         effectiveMatch,
         context.seatedPlayers,
