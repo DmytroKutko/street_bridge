@@ -52,6 +52,7 @@ Follow `skills/personal/subagents.md` to decide execution mode:
   * **`worker-coder`** (`inherit`) — writes production code, unit/BLoC/Flame/widget tests, and complex bug/performance fixes.
   * **`worker-lite`** (`flash_lite`) — handles non-coding tasks: targeted codebase/doc/skill research, emulator startup, builds, `build_runner`, test runs, UI-tree checks, and compact log/performance summaries.
   * **`worker-docs`** (`flash`) — handles Markdown docs, skills, `en.json` keys, `///` Dartdoc comments, and low-risk mechanical boilerplate (after Orchestrator verifies low complexity/risk).
+* **Smoke Test-Case Sync (mandatory):** When a change alters user-facing functionality or flows (screens, modals, buttons, `Semantics` identifiers, lobby/game/pause/reconnect behavior), spawn a parallel **`worker-docs`** (or `worker-lite` for a read-only impact check) that reviews and updates the affected cases in `docs/qa/smoke-tests.md` — and `skills/project/qa-smoke-runner.md` if the run procedure changes — in the same branch/PR. Pure refactors, backend-only changes without client-visible effect, and docs-only tasks are exempt.
 * **Conflict Prevention:** Parallel writing workers (`worker-coder` / `worker-docs`) MUST own disjoint files/directories. The Orchestrator owns shared/generated files (`pubspec.yaml`, `injection.config.dart`, `app_router.dart`, `AGENTS.md`, `build_runner` regeneration) and integrates worker outputs.
 
 ---
@@ -70,7 +71,7 @@ Before asking the user to test on a device or open a PR, verify all applicable c
    ```
    Runs `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze` (**0 issues**), `./scripts/check-file-sizes.sh` (**0 hard violations**), and `flutter test` (**100% pass**).
 3. **Backend Verification (if `supabase/` changed):** run `./scripts/verify-backend.sh` (`deno fmt --check`, `deno lint`, TS file-size guard, workspace-enforced `deno check`, `deno test`), verify migrations, and run `npx --yes supabase db advisors` (or Supabase MCP `get_advisors`).
-4. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`.
+4. **Self-Review:** Inspect `git diff` against `skills/personal/code-review.md`, including that `docs/qa/smoke-tests.md` matches any changed user-facing flow or `Semantics` identifier (Stage 3 test-case sync).
 
 ---
 
