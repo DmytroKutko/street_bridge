@@ -26,6 +26,8 @@ class PixelSfxSwitchWidget extends StatelessWidget {
       toggled: enabled,
       button: true,
       label: '${'options.sound_effects'.tr()} $labelText',
+      onTap: onToggle,
+      excludeSemantics: true,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(

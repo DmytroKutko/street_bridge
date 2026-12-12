@@ -131,6 +131,8 @@ class _SuitChoiceCard extends StatelessWidget {
       identifier: semanticsId,
       button: true,
       label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: KeyedSubtree(
         key: ValueKey<String>(semanticsId),
         child: InkWell(

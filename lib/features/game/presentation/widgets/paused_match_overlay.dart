@@ -165,6 +165,7 @@ class _CountdownBox extends StatelessWidget {
             Semantics(
               identifier: 'pause_countdown_text',
               label: formatted,
+              excludeSemantics: true,
               child: Text(
                 formatted,
                 key: const ValueKey<String>('pause_countdown_text'),

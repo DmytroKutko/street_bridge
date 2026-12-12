@@ -126,6 +126,9 @@ class _ExitHudButtonState extends State<_ExitHudButton> {
       button: true,
       enabled: _enabled,
       label: 'main_menu.exit'.tr(),
+      onTap: _enabled ? widget.onPressed : null,
+      // Single node: the Tooltip would otherwise repeat the label.
+      excludeSemantics: true,
       child: Tooltip(
         message: 'main_menu.exit'.tr(),
         child: MouseRegion(

@@ -41,6 +41,7 @@ Read the relevant skill file **before** starting work in that area:
 | Flame game loop, `flame_bloc`, animations, audio, overlays, FPS, `flame_test` | [`skills/project/flame-engine.md`](skills/project/flame-engine.md) |
 | Street Bridge 36-card rules engine, atomic turn arrays, Dart ↔ TS parity, invariants (`docs/game-rules.md`) | [`skills/project/game-rules-engine.md`](skills/project/game-rules-engine.md) |
 | Supabase TypeScript/Deno 2 backend, Hono Fat Functions, Zod, `Result<T, E>`, concurrency/anti-cheat, Postgres migrations, RLS | [`skills/project/supabase-backend.md`](skills/project/supabase-backend.md) |
+| QA smoke suite (`docs/qa/smoke-tests.md`), AI agent smoke runs on Android emulators via UI tree, Passed/Failed report | [`skills/project/qa-smoke-runner.md`](skills/project/qa-smoke-runner.md) |
 | MVP Backend API contracts, domain entities, error codes, pause/reconnect & Supabase Realtime WebSocket protocol | [`docs/mvp-backend-spec.md`](docs/mvp-backend-spec.md) |
 | MVP Client UI flows, screens/modals, Flame boundary, Dart entities, BLoCs, UseCases & `Semantics` identifiers | [`docs/mvp-client-spec.md`](docs/mvp-client-spec.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
@@ -51,5 +52,3 @@ Read the relevant skill file **before** starting work in that area:
 | Git branching, Conventional Commits, PRs, tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
 | Pre-commit and Pull Request self-review checklist | [`skills/personal/code-review.md`](skills/personal/code-review.md) |
 | Penpot MCP server connection & canvas automation | [`skills/personal/penpot-mcp.md`](skills/personal/penpot-mcp.md) |
-
-*(The automated QA smoke-runner skill under `skills/project/` will be added when the smoke-testing stage is implemented.)*

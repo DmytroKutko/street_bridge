@@ -108,7 +108,7 @@ All AI agent rules and workflows are routed from [`AGENTS.md`](AGENTS.md) (with 
 
 ```text
 skills/
-├── project/    # Shared project-wide guidelines (design system, architecture, testing, Flame, game rules engine, Supabase, dependencies)
+├── project/    # Shared project-wide guidelines (design system, architecture, testing, Flame, game rules engine, Supabase, dependencies, QA smoke runner)
 └── personal/   # Developer workflow skills (dev pipeline, subagents, emulators/profiling, debugging, Git, code review, Penpot MCP)
 ```
 
@@ -117,6 +117,6 @@ skills/
 
 ## QA & Testing Documentation (`docs/qa/`)
 
-Step-by-step smoke tests and QA verification procedures will live in `docs/qa/` following a **Docs-as-Code** approach.
+Step-by-step smoke tests live in [`docs/qa/smoke-tests.md`](docs/qa/smoke-tests.md) (`SMK-01`..`SMK-12`, each `Preconditions → Steps → Expected Result`) following a **Docs-as-Code** approach. An AI agent can run the whole suite on two Android emulators through the UI tree (`Semantics` identifiers) and report `Passed / Failed` by following [`skills/project/qa-smoke-runner.md`](skills/project/qa-smoke-runner.md). Any change to a user-facing flow or identifier updates the affected cases in the same Pull Request.
 
 > In larger product teams, test cases and QA plans may alternatively live in external tools such as Notion, Google Docs, or Jira and be accessed by agents via MCP.

@@ -48,6 +48,8 @@ class PlayerPickerRow extends StatelessWidget {
       button: canInvite,
       enabled: canInvite,
       label: '${player.displayName} $statusLabel',
+      onTap: canInvite ? onTap : null,
+      excludeSemantics: true,
       child: KeyedSubtree(
         key: ValueKey<String>(rowId),
         child: InkWell(

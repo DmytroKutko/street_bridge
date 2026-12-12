@@ -39,6 +39,7 @@ Do **not** spawn subagents reflexively — every subagent has startup token over
   * Updating Markdown documentation (`README.md`, `skills/`, `design/DESIGN.md`, `docs/`)
   * Adding/updating localization keys (`assets/translations/en.json`) or `///` Dartdoc comments
   * Mechanical, low-risk boilerplate (simple DTO classes, static test fixtures)
+  * **Smoke Test-Case Sync:** When a change alters user-facing screens, flows, or `Semantics` identifiers, the Orchestrator MUST run a parallel `worker-docs` that updates the affected cases in `docs/qa/smoke-tests.md` (and `skills/project/qa-smoke-runner.md` if the procedure changes); see `skills/personal/dev-pipeline.md`, Stage 3.
   * **Escalation Rule:** The Orchestrator MUST assess complexity first. If a "routine" edit touches business rules, state transitions, BLoC concurrency, Flame rendering, DI/router wiring, or security/RLS, route it to **`worker-coder`** instead of `worker-docs`.
 * **Delegate to `worker-coder` (`inherit`):**
   * Multi-file feature slices (`domain/` + `data/` + `presentation/` / `flame/` / `supabase/`)
@@ -61,6 +62,7 @@ Do **not** spawn subagents reflexively — every subagent has startup token over
 * **Read-Only Parallelism:** Multiple `worker-lite` research/inspection workers can safely share `Workspace: "inherit"`.
 * **Disjoint File Ownership for Parallel Writers:**
   * Every parallel `worker-coder` or `worker-docs` instance MUST be assigned an explicit, non-overlapping set of directories or files (e.g., Worker 1 = `lib/features/lobby/`, Worker 2 = `supabase/functions/tables/`, Worker 3 = `docs/` & `skills/`).
+  * The smoke test-case sync worker owns `docs/qa/` (and `skills/project/qa-smoke-runner.md`) exclusively; coding workers never edit them, and the sync worker reads code without editing it.
   * If two heavy coding tasks must touch overlapping areas, either serialize them or use `Workspace: "share"` / `"branch"` and merge cleanly.
 * **Orchestrator-Exclusive Shared & Generated Files:**
   * Parallel workers MUST NOT edit shared central files concurrently:

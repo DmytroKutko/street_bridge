@@ -115,7 +115,7 @@ This document is the authoritative functional and architectural specification fo
       * ⚫ **`#64748B` Offline** — disabled (`onTap: null`, muted row styling).
   * **Footer Actions:**
     * **`Start Game`** — enabled ONLY when `seatedPlayers.length >= 2` (2 to 4 players). Calls `POST /tables/:tableId/start`.
-    * **`Close Table`** — calls `POST /tables/:tableId/close`, returning everyone to `/menu`.
+    * **`Close Table`** — calls `POST /tables/:tableId/close`, returning everyone to `/menu` (guests see the toast `"Table was closed by the host."`; the `"Host disconnected — table closed"` toast is reserved for a host who dropped).
 * **Guest View — Waiting in Lobby Modal:**
   * Displays current seated players (`Guest_XXXX`, Host badge on seat 0) and status message `"Waiting for host to start the game..."`.
   * Displays **`Leave Table`** button (`POST /tables/:tableId/leave`) to return to `/menu` (`online`).
@@ -270,13 +270,14 @@ Pure Dart mirror of `supabase/functions/_shared/game_rules/`:
 
 ## 8. UI-Tree `Semantics` & `ValueKey` Catalog (Automated Smoke Testing)
 
-Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Semantics(identifier: '<id>')`:
+Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Semantics(identifier: '<id>')`. The smoke suite in [`docs/qa/smoke-tests.md`](qa/smoke-tests.md) drives the app through these identifiers:
 
 | Screen / Modal | Identifier | Control |
 | --- | --- | --- |
 | Splash | `splash_retry_button` | Retry bootstrap button on error |
 | Main Menu | `menu_guest_pill` | Top-left `Guest_XXXX` badge |
 | Main Menu | `menu_exit_button` | Top-right `Exit` button |
+| Main Menu | `menu_history_button` | Top HUD Match History button |
 | Main Menu | `menu_create_table_button` | Primary `Create Table` button |
 | Main Menu | `menu_return_to_table_button` | Primary `Return to Table` button (still seated after relaunch) |
 | Main Menu | `menu_options_button` | Primary `Options` button |
@@ -300,12 +301,19 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Active Game HUD | `game_draw_card_button` | Draw 1 card from deck |
 | Active Game HUD | `game_pass_turn_button` | Pass turn after drawing |
 | Active Game HUD | `game_leave_button` | Leave/Close table action |
+| Active Game HUD | `game_sfx_toggle_button` | Compact in-match SFX toggle |
+| Round Summary | `round_summary_continue_button` | Dismiss round summary |
+| Table Load Error | `table_load_retry_button` | Retry loading the table |
+| Table Load Error | `table_load_back_to_menu_button` | Return to Main Menu |
 | Jack Suit Modal | `suit_picker_<spades\|hearts\|diamonds\|clubs>` | Suit declaration buttons |
 | Paused Overlay | `pause_countdown_text` | `02:00` countdown display |
 | Paused Overlay | `pause_end_game_button` | `End Game Now` button |
 | Match Finished | `match_play_again_button` | Host `Play Again` button |
 | Match Finished | `match_close_table_button` | Host `Close Table` button |
 | Match Finished | `match_leave_table_button` | Guest `Leave Table` button |
+| Match History | `history_back_button` | Back to Main Menu |
+| Match History | `history_refresh_button` | Refresh history list |
+| Match History | `history_retry_button` | Retry after load error |
 
 ---
 

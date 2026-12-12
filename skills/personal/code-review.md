@@ -35,6 +35,7 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 * [ ] Runtime assets live under `assets/` and are accessed through `flutter_gen` (`Assets.*`), never directly from `design/`.
 * [ ] User-facing UI copy uses `easy_localization` keys in `assets/translations/en.json` once localization is wired.
 * [ ] Interactive Flutter controls define stable `ValueKey` and `Semantics(identifier: ...)` values for UI-tree inspection and smoke testing.
+* [ ] If user-facing screens, flows, or `Semantics` identifiers changed: the affected cases in `docs/qa/smoke-tests.md` (and `skills/project/qa-smoke-runner.md` if the procedure changed) were updated in the same PR, and `docs/mvp-client-spec.md` §8 lists every identifier.
 * [ ] Shared UI code avoids `dart:io` `Platform` calls (uses `kIsWeb` / `defaultTargetPlatform` and responsive breakpoints), and Phone viewports (`< 600 px`) stay portrait-locked.
 
 ---
