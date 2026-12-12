@@ -218,5 +218,14 @@ RealtimeEventReduction reduceGameRealtimeEvent({
         state: current.copyWith(nextMatchId: event.matchId),
         lastAppliedEventVersion: lastAppliedEventVersion,
       );
+
+    // Connection signals carry no state; `GameBloc` turns them into a resync.
+    case TableChannelRejoinedRealtimeEvent():
+    case TableChannelAccessDeniedRealtimeEvent():
+      return RealtimeEventReduction(
+        state: current,
+        lastAppliedEventVersion: lastAppliedEventVersion,
+        changed: false,
+      );
   }
 }

@@ -121,6 +121,11 @@ final class ResumeMatchRequested extends GameEvent {
   const ResumeMatchRequested();
 }
 
+/// Retries the last failed `GameStarted` load (fresh authoritative fetch).
+final class GameRetryRequested extends GameEvent {
+  const GameRetryRequested();
+}
+
 /// Dismisses the non-blocking round summary banner.
 final class RoundSummaryDismissed extends GameEvent {
   const RoundSummaryDismissed();

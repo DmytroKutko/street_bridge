@@ -221,4 +221,67 @@ void main() {
       verifyNever(() => remoteDataSource.updateGlobalAvailability('online'));
     });
   });
+
+  group('LobbyRepositoryImpl seat reconciliation', () {
+    CurrentSessionContextDto sessionWithoutTable() =>
+        CurrentSessionContextDto.fromJson(const <String, dynamic>{
+          'profile': <String, dynamic>{
+            'user_id': 'me',
+            'guest_code': '0001',
+            'display_name': 'Guest_0001',
+            'created_at': '2026-12-12T10:00:00.000Z',
+          },
+          'active_table': null,
+          'active_match': null,
+          'pending_invites': <Map<String, dynamic>>[],
+        });
+
+    setUp(() {
+      when(() => remoteDataSource.leaveTableChannel()).thenAnswer((_) async {});
+      when(() => remoteDataSource.updateGlobalAvailability('online'))
+          .thenAnswer((_) async {});
+    });
+
+    test(
+      'loading a session with no seat drops channels and restores online',
+      () async {
+        when(() => remoteDataSource.getCurrentSession())
+            .thenAnswer((_) async => sessionWithoutTable());
+
+        final result = await repository.getCurrentSession();
+
+        expect(result.getRight().toNullable()?.activeTable, isNull);
+        verify(() => remoteDataSource.leaveTableChannel()).called(1);
+        verify(() => remoteDataSource.updateGlobalAvailability('online'))
+            .called(1);
+      },
+    );
+
+    test(
+      'leave after being removed (FORBIDDEN) still completes locally',
+      () async {
+        when(() => remoteDataSource.leaveTable('t-1')).thenThrow(
+          const AuthException(
+            'Only active seated players can leave this table.',
+            code: 'FORBIDDEN',
+          ),
+        );
+
+        final result = await repository.leaveTable('t-1');
+
+        expect(result.getRight().toNullable(), 'left_lobby');
+        verify(() => remoteDataSource.leaveTableChannel()).called(1);
+      },
+    );
+
+    test('other leave errors are still reported', () async {
+      when(() => remoteDataSource.leaveTable('t-1'))
+          .thenThrow(const NetworkException('offline'));
+
+      final result = await repository.leaveTable('t-1');
+
+      expect(result.getLeft().toNullable(), isA<NetworkFailure>());
+      verifyNever(() => remoteDataSource.leaveTableChannel());
+    });
+  });
 }

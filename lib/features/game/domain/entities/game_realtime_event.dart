@@ -137,3 +137,21 @@ final class MatchStartedRealtimeEvent extends GameRealtimeEvent {
   @override
   List<Object?> get props => [matchId, matchNumber, stateVersion];
 }
+
+/// Local signal: the table channel was subscribed again after a drop or app
+/// suspension, so events may have been missed and state must be resynced.
+final class TableChannelRejoinedRealtimeEvent extends GameRealtimeEvent {
+  const TableChannelRejoinedRealtimeEvent();
+
+  @override
+  List<Object?> get props => const [];
+}
+
+/// Local signal: Realtime RLS refused the table channel, meaning the server
+/// no longer considers this player seated (e.g. removed while offline).
+final class TableChannelAccessDeniedRealtimeEvent extends GameRealtimeEvent {
+  const TableChannelAccessDeniedRealtimeEvent();
+
+  @override
+  List<Object?> get props => const [];
+}

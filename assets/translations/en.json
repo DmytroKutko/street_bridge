@@ -9,7 +9,8 @@
       "retry": "Retry",
       "leave": "Leave",
       "back": "Back",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "back_to_menu": "Back to Menu"
     },
     "status": {
       "online": "Online",
@@ -22,7 +23,8 @@
       "generic": "Something went wrong. Please try again.",
       "network": "Network connection unavailable.",
       "auth": "Failed to start guest session.",
-      "unsupported_platform": "Multiplayer authentication is unavailable on this desktop target."
+      "unsupported_platform": "Multiplayer authentication is unavailable on this desktop target.",
+      "table_load": "Couldn't load the table. Check your connection and try again."
     }
   },
   "splash": {

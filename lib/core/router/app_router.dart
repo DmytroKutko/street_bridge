@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:street_bridge/core/audio/audio_service.dart';
 import 'package:street_bridge/core/di/injection.dart';
 import 'package:street_bridge/core/router/app_routes.dart';
+import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
 import 'package:street_bridge/features/auth/presentation/screens/splash_screen.dart';
@@ -19,9 +20,23 @@ import 'package:street_bridge/features/menu/presentation/screens/main_menu_scree
 
 /// Creates the application [GoRouter] wiring all 4 MVP routes with scoped
 /// `@injectable` BLoCs provided strictly at route boundaries.
-GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
+///
+/// Every route except Splash requires a bootstrapped guest session
+/// ([isSessionReady]). Without this guard a browser reload on `/#/menu`
+/// restores the deep link but skips anonymous sign-in, leaving the app with no
+/// Firebase token and a permanently "Reconnecting…" Realtime session.
+GoRouter createAppRouter({
+  String initialLocation = AppRoutes.splash,
+  bool Function()? isSessionReady,
+}) {
+  final sessionReady =
+      isSessionReady ?? () => getIt<AuthRepository>().currentProfile != null;
   return GoRouter(
     initialLocation: initialLocation,
+    redirect: (context, state) => redirectWithoutSession(
+      state.matchedLocation,
+      sessionReady: sessionReady(),
+    ),
     routes: [
       GoRoute(
         path: AppRoutes.splash,
@@ -75,4 +90,10 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
       ),
     ],
   );
+}
+
+/// Sends any non-Splash location to Splash until a guest session exists.
+String? redirectWithoutSession(String location, {required bool sessionReady}) {
+  if (sessionReady || location == AppRoutes.splash) return null;
+  return AppRoutes.splash;
 }

@@ -21,6 +21,9 @@ GameRealtimeEvent? parseGameRealtimeMessage({
       'match_aborted' => _parseMatchAborted(tableId, matchId, payload),
       'table_closed' => _parseTableClosed(tableId, payload),
       'match_started' => _parseMatchStarted(tableId, payload),
+      kTableChannelRejoinedEvent => const TableChannelRejoinedRealtimeEvent(),
+      kTableChannelAccessDeniedEvent =>
+        const TableChannelAccessDeniedRealtimeEvent(),
       _ => null,
     };
   } on Object {

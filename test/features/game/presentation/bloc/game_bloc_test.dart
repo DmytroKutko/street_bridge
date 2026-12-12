@@ -514,5 +514,232 @@ void main() {
         expect(captured.reason, 'disconnect_timeout');
       },
     );
+
+    blocTest<GameBloc, GameState>(
+      'should not replay animations when the receipt follows its own turn_resolved',
+      build: () {
+        when(() => drawCard(any())).thenAnswer(
+          (_) async => Right(
+            MoveReceipt(
+              matchId: 'match-1',
+              moveId: 'move-1',
+              idempotentReplay: false,
+              stateVersion: 2,
+              events: const [
+                CardDrawnEvent(seatIndex: 0, count: 1, voluntary: true),
+              ],
+              playerView: _buildView(version: 2, hasDrawn: true),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: _buildView(),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        // The broadcast wins the race against the HTTP reply.
+        realtimeController.add(
+          const Right(
+            TurnResolvedRealtimeEvent(
+              stateVersion: 2,
+              actorSeatIndex: 0,
+              events: [CardDrawnEvent(seatIndex: 0, count: 1, voluntary: true)],
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const DrawCardRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        expect(bloc.state.eventBatchId, 1);
+        expect(bloc.state.playerView?.stateVersion, 2);
+        expect(bloc.state.isSubmittingMove, isFalse);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should ignore a receipt older than an already applied player_state_synced',
+      build: () {
+        final receipt = Completer<Either<Failure, MoveReceipt>>();
+        when(() => drawCard(any())).thenAnswer((_) => receipt.future);
+        addTearDown(() {
+          if (!receipt.isCompleted) {
+            receipt.complete(
+              Right(
+                MoveReceipt(
+                  matchId: 'match-1',
+                  moveId: 'move-1',
+                  idempotentReplay: false,
+                  stateVersion: 2,
+                  events: const [],
+                  playerView: _buildView(version: 2),
+                ),
+              ),
+            );
+          }
+        });
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc
+          ..add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(),
+            ),
+          )
+          ..add(const DrawCardRequested());
+        await Future<void>.delayed(Duration.zero);
+        realtimeController.add(
+          Right(
+            PlayerStateSyncedRealtimeEvent(
+              stateVersion: 3,
+              playerView: _buildView(version: 3, activeSeat: 1),
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        final pending =
+            verify(() => drawCard(captureAny())).captured.single
+                as DrawCardParams;
+        expect(pending.expectedVersion, 1);
+      },
+      verify: (bloc) {
+        expect(bloc.state.playerView?.stateVersion, 3);
+        expect(bloc.state.playerView?.view.activeSeatIndex, 1);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should clear a stale nextMatchId when a new match starts',
+      build: buildBloc,
+      seed: () => const GameState(nextMatchId: 'match-old'),
+      act: (bloc) => bloc.add(
+        GameStarted(
+          tableId: 'table-1',
+          matchId: 'match-1',
+          initialPlayerView: _buildView(),
+        ),
+      ),
+      verify: (bloc) => expect(bloc.state.nextMatchId, isNull),
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should show failure on a failed first load and recover on retry',
+      build: () {
+        var calls = 0;
+        when(() => getMatchState(any())).thenAnswer((_) async {
+          calls++;
+          return calls == 1
+              ? const Left(NetworkFailure('offline'))
+              : Right(_buildView());
+        });
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(const GameStarted(tableId: 'table-1', matchId: 'match-1'));
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.status, GameStatus.failure);
+        expect(bloc.state.playerView, isNull);
+        bloc.add(const GameRetryRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        expect(bloc.state.status, GameStatus.active);
+        expect(bloc.state.playerView?.matchId, 'match-1');
+        verify(() => getMatchState(any())).called(2);
+      },
+    );
+
+    group('resync after a channel drop', () {
+      Future<void> startAndSignal(
+        GameBloc bloc,
+        GameRealtimeEvent signal,
+      ) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: _buildView(),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        realtimeController.add(Right(signal));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      blocTest<GameBloc, GameState>(
+        'rejoining the table channel resumes and applies the fresh view',
+        build: () {
+          when(() => resumeMatch(any())).thenAnswer(
+            (_) async => Right(
+              ResumeMatchResult(
+                resumed: true,
+                playerView: _buildView(version: 5, activeSeat: 1),
+              ),
+            ),
+          );
+          return buildBloc();
+        },
+        act: (bloc) =>
+            startAndSignal(bloc, const TableChannelRejoinedRealtimeEvent()),
+        verify: (bloc) {
+          verify(() => resumeMatch(any())).called(1);
+          expect(bloc.state.playerView?.stateVersion, 5);
+        },
+      );
+
+      blocTest<GameBloc, GameState>(
+        'being removed while away (FORBIDDEN) leaves the table',
+        build: () {
+          when(() => resumeMatch(any())).thenAnswer(
+            (_) async => const Left(
+              AuthFailure(
+                'Only active seated participants can resume this match.',
+                code: 'FORBIDDEN',
+              ),
+            ),
+          );
+          return buildBloc();
+        },
+        act: (bloc) =>
+            startAndSignal(bloc, const TableChannelAccessDeniedRealtimeEvent()),
+        verify: (bloc) {
+          expect(bloc.state.status, GameStatus.abortedToLobby);
+          expect(bloc.state.removedUserIds, ['uid-host']);
+        },
+      );
+
+      blocTest<GameBloc, GameState>(
+        'a match that ended meanwhile is reloaded from the server',
+        build: () {
+          when(() => resumeMatch(any())).thenAnswer(
+            (_) async => const Left(
+              ServerFailure('Match ended', code: 'MATCH_NOT_PAUSED'),
+            ),
+          );
+          when(() => getMatchState(any())).thenAnswer(
+            (_) async => Right(
+              _buildView(version: 9, status: MultiplayerMatchStatus.aborted),
+            ),
+          );
+          return buildBloc();
+        },
+        act: (bloc) =>
+            startAndSignal(bloc, const TableChannelRejoinedRealtimeEvent()),
+        verify: (bloc) {
+          expect(bloc.state.status, GameStatus.abortedToLobby);
+          expect(bloc.state.playerView?.stateVersion, 9);
+        },
+      );
+    });
   });
 }

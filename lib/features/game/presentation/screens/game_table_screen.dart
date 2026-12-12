@@ -15,6 +15,7 @@ import 'package:street_bridge/features/game/presentation/flame/street_bridge_gam
 import 'package:street_bridge/features/game/presentation/widgets/game_table_overlays.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_bloc.dart';
+import 'package:street_bridge/features/lobby/presentation/bloc/lobby_event.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_state.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -154,6 +155,8 @@ class _GameTableScreenState extends State<GameTableScreen> {
       }
       if (_activeMatchId != null) {
         setState(() => _activeMatchId = null);
+        // The lobby update may have been missed while disconnected.
+        context.read<LobbyBloc>().add(LobbySubscribed(tableId: widget.tableId));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('pause.returned_to_lobby_toast'.tr())),
         );
@@ -188,6 +191,10 @@ class _GameTableScreenState extends State<GameTableScreen> {
                       lobbyState: lobbyState,
                       gameState: gameState,
                       hasActiveMatch: _activeMatchId != null,
+                      onRetryLobby: () => context.read<LobbyBloc>().add(
+                        LobbySubscribed(tableId: widget.tableId),
+                      ),
+                      onBackToMenu: _navigateToMenu,
                     );
                   },
                 );

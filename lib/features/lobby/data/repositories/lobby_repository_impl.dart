@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/error/error_mapper.dart';
+import 'package:street_bridge/core/error/exceptions.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/features/lobby/data/datasources/lobby_remote_data_source.dart';
@@ -50,8 +51,14 @@ final class LobbyRepositoryImpl implements LobbyRepository {
   @override
   Future<Either<Failure, CurrentSessionContext>> getCurrentSession() {
     return _guard('getCurrentSession', () async {
-      final dto = await _remoteDataSource.getCurrentSession();
-      return dto.toEntity();
+      final session = (await _remoteDataSource.getCurrentSession()).toEntity();
+      // The server is the source of truth for seating: if we are no longer
+      // seated anywhere (removed while offline, aborted, kicked), drop stale
+      // table/hand channels and advertise `online` so we can be invited again.
+      if (session.activeTable == null) {
+        await _safeLeaveChannelAndSetOnline();
+      }
+      return session;
     });
   }
 
@@ -172,7 +179,15 @@ final class LobbyRepositoryImpl implements LobbyRepository {
   @override
   Future<Either<Failure, String>> leaveTable(String tableId) {
     return _guard('leaveTable', () async {
-      final outcome = await _remoteDataSource.leaveTable(tableId);
+      String outcome;
+      try {
+        outcome = await _remoteDataSource.leaveTable(tableId);
+      } on AuthException catch (error) {
+        // `FORBIDDEN` means the server already vacated our seat (e.g. we were
+        // removed by an abort while offline): treat it as a completed leave.
+        if (error.code != 'FORBIDDEN') rethrow;
+        outcome = 'left_lobby';
+      }
       await _safeLeaveChannelAndSetOnline();
       return outcome;
     });

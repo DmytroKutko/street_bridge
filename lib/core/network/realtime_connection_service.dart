@@ -43,5 +43,13 @@ abstract interface class RealtimeConnectionService {
   Stream<RealtimeEventMessage> watchHandEvents();
   Future<void> leaveHandChannel();
 
+  /// Drops every channel (presence included) while the app is backgrounded,
+  /// remembering what was joined: a backgrounded player counts as disconnected.
+  Future<void> suspend();
+
+  /// Rejoins everything [suspend] dropped; the table channel then emits
+  /// [kTableChannelRejoinedEvent] so the game resyncs.
+  Future<void> resumeAfterSuspend();
+
   Future<void> dispose();
 }

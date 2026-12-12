@@ -13,6 +13,7 @@ import 'package:street_bridge/features/game/presentation/widgets/jack_suit_picke
 import 'package:street_bridge/features/game/presentation/widgets/match_finished_overlay.dart';
 import 'package:street_bridge/features/game/presentation/widgets/paused_match_overlay.dart';
 import 'package:street_bridge/features/game/presentation/widgets/round_summary_banner.dart';
+import 'package:street_bridge/features/game/presentation/widgets/table_load_error_overlay.dart';
 import 'package:street_bridge/features/game/presentation/widgets/unstable_network_banner.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_bloc.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_event.dart';
@@ -30,12 +31,16 @@ class GameTableOverlays extends StatelessWidget {
     required this.lobbyState,
     required this.gameState,
     required this.hasActiveMatch,
+    required this.onRetryLobby,
+    required this.onBackToMenu,
     super.key,
   });
 
   final LobbyState lobbyState;
   final GameState gameState;
   final bool hasActiveMatch;
+  final VoidCallback onRetryLobby;
+  final VoidCallback onBackToMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +50,12 @@ class GameTableOverlays extends StatelessWidget {
 
     if (showLobby) {
       if (lobby == null) {
-        return const _TableLoadingOverlay();
+        return lobbyState.status == LobbyStatus.failure
+            ? TableLoadErrorOverlay(
+                onRetry: onRetryLobby,
+                onBackToMenu: onBackToMenu,
+              )
+            : const _TableLoadingOverlay();
       }
       return lobbyState.isHost
           ? const HostLobbyModal()
@@ -54,7 +64,13 @@ class GameTableOverlays extends StatelessWidget {
 
     final mpView = gameState.playerView;
     if (mpView == null) {
-      return const _TableLoadingOverlay();
+      return gameState.status == GameStatus.failure
+          ? TableLoadErrorOverlay(
+              onRetry: () =>
+                  context.read<GameBloc>().add(const GameRetryRequested()),
+              onBackToMenu: onBackToMenu,
+            )
+          : const _TableLoadingOverlay();
     }
 
     final gameBloc = context.read<GameBloc>();

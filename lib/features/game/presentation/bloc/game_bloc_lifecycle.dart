@@ -7,6 +7,18 @@ extension _GameBlocLifecycle on GameBloc {
   ) async {
     _timers.cancelAll();
     _lastAppliedEventVersion = 0;
+    _lastStart = event;
+    // Per-match state must not leak into the next match: a stale `nextMatchId`
+    // would re-dispatch `GameStarted` for an aborted match on every emission.
+    final reset = state.copyWith(
+      nextMatchId: null,
+      roundSummary: null,
+      latestEvents: const [],
+      removedUserIds: const [],
+      abortedReason: null,
+      failure: null,
+    );
+    if (reset != state) emit(reset);
 
     var view = event.initialPlayerView;
     if (view == null) {
@@ -66,6 +78,13 @@ extension _GameBlocLifecycle on GameBloc {
   }
 
   void _onRealtime(GameRealtimeEvent event, Emitter<GameState> emit) {
+    if (event is TableChannelRejoinedRealtimeEvent ||
+        event is TableChannelAccessDeniedRealtimeEvent) {
+      // Broadcasts may have been missed while the channel was down (moves,
+      // pause, abort, even our own removal): ask the server for the truth.
+      add(const ResumeMatchRequested());
+      return;
+    }
     final reduced = reduceGameRealtimeEvent(
       current: state,
       event: event,
@@ -104,8 +123,17 @@ extension _GameBlocLifecycle on GameBloc {
     await result.fold((failure) => _onMoveFailure(failure, emit), (
       receipt,
     ) async {
-      _lastAppliedEventVersion = receipt.stateVersion;
-      _emitSnapshot(receipt.playerView, emit, events: receipt.events);
+      // `turn_resolved` is usually broadcast before the HTTP reply arrives;
+      // replaying its events again would re-run card flights and SFX.
+      final alreadyAnimated = receipt.stateVersion <= _lastAppliedEventVersion;
+      if (!alreadyAnimated) {
+        _lastAppliedEventVersion = receipt.stateVersion;
+      }
+      _emitSnapshot(
+        receipt.playerView,
+        emit,
+        events: alreadyAnimated ? null : receipt.events,
+      );
     });
   }
 
@@ -244,10 +272,42 @@ extension _GameBlocLifecycle on GameBloc {
     final matchId = state.matchId;
     if (matchId == null) return;
     final res = await _resumeMatch(ResumeMatchParams(matchId: matchId));
-    res.fold(
-      (failure) => emit(state.copyWith(failure: failure)),
-      (result) => _emitSnapshot(result.playerView, emit),
+    await res.fold(
+      (failure) => _onResumeFailure(failure, matchId, emit),
+      (result) async => _emitSnapshot(result.playerView, emit),
     );
+  }
+
+  Future<void> _onResumeFailure(
+    Failure failure,
+    String matchId,
+    Emitter<GameState> emit,
+  ) async {
+    final viewerId = state.playerView?.viewerSeat?.userId;
+    if (failure.code == 'FORBIDDEN') {
+      // The server removed us from the table while we were away.
+      _timers.cancelAll();
+      emit(
+        state.copyWith(
+          status: GameStatus.abortedToLobby,
+          removedUserIds: [?viewerId],
+          isSubmittingMove: false,
+        ),
+      );
+      return;
+    }
+    if (failure.code == 'MATCH_NOT_PAUSED') {
+      // Finished or aborted meanwhile: load the authoritative final state.
+      final fetched = await _getMatchState(
+        GetMatchStateParams(matchId: matchId),
+      );
+      fetched.fold(
+        (err) => emit(state.copyWith(failure: err)),
+        (view) => _emitSnapshot(view, emit, playTurnBell: false),
+      );
+      return;
+    }
+    emit(state.copyWith(failure: failure));
   }
 
   void _emitSnapshot(
@@ -257,6 +317,17 @@ extension _GameBlocLifecycle on GameBloc {
     Set<String>? presentIds,
     bool playTurnBell = true,
   }) {
+    final current = state.playerView;
+    if (current != null &&
+        current.matchId == view.matchId &&
+        view.stateVersion < current.stateVersion) {
+      // An older snapshot (slow receipt/resync) must never roll back a newer
+      // `player_state_synced`; only release the submit lock.
+      if (state.isSubmittingMove) {
+        emit(state.copyWith(isSubmittingMove: false));
+      }
+      return;
+    }
     final base = presentIds == null
         ? state
         : state.copyWith(presentUserIds: presentIds);
