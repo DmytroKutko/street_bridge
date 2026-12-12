@@ -111,6 +111,8 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 * Every schema change (tables, columns, indexes, RLS policies, SQL functions) MUST live in a versioned migration under `supabase/migrations/` (`npx --yes supabase migration new <name>` or `supabase db pull --local`).
 * Keep real secrets strictly in gitignored `supabase/.env.local` (`dev`) and `npx --yes supabase secrets set` (`prod`). Never commit `supabase/.temp/` or `supabase/.branches/`.
 * **Realtime usage:** Broadcast for low-latency gameplay events, Presence for table online/ready status, Postgres queries/changes for durable lobby tables and match history.
+* **Private channels only:** Every Realtime channel is private (`private: true` on both the server broadcast and the client channel config) and authorized by RLS on `realtime.messages` through `security definer` helpers in the `private` schema. Clients may only `INSERT` Presence; Broadcast is server-only (service role). Any new topic shape MUST be added to `private.can_read_realtime_topic` / `private.can_write_realtime_topic` in a new migration. The Realtime socket authenticates with a Supabase-signed token from `POST /profiles/realtime-token` (`sub` = Firebase UID, `role = authenticated`), never the raw Firebase ID token (no `role` claim → `anon`); `REALTIME_JWT_SECRET` must be set locally (`supabase/.env.local`) and in prod (`supabase secrets set`).
+* **Row-locked lifecycle writes:** Multi-row match lifecycle changes (move commit, disconnect pause/resume, paused-match abort) go through one `service_role`-only `security invoker` RPC that takes `FOR UPDATE` on `matches` — never a sequence of separate PostgREST writes or read-modify-write of arrays in TypeScript.
 
 ---
 

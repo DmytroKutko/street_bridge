@@ -6,6 +6,7 @@ import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/features/lobby/data/datasources/lobby_remote_data_source.dart';
 import 'package:street_bridge/features/lobby/data/dtos/lobby_dtos.dart';
 import 'package:street_bridge/features/lobby/data/repositories/lobby_repository_impl.dart';
+import 'package:street_bridge/features/lobby/domain/entities/lobby_realtime_event.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
@@ -138,5 +139,86 @@ void main() {
             .called(1);
       },
     );
+  });
+
+  group('LobbyRepositoryImpl.watchTableLobby self-removal cleanup', () {
+    final waitingLobby = TableLobby(
+      tableId: 't-1',
+      hostUserId: 'host',
+      status: TableStatus.waiting,
+      maxPlayers: 4,
+      players: const [],
+      pendingInvites: const [],
+      updatedAt: DateTime.utc(2026, 12, 12),
+    );
+
+    Future<void> drain(List<LobbyRealtimeEvent> events) async {
+      when(
+        () => remoteDataSource.joinTableChannel(
+          tableId: 't-1',
+          userId: 'me',
+          displayName: 'Guest_0001',
+          seatIndex: 1,
+        ),
+      ).thenAnswer((_) async {});
+      when(() => remoteDataSource.watchTableLobbyEvents('t-1'))
+          .thenAnswer((_) => Stream.fromIterable(events));
+      when(() => remoteDataSource.leaveTableChannel()).thenAnswer((_) async {});
+      when(() => remoteDataSource.updateGlobalAvailability('online'))
+          .thenAnswer((_) async {});
+
+      final emitted = await repository
+          .watchTableLobby(
+            tableId: 't-1',
+            userId: 'me',
+            displayName: 'Guest_0001',
+            seatIndex: 1,
+          )
+          .toList();
+      expect(emitted, hasLength(events.length));
+    }
+
+    test('table_closed leaves the table channel and restores online', () async {
+      await drain(const [
+        TableClosedEvent(tableId: 't-1', reason: 'host_left'),
+      ]);
+
+      verify(() => remoteDataSource.leaveTableChannel()).called(1);
+      verify(() => remoteDataSource.updateGlobalAvailability('online'))
+          .called(1);
+    });
+
+    test('being kicked or removed by an abort restores online', () async {
+      await drain([
+        const PlayerKickedEvent(
+          tableId: 't-1',
+          kickedUserId: 'me',
+          displayName: 'Guest_0001',
+        ),
+        LobbyMatchAbortedEvent(
+          removedUserIds: const ['me'],
+          lobby: waitingLobby,
+        ),
+      ]);
+
+      verify(() => remoteDataSource.leaveTableChannel()).called(2);
+    });
+
+    test('events about other players keep us seated', () async {
+      await drain([
+        const PlayerKickedEvent(
+          tableId: 't-1',
+          kickedUserId: 'someone-else',
+          displayName: 'Guest_0002',
+        ),
+        LobbyMatchAbortedEvent(
+          removedUserIds: const ['someone-else'],
+          lobby: waitingLobby,
+        ),
+      ]);
+
+      verifyNever(() => remoteDataSource.leaveTableChannel());
+      verifyNever(() => remoteDataSource.updateGlobalAvailability('online'));
+    });
   });
 }

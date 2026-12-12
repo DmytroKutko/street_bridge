@@ -96,34 +96,18 @@ export class PauseMatchUseCaseImpl implements PauseMatchUseCase {
       );
     }
 
-    const nextDisconnected =
-      match.disconnectedUserIds.includes(input.disconnectedUserId)
-        ? [...match.disconnectedUserIds]
-        : [...match.disconnectedUserIds, input.disconnectedUserId];
-
-    // Preserve the original 120s deadline if the match is already paused (idempotent).
-    const nowDate = this.#now();
-    const pausedAt = match.status === "paused" && match.pausedAt
-      ? match.pausedAt
-      : nowDate.toISOString();
-    const pauseExpiresAt = match.status === "paused" && match.pauseExpiresAt
-      ? match.pauseExpiresAt
-      : new Date(
-        nowDate.getTime() + PAUSE_AUTO_TIMEOUT_SECONDS * 1000,
-      ).toISOString();
-
-    const updatedRes = await this.#repository.updateMatchPauseState({
+    // Atomic in SQL: keeps the original 120s deadline when already paused (idempotent).
+    const changeRes = await this.#repository.setPlayerConnection({
       matchId: match.matchId,
-      status: "paused",
-      disconnectedUserIds: nextDisconnected,
-      pausedAt,
-      pauseExpiresAt,
+      userId: input.disconnectedUserId,
+      connected: false,
+      nowIso: this.#now().toISOString(),
+      pauseTimeoutSeconds: PAUSE_AUTO_TIMEOUT_SECONDS,
     });
-    if (!updatedRes.ok) {
-      return updatedRes;
+    if (!changeRes.ok) {
+      return changeRes;
     }
-    const updatedMatch = updatedRes.value;
-    if (!updatedMatch) {
+    if (!changeRes.value) {
       return err(
         backendError(
           "MATCH_NOT_PAUSED",
@@ -131,6 +115,7 @@ export class PauseMatchUseCaseImpl implements PauseMatchUseCase {
         ),
       );
     }
+    const updatedMatch = changeRes.value.match;
 
     const pauseState = buildPauseStateForMatch(
       updatedMatch,

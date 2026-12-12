@@ -4,6 +4,7 @@ import type {
   AuthVariables,
   FirebaseAuthGuardOptions,
 } from "../_shared/auth/guard.ts";
+import type { RealtimeTokenSigner } from "../_shared/auth/realtime_token.ts";
 import { backendError } from "../_shared/errors/result.ts";
 import {
   createAuthenticatedFunctionApp,
@@ -21,9 +22,11 @@ import {
   type GuestCodeGenerator,
 } from "./domain/usecases/ensure_guest_profile_use_case.ts";
 import { GetMatchHistoryUseCase } from "./domain/usecases/get_match_history_use_case.ts";
+import { IssueRealtimeTokenUseCase } from "./domain/usecases/issue_realtime_token_use_case.ts";
 import { SearchPlayersUseCase } from "./domain/usecases/search_players_use_case.ts";
 
 const ensureBodySchema = z.object({});
+const realtimeTokenBodySchema = z.object({});
 
 const searchQuerySchema = z.object({
   digits: z
@@ -60,6 +63,8 @@ export interface ProfilesAppDeps {
   readonly repository: ProfileRepository;
   readonly authOptions: FirebaseAuthGuardOptions;
   readonly generateGuestCode?: GuestCodeGenerator;
+  /** `null` when `REALTIME_JWT_SECRET` is missing: the token route fails closed. */
+  readonly realtimeTokenSigner?: RealtimeTokenSigner | null;
 }
 
 /** Builds the Hono transport application for `/functions/v1/profiles`. */
@@ -73,6 +78,9 @@ export function createProfilesApp(
   );
   const searchPlayersUseCase = new SearchPlayersUseCase(deps.repository);
   const getMatchHistoryUseCase = new GetMatchHistoryUseCase(deps.repository);
+  const issueRealtimeTokenUseCase = new IssueRealtimeTokenUseCase(
+    deps.realtimeTokenSigner ?? null,
+  );
 
   app.post("/ensure", async (c) => {
     const bodyResult = await parseJsonBody(c.req.raw, ensureBodySchema, {
@@ -153,6 +161,26 @@ export function createProfilesApp(
 
     return okJson({
       items: result.value.map(serializeMatchHistoryEntry),
+    });
+  });
+
+  app.post("/realtime-token", async (c) => {
+    const bodyResult = await parseJsonBody(c.req.raw, realtimeTokenBodySchema, {
+      allowEmpty: true,
+    });
+    if (!bodyResult.ok) {
+      return errorJson(bodyResult.error);
+    }
+
+    const authUser = c.get("authUser");
+    const result = await issueRealtimeTokenUseCase.execute(authUser.uid);
+    if (!result.ok) {
+      return errorJson(result.error);
+    }
+
+    return okJson({
+      token: result.value.token,
+      expires_at: result.value.expiresAt,
     });
   });
 

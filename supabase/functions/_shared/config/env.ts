@@ -14,6 +14,11 @@ const envSchema = z.object({
     .string()
     .min(1, "SUPABASE_SERVICE_ROLE_KEY is required."),
   FIREBASE_PROJECT_ID: z.string().min(1, "FIREBASE_PROJECT_ID is required."),
+  // Optional so functions that never mint Realtime tokens keep booting without it.
+  REALTIME_JWT_SECRET: z
+    .string()
+    .min(32, "REALTIME_JWT_SECRET must be at least 32 characters.")
+    .optional(),
 });
 
 /** Validated runtime environment for Street Bridge Edge Functions. */
@@ -22,6 +27,11 @@ export interface BackendEnv {
   readonly supabaseUrl: string;
   readonly supabaseServiceRoleKey: string;
   readonly firebaseProjectId: string;
+  /**
+   * Project JWT secret (HS256) used to sign private Realtime socket tokens,
+   * or `null` when not configured (`/profiles/realtime-token` then fails closed).
+   */
+  readonly realtimeJwtSecret: string | null;
 }
 
 export type EnvReader = (key: string) => string | undefined;
@@ -38,6 +48,7 @@ export function loadBackendEnv(
     SUPABASE_URL: readEnv("SUPABASE_URL"),
     SUPABASE_SERVICE_ROLE_KEY: serviceKey,
     FIREBASE_PROJECT_ID: readEnv("FIREBASE_PROJECT_ID"),
+    REALTIME_JWT_SECRET: readEnv("REALTIME_JWT_SECRET") || undefined,
   });
 
   if (!parsed.success) {
@@ -62,5 +73,6 @@ export function loadBackendEnv(
     supabaseUrl: parsed.data.SUPABASE_URL,
     supabaseServiceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY,
     firebaseProjectId: parsed.data.FIREBASE_PROJECT_ID,
+    realtimeJwtSecret: parsed.data.REALTIME_JWT_SECRET ?? null,
   });
 }

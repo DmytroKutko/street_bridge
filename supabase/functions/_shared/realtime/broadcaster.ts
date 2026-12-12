@@ -30,6 +30,11 @@ export interface HttpRealtimeBroadcasterOptions {
 /**
  * Thin HTTP client for `POST ${SUPABASE_URL}/realtime/v1/api/broadcast`.
  * Avoids WebSocket handshake latency inside short-lived serverless Edge Functions.
+ *
+ * Every message is sent as `private: true`, so it is delivered only to clients
+ * that joined the private channel after passing the `realtime.messages` RLS
+ * policies (table seat, own `user:<uid>`, own hand secret). The service role
+ * bypasses those policies on send; clients can never publish Broadcast events.
  */
 export class HttpRealtimeBroadcaster implements RealtimeBroadcaster {
   readonly #endpoint: string;
@@ -56,6 +61,7 @@ export class HttpRealtimeBroadcaster implements RealtimeBroadcaster {
     const wireMessages = messages.map((msg) => ({
       topic: msg.topic,
       event: msg.event,
+      private: true,
       payload: {
         ...msg.payload,
         sent_at: typeof msg.payload.sent_at === "string"

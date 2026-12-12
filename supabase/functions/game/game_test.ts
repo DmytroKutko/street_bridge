@@ -33,7 +33,8 @@ import type {
   CommitMoveInput,
   CommitMoveOutcome,
   GameRepository,
-  UpdateMatchPauseInput,
+  PlayerConnectionChange,
+  SetPlayerConnectionInput,
 } from "./domain/repositories/game_repository.ts";
 import { AbortMatchUseCaseImpl } from "./domain/usecases/abort_match_use_case.ts";
 import { GetMatchStateUseCaseImpl } from "./domain/usecases/get_match_state_use_case.ts";
@@ -85,7 +86,10 @@ class FakeGameRepository implements GameRepository {
   readonly moves = new Map<string, RecordedMove>();
   readonly matchHistory: FakeHistoryEntry[] = [];
   forceCommitOutcome: CommitMoveOutcome | null = null;
+  readonly connectionCalls: SetPlayerConnectionInput[] = [];
   onBeforeCommit?: () => void;
+  /** Simulates another request committing first under the SQL row lock. */
+  onBeforeConnectionChange?: () => void;
 
   constructor(initial: {
     match: MatchRecord;
@@ -199,9 +203,13 @@ class FakeGameRepository implements GameRepository {
     );
   }
 
-  updateMatchPauseState(
-    input: UpdateMatchPauseInput,
-  ): Promise<Result<MatchRecord | null, BackendError>> {
+  setPlayerConnection(
+    input: SetPlayerConnectionInput,
+  ): Promise<Result<PlayerConnectionChange | null, BackendError>> {
+    // Mirrors the `set_match_player_connection` SQL RPC semantics.
+    this.connectionCalls.push(input);
+    this.onBeforeConnectionChange?.();
+    this.onBeforeConnectionChange = undefined;
     if (
       !this.match ||
       this.match.matchId !== input.matchId ||
@@ -209,14 +217,40 @@ class FakeGameRepository implements GameRepository {
     ) {
       return Promise.resolve(ok(null));
     }
-    this.match = {
-      ...this.match,
-      status: input.status,
-      disconnectedUserIds: [...input.disconnectedUserIds],
-      pausedAt: input.pausedAt,
-      pauseExpiresAt: input.pauseExpiresAt,
-    };
-    return Promise.resolve(ok({ ...this.match }));
+    const previousStatus = this.match.status;
+    const wasDisconnected = this.match.disconnectedUserIds.includes(
+      input.userId,
+    );
+    if (input.connected) {
+      const next = this.match.disconnectedUserIds.filter(
+        (uid) => uid !== input.userId,
+      );
+      const resumes = previousStatus === "paused" && next.length === 0;
+      this.match = {
+        ...this.match,
+        disconnectedUserIds: next,
+        status: resumes ? "in_progress" : previousStatus,
+        pausedAt: resumes ? null : this.match.pausedAt,
+        pauseExpiresAt: resumes ? null : this.match.pauseExpiresAt,
+      };
+    } else {
+      const keepDeadline = previousStatus === "paused" &&
+        this.match.pausedAt !== null && this.match.pauseExpiresAt !== null;
+      this.match = {
+        ...this.match,
+        status: "paused",
+        disconnectedUserIds: wasDisconnected
+          ? this.match.disconnectedUserIds
+          : [...this.match.disconnectedUserIds, input.userId],
+        pausedAt: keepDeadline ? this.match.pausedAt : input.nowIso,
+        pauseExpiresAt: keepDeadline ? this.match.pauseExpiresAt : new Date(
+          Date.parse(input.nowIso) + input.pauseTimeoutSeconds * 1000,
+        ).toISOString(),
+      };
+    }
+    return Promise.resolve(
+      ok({ previousStatus, wasDisconnected, match: { ...this.match } }),
+    );
   }
 
   abortMatchAndCloseTable(
@@ -860,6 +894,86 @@ Deno.test("pause & resume lifecycle: idempotent pause, partial resume, full resu
   assertEquals(broadcaster.messages.length, 1);
   assertEquals(broadcaster.messages[0]?.event, "match_resumed");
   assertEquals(broadcaster.messages[0]?.payload.resumed_user_id, GUEST2_UID);
+});
+
+Deno.test("resume is race-safe: a concurrent pause of another player is never lost", async () => {
+  const now = new Date("2026-12-08T18:10:00.000Z");
+  const { repo, broadcaster } = createFixture({ threePlayers: true });
+  const pauseUseCase = new PauseMatchUseCaseImpl(repo, broadcaster, () => now);
+  const resumeUseCase = new ResumeMatchUseCaseImpl(
+    repo,
+    broadcaster,
+    () => now,
+  );
+
+  const pause1 = await pauseUseCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    disconnectedUserId: GUEST1_UID,
+  });
+  assert(pause1.ok);
+  broadcaster.clear();
+
+  // GUEST1's resume loaded a context with only GUEST1 disconnected, but GUEST2's
+  // pause commits first. A read-modify-write would wipe GUEST2 and resume play.
+  repo.onBeforeConnectionChange = () => {
+    if (!repo.match) return;
+    repo.match = {
+      ...repo.match,
+      disconnectedUserIds: [...repo.match.disconnectedUserIds, GUEST2_UID],
+    };
+  };
+  const resume = await resumeUseCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: GUEST1_UID,
+  });
+  assert(resume.ok);
+  assertEquals(resume.value.resumed, false);
+  assertEquals(repo.match?.status, "paused");
+  assertEquals(repo.match?.disconnectedUserIds, [GUEST2_UID]);
+  assertEquals(
+    repo.match?.pauseExpiresAt,
+    "2026-12-08T18:12:00.000Z",
+  );
+  assertEquals(broadcaster.messages.map((m) => m.event), ["match_paused"]);
+  assertEquals(repo.connectionCalls.at(-1), {
+    matchId: MATCH_ID,
+    userId: GUEST1_UID,
+    connected: true,
+    nowIso: "2026-12-08T18:10:00.000Z",
+    pauseTimeoutSeconds: 120,
+  });
+});
+
+Deno.test("resume by a connected player of a paused match broadcasts nothing; aborted-in-flight returns 409", async () => {
+  const { repo, broadcaster } = createFixture({
+    threePlayers: true,
+    status: "paused",
+    disconnectedUserIds: [GUEST2_UID],
+  });
+  const resumeUseCase = new ResumeMatchUseCaseImpl(repo, broadcaster);
+
+  const noop = await resumeUseCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+  });
+  assert(noop.ok);
+  assertEquals(noop.value.resumed, false);
+  assertEquals(repo.match?.disconnectedUserIds, [GUEST2_UID]);
+  assertEquals(broadcaster.messages.length, 0);
+
+  // Match gets aborted between the context load and the locked update.
+  repo.onBeforeConnectionChange = () => {
+    if (!repo.match) return;
+    repo.match = { ...repo.match, status: "aborted" };
+  };
+  const late = await resumeUseCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: GUEST2_UID,
+  });
+  assert(!late.ok);
+  assertEquals(late.error.code, "MATCH_NOT_PAUSED");
+  assertEquals(broadcaster.messages.length, 0);
 });
 
 Deno.test("abort matrix: timeout check, disconnected caller forbidden, guest abort returns to lobby with zero match_history", async () => {

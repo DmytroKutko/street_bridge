@@ -380,6 +380,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      "abort_paused_match": {
+        Args: {
+          "p_aborted_reason": string;
+          "p_close_table": boolean;
+          "p_match_id": string;
+          "p_now": string;
+          "p_removed_user_ids": (string)[];
+          "p_table_id": string;
+        };
+        Returns: boolean;
+      };
       "commit_match_move": {
         Args: {
           "p_actor_seat_index": number;
@@ -403,6 +414,20 @@ export type Database = {
           "committed": boolean;
           "current_status": string;
           "current_version": number;
+        }[];
+      };
+      "set_match_player_connection": {
+        Args: {
+          "p_connected": boolean;
+          "p_match_id": string;
+          "p_now": string;
+          "p_pause_timeout_seconds": number;
+          "p_user_id": string;
+        };
+        Returns: {
+          "current_status": string;
+          "previous_status": string;
+          "was_disconnected": boolean;
         }[];
       };
     };
