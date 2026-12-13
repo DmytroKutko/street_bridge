@@ -472,7 +472,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 
 ## SMK-22 — Web build on GitHub Pages loads (release check)
 
-Manual Web (Chrome) check run once after each release merge `develop → main`; it does not use devices A/B or the local dev stack.
+Manual Web (Chrome) check run once after each release merge `release/vX.Y.Z → main`; it does not use devices A/B or the local dev stack.
 
 **Preconditions**
 * The Pages deploy workflow triggered by the `main` merge has finished successfully.

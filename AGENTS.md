@@ -15,10 +15,10 @@ This file is the single source of truth for all AI coding agents working on the 
 
 1. **Development Pipeline & Orchestration:**
    * Follow [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) for every change task: present an execution plan and wait for user confirmation before editing files, branch from `develop`, execute solo or with up to 3 parallel workers (`worker-coder` / `worker-lite` / `worker-docs` per [`skills/personal/subagents.md`](skills/personal/subagents.md)), pass all automated quality gates, run `--profile` manual QA + post-QA log & performance audits for runtime/UI changes, and confirm before opening a PR.
-2. **Git Workflow (`main` + `develop` + `feature/*` / `bug/*`):**
+2. **Git Workflow (`main` + `develop` + `feature/*` / `bug/*` / `release/*`):**
    * Never commit directly to `main` or `develop`.
    * Create working branches from `develop` using `feature/*` or `bug/*` prefixes and merge via GitHub Pull Request into `develop`.
-   * Every PR bumps the `pubspec.yaml` version (`X.Y.Z+N`): `+N` by 1 into `develop`; patch `Z` by 1 on each `develop → main` release, which deploys the web build to GitHub Pages. CI enforces it.
+   * Every PR bumps the `pubspec.yaml` version (`X.Y.Z+N`): `+N` by 1 into `develop`; releases branch `release/vX.Y.Z` from `develop` (patch `Z` +1, `N` +1), merge into `main` (deploys the web build to GitHub Pages), then back-merge `main → develop`. CI enforces the bump.
    * Read [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) before performing Git operations.
 3. **Stay Strictly in Scope:**
    * Implement only the requested stage or task. Do not jump ahead into unrequested features, architecture layers, or UI code.

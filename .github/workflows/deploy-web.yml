@@ -2,7 +2,7 @@ name: Deploy Web (GitHub Pages)
 
 # Builds the prod Flutter Web app and publishes it to
 # https://dmytrokutko.github.io/street_bridge/ on every push to `main`
-# (i.e. after a release PR `develop → main` is merged).
+# (i.e. after a `release/vX.Y.Z → main` PR is merged).
 on:
   push:
     branches: [main]
