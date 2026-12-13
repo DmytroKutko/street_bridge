@@ -14,6 +14,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 * **`<code>`** = the 4-digit guest code shown in `menu_guest_pill` (`Guest_<code>`). Record both codes in SMK-01 (`codeA`, `codeB`).
 * **Waits:** Realtime-driven UI may take a few seconds. Poll the UI tree for up to **10 s** before failing an expected state, unless the step states a longer window (pause grace = `15 s`, pause timeout = `120 s`).
 * **Run order:** Cases are ordered so each leaves the state the next one needs. When run in isolation, satisfy the listed Preconditions first.
+* **Account cases (SMK-13+):** need the Firebase **Email/Password** provider enabled in the dev Firebase project (Console → Authentication → Sign-in method) and use throwaway addresses such as `smk-<n>+<ts>@example.com` with a password of at least 6 characters (record each address; they persist in Firebase). Verification emails are not required to play. Google / Apple cases additionally require owner console setup (see SMK-21). These cases change the signed-in identity; run them after SMK-12, which leaves both A and B guests with at least one completed match (the *guest history* the import cases need).
 * **Flame canvas:** cards, deck, and table felt are rendered by Flame and expose no `Semantics` nodes. Smoke cases therefore drive turns through the HUD (`Draw` / `Pass Turn`) only; selecting and playing cards stays a manual check (SMK-06 step 8).
 
 ---
@@ -34,6 +35,15 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-10 | Relaunch while seated in lobby → Return to Table | A, B |
 | SMK-11 | Match finished → Play Again | A, B |
 | SMK-12 | Match history | A, B |
+| SMK-13 | Register from a guest with history → import Yes (same UID) | B |
+| SMK-14 | Register from a guest with history → import No (new account) | A |
+| SMK-15 | Sign in to an existing account from a guest with history → one-time import | B (A optional) |
+| SMK-16 | Nickname validation (taken / invalid / reserved) | B |
+| SMK-17 | Forgot password sends reset email | B |
+| SMK-18 | Biometric opt-in, Settings toggle, cold-start unlock (Android only) | B |
+| SMK-19 | Log out from Options → brand-new guest | B |
+| SMK-20 | Password manager autofill offer (manual) | B, A |
+| SMK-21 | Google / Apple sign-in (requires owner console setup) | B, A |
 
 ---
 
@@ -74,13 +84,14 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 * After step 1 and after step 4, `menu_guest_pill` on B still shows `Guest_<codeB>` (Exit never signs out).
 * After step 5, A still shows `Guest_<codeA>`.
 * `menu_online_status` returns to `Online` each time.
+* While still a guest, `menu_guest_pill` is tappable (opens the Account screen, SMK-13); it is not tapped in this case.
 
 ---
 
 ## SMK-03 — Options modal and SFX toggle persistence
 
 **Preconditions**
-* B on the Main Menu.
+* B on the Main Menu, signed in as an anonymous guest.
 
 **Steps**
 1. On B, tap `menu_options_button`.
@@ -91,7 +102,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 6. Tap `options_sfx_toggle` to restore the original value, then `options_close_button`.
 
 **Expected Result**
-* The Options modal opens with exactly one control (`options_sfx_toggle`) and `options_close_button`.
+* The Options modal opens with `options_sfx_toggle`, an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), and `options_close_button`.
 * Step 3 flips the toggle state and label.
 * After the relaunch (step 5) the toggle keeps the value set in step 3.
 * Step 6 restores the original value and the modal closes back to the Main Menu.
@@ -274,3 +285,183 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 * Refresh keeps the same rows without errors (`history_retry_button` absent).
 * Back returns to the Main Menu.
 * B sees the same completed match.
+
+---
+
+## SMK-13 — Register from a guest with history → import Yes (same UID)
+
+**Preconditions**
+* Firebase Email/Password provider enabled. B is an anonymous guest `Guest_<codeB>` with ≥ 1 completed match (SMK-12 shows it in history); record the number of history rows `N`.
+
+**Steps**
+1. On B, tap `menu_guest_pill` (or `menu_options_button` → `options_account_sign_in_button`). The Account screen opens.
+2. Tap `account_tab_register`.
+3. Type a new email into `account_email_field`, a password into `account_password_field`, and a free nickname (e.g. `Smk13_<ts>`, 3–16 chars of `A-Za-z0-9_`) into `account_nickname_field`.
+4. Tap `account_submit_button`.
+5. In the dialog `You played N matches as a guest. Add them to your account?` tap `guest_import_yes_button`.
+6. If the Splash shows the biometric offer card (Android with biometrics or device PIN enrolled), tap `biometric_offer_decline_button`.
+7. On the Main Menu read `menu_guest_pill`, then tap `menu_history_button` and read the list.
+8. Tap `menu_options_button` and read the Account section.
+
+**Expected Result**
+* Step 5: the dialog names the exact number of guest matches. Yes links the email credential to the **same** Firebase UID (no new account).
+* Step 7: `menu_guest_pill` shows the chosen nickname (no `Guest_` prefix); the history list still shows all `N` matches with the nickname replacing `Guest_<codeB>` on those rows.
+* Step 8: Account section shows the nickname and email (`Email not verified` + `options_resend_verification_button` until verified), `options_logout_button`; `options_account_sign_in_button` is absent.
+* A verification email is sent; the app never asks to store the password itself.
+
+---
+
+## SMK-14 — Register from a guest with history → import No (new account)
+
+**Preconditions**
+* A (Web) is an anonymous guest `Guest_<codeA>` with ≥ 1 completed match. Email/Password provider enabled.
+
+**Steps**
+1. On A, tap `menu_guest_pill` → `account_tab_register`.
+2. Fill `account_email_field` (new address), `account_password_field`, `account_nickname_field` (new free nickname) and tap `account_submit_button`.
+3. In the import dialog tap `guest_import_no_button`.
+4. On the Main Menu read `menu_guest_pill`, then tap `menu_history_button`.
+
+**Expected Result**
+* Step 3: a **new** Firebase account/UID is created (not linked to the guest); no error toast.
+* Step 4: `menu_guest_pill` shows the new nickname; the history list is empty (the old `Guest_<codeA>` matches stay with the abandoned guest profile and are not moved).
+* The biometric offer card is never shown on Web.
+
+---
+
+## SMK-15 — Sign in to an existing account from a guest with history → one-time import
+
+**Preconditions**
+* The registered account from SMK-13 exists (email `E13`, password `P13`). The target device is a **fresh anonymous guest with ≥ 1 completed match** (log out of the device per SMK-19, then play a short match as in SMK-04–SMK-11, or use a guest that still has history). Record `N` and the account's current history count `M`.
+
+**Steps**
+1. Tap `menu_guest_pill` → `account_tab_sign_in`.
+2. Type `E13` into `account_email_field`, `P13` into `account_password_field`, tap `account_submit_button`.
+3. In the dialog `You played N matches as a guest. Add them to your account?` tap `guest_import_yes_button`.
+4. Dismiss the biometric offer if shown (`biometric_offer_decline_button`).
+5. Open `menu_history_button` and read the list.
+6. *Variant (No):* from another fresh guest with history repeat steps 1–2 and tap `guest_import_no_button` in step 3; then open `menu_history_button`.
+
+**Expected Result**
+* Step 3: the app signs into the existing account (different UID than the guest) and calls `merge-guest`; the dialog appears **once**.
+* Step 5: history shows `M + N` matches (rows where both the guest and the account played are left untouched, not duplicated).
+* Variant: after No the guest matches are not imported and the prompt never re-appears (the anonymous user is discarded on sign-in); history shows only `M`.
+* A wrong password shows an inline error on the Account screen and the guest stays signed in.
+
+---
+
+## SMK-16 — Nickname validation (taken / invalid / reserved)
+
+**Preconditions**
+* A nickname `T` is already registered (from SMK-13). B is an anonymous guest with no history needed (N = 0 links silently) or any guest.
+
+**Steps**
+1. On B, open the Account screen → `account_tab_register`; fill `account_email_field` (new address) and `account_password_field`.
+2. Type `T` (try also with different letter case) into `account_nickname_field`; read the field error.
+3. Type `ab` (too short), `has space`, `waytoolongnickname_1` (> 16 chars); read the error each time.
+4. Type `Guest_1234`, then `Bot_Alice`; read the error.
+5. Type a free valid nickname and read the field; tap `account_submit_button` only if continuing the registration.
+
+**Expected Result**
+* Step 2: the helper line under the field reads `Nickname is already taken` (case-insensitive) and `account_submit_button` is disabled while it is taken.
+* Step 3: the helper line shows the invalid-format hint for each (allowed: `A-Za-z0-9_`, 3–16 characters; input is capped at 16); tapping submit shows `Pick a valid nickname first.` and nothing is sent.
+* Step 4: reserved prefixes (`Guest_` / `Bot_`) get the same invalid-format hint and are never submitted.
+* Step 5: the helper line reads `Nickname is available`; submit proceeds once email and password are also valid.
+* The same rules apply on `nickname_field` / `nickname_submit_button` of `/account/nickname` (reached via an interrupted registration or a first Google/Apple sign-in).
+
+---
+
+## SMK-17 — Forgot password sends reset email
+
+**Preconditions**
+* B on the Account screen, `account_tab_sign_in`, a registered email `E13` exists.
+
+**Steps**
+1. Type `E13` into `account_email_field`.
+2. Tap `account_forgot_password_button`.
+3. Repeat with an empty / malformed email.
+
+**Expected Result**
+* Step 2: the snackbar `Password reset email sent. Check your inbox.` appears; the user stays on the Account screen.
+* Step 3: the inline error `Enter a valid email.` under `account_email_field` and no snackbar.
+* Delivery of the reset mail to the test mailbox is a manual, optional check.
+
+---
+
+## SMK-18 — Biometric opt-in, Settings toggle, cold-start unlock (Android only)
+
+**Preconditions**
+* **Android B only** with a fingerprint (or device PIN) enrolled in emulator settings (the offer, toggle and lock are hidden on Web/Linux). B is signed out of any account (SMK-19) so the offer has not been shown on this device.
+
+**Steps**
+1. Sign in with `E13` / `P13` (SMK-15 steps 1–2; choose `guest_import_no_button` if the import dialog appears).
+2. When the Splash shows the Quick Unlock card tap `biometric_offer_decline_button`; read the Main Menu toast.
+3. Open `menu_options_button` and read `options_biometric_switch`; tap it to turn it on and complete the system prompt (`adb -e emu finger touch 1`); close the modal.
+4. Force-stop and relaunch the app. On the Splash screen read `splash_unlock_button` and the system prompt.
+5. Cancel the system prompt (`adb -e shell input keyevent KEYCODE_BACK`); read `splash_unlock_button` and `splash_sign_in_again_button`.
+6. Tap `splash_unlock_button` and complete the prompt with `adb -e emu finger touch 1`.
+7. Open Options and tap `options_biometric_switch` to turn it off; force-stop and relaunch.
+8. *Variant:* log out (SMK-19), sign in again and this time tap `biometric_offer_enable_button`; complete the prompt.
+9. *Variant:* with the toggle on, relaunch, cancel, and tap `splash_sign_in_again_button`.
+
+**Expected Result**
+* Step 2: the Splash card `Sign in with Face ID / fingerprint next time?` offers `Enable` / `Not now`; Not now opens the Main Menu with the toast `You can change this anytime in Settings.`; the offer is not shown again on this device until logout.
+* Step 3: the switch turns on only after a successful system prompt; a cancelled prompt leaves it off.
+* Step 4: with the toggle on, the Splash shows the system prompt before the session is used; the app does not reach `/menu` until it succeeds.
+* Step 5: cancel/fail shows the `Session Locked` card with `splash_unlock_button` (`Unlock`) and `splash_sign_in_again_button` (`Sign in again`).
+* Step 6: success navigates to the Main Menu as the same registered account.
+* Step 7: with the toggle off the app opens straight to the Main Menu.
+* Step 8: Enable runs one system prompt and the toggle ends on.
+* Step 9: `Sign in again` logs out, creates a brand-new `Guest_XXXX` and opens the Main Menu.
+
+---
+
+## SMK-19 — Log out from Options → brand-new guest
+
+**Preconditions**
+* B signed in as a registered account (SMK-13 or SMK-15).
+
+**Steps**
+1. Tap `menu_options_button`, then `options_logout_button`.
+2. In the confirmation tap `logout_cancel_button`; then tap `options_logout_button` again and `logout_confirm_button`.
+3. Read `menu_guest_pill` and `menu_online_status`; tap `menu_create_table_button` and then leave the table.
+4. Tap `menu_history_button`.
+
+**Expected Result**
+* Step 2: cancel keeps the account signed in; confirm signs out.
+* Step 3: a **new** `Guest_<code>` (different from any earlier `codeB`) appears, status `Online`, the menu works (a table can be created).
+* Step 4: the history list is empty (the account's history stays with the account).
+* The biometric offer (SMK-18) is offered again after the next sign-in.
+
+---
+
+## SMK-20 — Password manager autofill offer (manual)
+
+**Preconditions**
+* B: a Google password manager / Android Credential Manager service enabled in emulator settings. A: Chrome with password saving enabled.
+
+**Steps**
+1. On the Account screen `account_tab_register`, fill email, password, nickname and submit.
+2. Observe the OS / browser prompt to save the credentials.
+3. Log out (SMK-19), open `account_tab_sign_in`, and tap `account_email_field`.
+
+**Expected Result**
+* Step 2: the system offers to save the new login (Android Credential Manager / browser). The app itself never persists the password (no `flutter_secure_storage` copy).
+* Step 3: the password manager offers the saved credentials for `account_email_field` / `account_password_field`; accepting them fills both fields.
+* Reported as `Skipped (manual)` when no password manager is available.
+
+---
+
+## SMK-21 — Google / Apple sign-in (requires owner console setup)
+
+**Preconditions**
+* **Requires owner console setup** (Firebase Google and Apple providers enabled, Android SHA-1/SHA-256 fingerprints registered, `GOOGLE_SERVER_CLIENT_ID` set; iOS URL scheme and Sign in with Apple capability). Runners must mark this case `Skipped (not configured)` until the owner confirms the setup. `account_google_button` (with the Google logo) shows on Android, iOS and Web; `account_apple_button` (with the Apple logo) shows **on iOS only** — on Android/Web verify it is absent. Both are hidden on Linux.
+
+**Steps**
+1. From a guest with history, open the Account screen and tap `account_google_button` (then, on iOS only, separately `account_apple_button`).
+2. If asked, answer the import question (`guest_import_yes_button` / `guest_import_no_button`) before the provider sheet; complete the provider sheet.
+3. First-time provider account: enter a nickname on `nickname_field` and tap `nickname_submit_button`.
+
+**Expected Result**
+* Yes links the provider to the guest UID (history stays); if the provider account already exists the app signs into it and merges the guest history once. No performs a plain sign-in.
+* A new provider account without nickname lands on `/account/nickname`; `nickname_sign_out_button` returns to a new guest.

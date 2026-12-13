@@ -8,16 +8,16 @@ This document is the authoritative engineering specification for the **Street Br
 
 ## 1. System Overview & Architectural Guarantees
 
-* **Scope (MVP):** Strictly **2 to 4 human players** (minimum 2 seated players to start). Bots, registered accounts, editable nicknames, custom avatars, and public table browsers are post-MVP.
+* **Scope (MVP):** Strictly **2 to 4 human players** (minimum 2 seated players to start). Bots, editable nicknames, custom avatars, and public table browsers are post-MVP. Stage 10.0 adds optional registered accounts (email+password, Google, Apple) and a one-time guest history import.
 * **Authentication Model:**
-  * Each device/browser profile keeps one **persistent Firebase Anonymous** user across launches and Exit (`text`, non-UUID UID). The client calls `signInAnonymously()` only on first launch or when the stored user is permanently invalid; uninstalling, clearing app data, or switching browser/device yields a new UID (real login is post-MVP).
+  * Each device/browser profile keeps one **persistent Firebase Anonymous** user across launches and Exit (`text`, non-UUID UID). The client calls `signInAnonymously()` only on first launch or when the stored user is permanently invalid; uninstalling, clearing app data, or switching browser/device yields a new UID unless the player signs in to a registered account (Stage 10.0). Registering links the credential to the guest UID (`linkWithCredential`, UID unchanged); signing in to an existing account switches to that account's UID and the guest history can be moved once through `POST /profiles/merge-guest`.
   * `POST /profiles/ensure` is idempotent per UID, so a returning guest always receives the same `Guest_XXXX` profile and keeps its match history.
   * The client calls `POST /functions/v1/profiles/ensure` with `Authorization: Bearer <firebase_id_token>` and `apikey: <supabase_publishable_key>`.
   * Edge Functions validate Firebase RS256 ID tokens cryptographically via `supabase/functions/_shared/auth/firebase_jwt.ts` (compatible with both Firebase Spark free tier and Blaze).
   * Database mutations execute through the server-only Supabase admin client inside Edge Functions; direct client access via PostgREST is strictly `SELECT`-only and gated by RLS using `((select auth.jwt()) ->> 'sub')`.
 * **Fat-Function Clean Architecture (`supabase/functions/`):**
   * `health/` — liveness + auth verification probe (implemented).
-  * `profiles/` — anonymous `Guest_XXXX` provisioning and live digit search.
+  * `profiles/` — anonymous `Guest_XXXX` provisioning, registered-account nicknames, guest history merge, and live digit search.
   * `tables/` — private invite-only lobby, invites, host kick, start match, play again, leave, and close.
   * `game/` — authoritative gameplay commands, anti-cheat player views, pause/reconnect, and abort.
   * Each domain Fat Function uses **Hono** (`jsr:@hono/hono`), **Zod** (`npm:zod`), and strict `index.ts → domain/ → data/` separation with `Result<T, E>`.
@@ -36,7 +36,7 @@ This document is the authoritative engineering specification for the **Street Br
 
 | Table | Purpose | Key Invariants |
 | --- | --- | --- |
-| `public.profiles` | Anonymous guest profiles | `user_id text PK`, `guest_code text UNIQUE` (`^[0-9]{4}$`), `display_name = 'Guest_' \|\| guest_code` |
+| `public.profiles` | Guest and registered profiles | `user_id text PK`, `guest_code text UNIQUE` (`^[0-9]{4}$`, kept for every profile), `account_type text` (`'guest'` \| `'registered'`), `display_name` (`'Guest_' \|\| guest_code` for guests; `^[A-Za-z0-9_]{3,16}$` for registered), unique index on `lower(display_name)`, `merged_into_user_id text` (FK → `profiles`, indexed), `merged_at timestamptz` |
 | `public.tables` | Private invite-only tables | `status in ('waiting', 'playing', 'match_finished', 'closed')`, `max_players between 2 and 4` |
 | `public.table_players` | Seated players & `table_losses` | Partial unique indexes enforce unique active seat `0..3` per table AND **at most one active table per `user_id`** (`where left_at is null`) |
 | `public.table_invites` | Persistent invite records | `status in ('pending', 'accepted', 'declined', 'cancelled', 'expired')`, 5-min expiry, no self-invite |
@@ -122,6 +122,11 @@ In addition, the migration defines a `service_role`-only transactional RPC (`pub
   }
   ```
 
+### 2.4 Stage 10.0 Migration (`20261213100000_registered_accounts_and_guest_merge.sql`)
+* Adds `profiles.account_type` (`guest` default / `registered`), `merged_into_user_id` (FK → `profiles(user_id)`, indexed), `merged_at`; relaxes the `display_name` check per `account_type` (guest rows keep `Guest_<code>`; registered rows match `^[A-Za-z0-9_]{3,16}$` and may not start with `Guest_` / `Bot_`); adds the unique index on `lower(display_name)`.
+* Adds service-role-only RPC `public.merge_guest_into_account(guest, account)` (see §5.1 `POST /merge-guest`). It runs in **one transaction** with row locks on both profiles, so concurrent calls serialize and the operation is idempotent.
+* Merge semantics: in `match_history`, `participant_user_ids` and `summary.players[].user_id` / `display_name` are rewritten guest → account for rows where **only the guest** played; rows where **both** UIDs played are left untouched; the guest profile is then marked `merged_into_user_id` / `merged_at` and is **excluded from `GET /search`**. `table_losses` and other per-table data are not moved.
+
 ---
 
 ## 3. Canonical Domain Entities (TypeScript Contracts)
@@ -134,7 +139,8 @@ All HTTP JSON responses use **snake_case** on the wire (matching Postgres & Dart
 export interface GuestProfile {
   readonly userId: string;       // wire: user_id (Firebase UID)
   readonly guestCode: string;    // wire: guest_code ("0000".."9999")
-  readonly displayName: string;  // wire: display_name ("Guest_XXXX")
+  readonly displayName: string;  // wire: display_name ("Guest_XXXX", or the chosen nickname when registered)
+  readonly accountType: "guest" | "registered"; // wire: account_type
   readonly createdAt: string;    // wire: created_at (ISO-8601 UTC)
 }
 
@@ -330,6 +336,14 @@ export interface ApiErrorEnvelope {
 | `FORBIDDEN` | `403` | Non-host calling host-only action, or non-participant accessing table/match | Show toast; resync current session |
 | `NOT_FOUND` | `404` | Profile, table, invite, or match not found | Navigate back to Main Menu |
 | `PROFILE_CODE_EXHAUSTED` | `503` | All retry attempts failed to allocate unique `Guest_XXXX` | Show retry prompt |
+| `REGISTRATION_REQUIRED` | `409` | Non-anonymous caller has no profile (`/ensure`) or the account is not registered (`/merge-guest`) | Open `/account/nickname` |
+| `ANONYMOUS_ACCOUNT` | `403` | `/register` called by an anonymous (guest) token | Treat as a client bug; keep guest |
+| `NICKNAME_INVALID` | `400` | Not `^[A-Za-z0-9_]{3,16}$` or reserved `Guest_` / `Bot_` prefix | Inline field error |
+| `NICKNAME_TAKEN` | `409` | Case-insensitive nickname already used | Inline field error |
+| `ALREADY_REGISTERED` | `409` | Registered account tries to register a different nickname (editing is out of scope) | Keep current nickname |
+| `GUEST_TOKEN_INVALID` | `403` | `guest_id_token` failed Firebase verification | Drop the pending import |
+| `GUEST_NOT_ANONYMOUS` | `409` | `guest_id_token` belongs to a non-anonymous user | Drop the pending import |
+| `GUEST_ALREADY_MERGED` | `409` | Guest profile was already merged into another account (also `/register` on a merged guest row) | Drop the pending import |
 | `ALREADY_IN_TABLE` | `409` | Caller or invitee already has an active `table_players` row | Disable invite / offer Reconnect |
 | `TABLE_FULL` | `409` | Table already has 4 seated players (or pending invites fill remaining slots) | Refresh Lobby |
 | `TABLE_NOT_WAITING` | `409` | Action requires `tables.status == 'waiting'` (e.g., invite/start) | Sync table state |
@@ -361,8 +375,12 @@ All endpoints below require headers:
 
 | Method & Path | Request Payload / Query | Response `data` | Side Effects & Business Rules |
 | --- | --- | --- | --- |
-| `POST /ensure` | `{}` (empty body) | `GuestProfile` (`200` if exists, `201` if created) | Checks `public.profiles` by verified `user_id`. If absent, generates random 4-digit code (`0000`–`9999`), inserts `display_name = 'Guest_' + code`, retrying up to 15 times on Postgres `23505` unique violation. |
-| `GET /search` | `?digits=<0..4 digits>&limit=20` | `{ items: PlayerSearchItem[] }` | Validates `digits` matches `/^[0-9]{0,4}$/` and `limit` in `1..50`. Queries `public.profiles` where `user_id <> caller` and (if `digits` non-empty) `guest_code ILIKE '%<digits>%'`, left-joined against active `public.table_players` (`left_at is null`) to compute `in_table`. Ordered by `updated_at desc`. |
+| `POST /ensure` | `{}` (empty body) | `GuestProfile` (`200` if exists, `201` if created) | Checks `public.profiles` by verified `user_id`. **Anonymous caller:** if absent, generates random 4-digit code (`0000`–`9999`), inserts `display_name = 'Guest_' + code`, retrying up to 15 times on Postgres `23505` unique violation. **Non-anonymous caller:** existing profile → `200` (a just-linked guest UID keeps `account_type: 'guest'` until `/register`); no profile → `409 REGISTRATION_REQUIRED` (never auto-creates a guest row). |
+| `GET /nickname-available` | `?display_name=<string>` | `{ display_name, available: boolean, reason: null \| "invalid" \| "taken" }` (`200`) | Any authenticated caller. Applies the nickname rules (`^[A-Za-z0-9_]{3,16}$`, `Guest_` / `Bot_` prefixes reserved, case-insensitive uniqueness). |
+| `POST /register` | `{ display_name }` | `GuestProfile` with `account_type: 'registered'` (`200` upgraded / idempotent, `201` created) | **Non-anonymous only** (`403 ANONYMOUS_ACCOUNT`). Validates the nickname (`400 NICKNAME_INVALID`, `409 NICKNAME_TAKEN`). A linked guest row is **upgraded in place** (same `guest_code`, history intact, `200`); no row → new registered profile with a fresh `guest_code` (`201`); same name again → `200` (idempotent); a different name when already registered → `409 ALREADY_REGISTERED`; merged guest row → `409 GUEST_ALREADY_MERGED`. |
+| `GET /history-count` | none | `{ count: number }` | Number of `match_history` rows with the caller in `participant_user_ids`; used for the guest-import prompt. |
+| `POST /merge-guest` | `{ guest_id_token: string }` | `{ merged, already_merged, moved_matches }` (`200`) | Caller must be a **registered, non-anonymous** account (`409 REGISTRATION_REQUIRED` otherwise). Verifies the guest's Firebase ID token (`403 GUEST_TOKEN_INVALID`; not anonymous → `409 GUEST_NOT_ANONYMOUS`), then calls RPC `merge_guest_into_account` (§2.4) in one transaction. **Idempotent:** a repeat returns `200` with `already_merged: true`. Guest merged into a different account → `409 GUEST_ALREADY_MERGED`; guest never had a profile → `200 { merged: false, moved_matches: 0 }`. **One-time import:** the client offers it once and discards the guest token afterwards; rows where both UIDs played are not touched. |
+| `GET /search` | `?digits=<0..4 digits>&limit=20` | `{ items: PlayerSearchItem[] }` | Validates `digits` matches `/^[0-9]{0,4}$/` and `limit` in `1..50`. Queries `public.profiles` where `user_id <> caller`, `merged_into_user_id is null` (merged guests are excluded) and (if `digits` non-empty) `guest_code ILIKE '%<digits>%'`, left-joined against active `public.table_players` (`left_at is null`) to compute `in_table`. Ordered by `updated_at desc`. |
 | `GET /history` | `?limit=50` | `{ items: MatchHistoryRow[] }` | Validates `limit` in `1..100`. Queries `public.match_history` filtered strictly by `participant_user_ids @> ARRAY[caller]` (GIN index), ordered by `finished_at desc`. Returns `[]` when the player has no completed (`±125`) matches yet. |
 | `POST /realtime-token` | `{}` (empty body) | `{ token: string, expires_at: string }` (`200`) | Exchanges the verified Firebase identity for a 1-hour HS256 JWT signed with the project JWT secret (`REALTIME_JWT_SECRET`): `sub` = Firebase UID, `role = 'authenticated'`, `aud = 'authenticated'`. Used only as the Realtime socket token, because Firebase ID tokens carry no `role` claim (Supabase maps them to `anon`) and a local Realtime container cannot verify them. Fails closed with `500 INTERNAL_ERROR` when the secret is not configured. |
 
@@ -555,7 +573,7 @@ supabase/functions/
 │   └── game_rules/                   # Existing pure TS Street Bridge rules engine
 ├── profiles/
 │   ├── deno.json
-│   ├── index.ts                      # Hono routes: POST /ensure, GET /search
+│   ├── index.ts                      # Hono routes: POST /ensure, GET /search, GET /nickname-available, POST /register, GET /history-count, POST /merge-guest
 │   ├── domain/
 │   │   ├── entities/profile.ts
 │   │   ├── repositories/profile_repository.ts
