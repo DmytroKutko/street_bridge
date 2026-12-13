@@ -71,8 +71,13 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
   Future<void> _onStarted(MenuStarted event, Emitter<MenuState> emit) async {
     final fallbackName =
         _authRepository.currentProfile?.displayName ?? state.displayName;
-    if (fallbackName != state.displayName) {
-      emit(state.copyWith(displayName: fallbackName));
+    final isRegistered =
+        _authRepository.currentProfile?.isRegistered ?? state.isRegistered;
+    if (fallbackName != state.displayName ||
+        isRegistered != state.isRegistered) {
+      emit(
+        state.copyWith(displayName: fallbackName, isRegistered: isRegistered),
+      );
     }
     final versionRes = await _getAppVersion(const NoParams());
     final appVersion = versionRes.fold((_) => state.appVersion, (v) => v);

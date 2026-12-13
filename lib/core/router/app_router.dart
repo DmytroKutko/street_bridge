@@ -4,8 +4,12 @@ import 'package:street_bridge/core/audio/audio_service.dart';
 import 'package:street_bridge/core/di/injection.dart';
 import 'package:street_bridge/core/router/app_routes.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
+import 'package:street_bridge/features/auth/presentation/bloc/account_bloc.dart';
+import 'package:street_bridge/features/auth/presentation/bloc/account_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
+import 'package:street_bridge/features/auth/presentation/bloc/nickname_bloc.dart';
+import 'package:street_bridge/features/auth/presentation/screens/account_screen.dart';
+import 'package:street_bridge/features/auth/presentation/screens/nickname_screen.dart';
 import 'package:street_bridge/features/auth/presentation/screens/splash_screen.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
 import 'package:street_bridge/features/game/presentation/screens/game_table_screen.dart';
@@ -17,8 +21,10 @@ import 'package:street_bridge/features/lobby/presentation/bloc/lobby_event.dart'
 import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_event.dart';
 import 'package:street_bridge/features/menu/presentation/screens/main_menu_screen.dart';
+import 'package:street_bridge/features/settings/presentation/bloc/account_settings_bloc.dart';
+import 'package:street_bridge/features/settings/presentation/bloc/account_settings_event.dart';
 
-/// Creates the application [GoRouter] wiring all 4 MVP routes with scoped
+/// Creates the application [GoRouter] wiring the MVP + account routes with scoped
 /// `@injectable` BLoCs provided strictly at route boundaries.
 ///
 /// Every route except Splash requires a bootstrapped guest session
@@ -41,10 +47,15 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.splash,
         builder: (context, state) {
+          // The bootstrap event is dispatched by SplashScreen, which owns
+          // the localized biometric prompt text.
           return BlocProvider<AuthBloc>(
-            create: (_) =>
-                getIt<AuthBloc>()..add(const BootstrapSessionRequested()),
-            child: const SplashScreen(),
+            create: (_) => getIt<AuthBloc>(),
+            child: SplashScreen(
+              initialToast: state.extra is String
+                  ? state.extra! as String
+                  : null,
+            ),
           );
         },
       ),
@@ -54,8 +65,17 @@ GoRouter createAppRouter({
           final initialToast = state.extra is String
               ? state.extra! as String
               : null;
-          return BlocProvider<MenuBloc>(
-            create: (_) => getIt<MenuBloc>()..add(const MenuStarted()),
+          return MultiBlocProvider(
+            providers: [
+              BlocProvider<MenuBloc>(
+                create: (_) => getIt<MenuBloc>()..add(const MenuStarted()),
+              ),
+              BlocProvider<AccountSettingsBloc>(
+                create: (_) =>
+                    getIt<AccountSettingsBloc>()
+                      ..add(const AccountSettingsStarted()),
+              ),
+            ],
             child: MainMenuScreen(initialToast: initialToast),
           );
         },
@@ -80,6 +100,24 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(
+        path: AppRoutes.account,
+        builder: (context, state) {
+          return BlocProvider<AccountBloc>(
+            create: (_) => getIt<AccountBloc>()..add(const AccountStarted()),
+            child: const AccountScreen(),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.nickname,
+        builder: (context, state) {
+          return BlocProvider<NicknameBloc>(
+            create: (_) => getIt<NicknameBloc>(),
+            child: const NicknameScreen(),
+          );
+        },
+      ),
+      GoRoute(
         path: AppRoutes.history,
         builder: (context, state) {
           return BlocProvider<HistoryBloc>(
@@ -92,8 +130,13 @@ GoRouter createAppRouter({
   );
 }
 
-/// Sends any non-Splash location to Splash until a guest session exists.
+/// Sends any non-Splash location to Splash until a session exists. The
+/// nickname step is reachable before a registered profile exists.
 String? redirectWithoutSession(String location, {required bool sessionReady}) {
-  if (sessionReady || location == AppRoutes.splash) return null;
+  if (sessionReady ||
+      location == AppRoutes.splash ||
+      location == AppRoutes.nickname) {
+    return null;
+  }
   return AppRoutes.splash;
 }

@@ -7,6 +7,7 @@ import 'package:street_bridge/features/auth/data/datasources/auth_local_data_sou
 import 'package:street_bridge/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:street_bridge/features/auth/data/dtos/guest_profile_dto.dart';
 import 'package:street_bridge/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:street_bridge/features/auth/domain/entities/account_type.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
@@ -65,6 +66,46 @@ void main() {
       final result = await repository.ensureGuestSession();
 
       expect(result, Right<Failure, GuestProfile>(dto.toEntity()));
+    });
+
+    test('should surface REGISTRATION_REQUIRED for a registered account without a profile', () async {
+      when(() => remoteDataSource.ensureGuestSession()).thenThrow(
+        const ServerException(
+          'Registration required.',
+          statusCode: 409,
+          code: 'REGISTRATION_REQUIRED',
+        ),
+      );
+
+      final result = await repository.ensureGuestSession();
+
+      expect(
+        result,
+        const Left<Failure, GuestProfile>(
+          ServerFailure(
+            'Registration required.',
+            code: 'REGISTRATION_REQUIRED',
+            statusCode: 409,
+          ),
+        ),
+      );
+      expect(repository.currentProfile, isNull);
+    });
+
+    test('should restore a registered profile with its account type', () async {
+      final registered = GuestProfileDto(
+        userId: 'uid-1001',
+        guestCode: '1001',
+        displayName: 'NeonAce',
+        createdAt: DateTime.utc(2026, 12, 8, 18),
+        accountType: AccountType.registered,
+      );
+      when(() => remoteDataSource.ensureGuestSession())
+          .thenAnswer((_) async => registered);
+
+      final result = await repository.ensureGuestSession();
+
+      expect(result.toNullable()?.isRegistered, isTrue);
     });
 
     test('should return UnsupportedPlatformFailure when remote reports unsupported platform', () async {

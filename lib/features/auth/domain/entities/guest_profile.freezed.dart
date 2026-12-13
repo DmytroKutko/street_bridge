@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$GuestProfile {
 
- String get userId; String get guestCode; String get displayName; DateTime get createdAt;
+ String get userId; String get guestCode; String get displayName; DateTime get createdAt; AccountType get accountType;
 /// Create a copy of GuestProfile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $GuestProfileCopyWith<GuestProfile> get copyWith => _$GuestProfileCopyWithImpl<G
 @override
 bool operator ==(Object other) {
   final _this = this as GuestProfile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GuestProfile&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.guestCode, _this.guestCode) || other.guestCode == _this.guestCode)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GuestProfile&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.guestCode, _this.guestCode) || other.guestCode == _this.guestCode)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.accountType, _this.accountType) || other.accountType == _this.accountType));
 }
 
 
 @override
 int get hashCode {
   final _this = this as GuestProfile;
-  return Object.hash(runtimeType,_this.userId,_this.guestCode,_this.displayName,_this.createdAt);
+  return Object.hash(runtimeType,_this.userId,_this.guestCode,_this.displayName,_this.createdAt,_this.accountType);
 }
 
 @override
 String toString() {
   final _this = this as GuestProfile;
-  return 'GuestProfile(userId: ${_this.userId}, guestCode: ${_this.guestCode}, displayName: ${_this.displayName}, createdAt: ${_this.createdAt})';
+  return 'GuestProfile(userId: ${_this.userId}, guestCode: ${_this.guestCode}, displayName: ${_this.displayName}, createdAt: ${_this.createdAt}, accountType: ${_this.accountType})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $GuestProfileCopyWith<$Res>  {
   factory $GuestProfileCopyWith(GuestProfile value, $Res Function(GuestProfile) _then) = _$GuestProfileCopyWithImpl;
 @useResult
 $Res call({
- String userId, String guestCode, String displayName, DateTime createdAt
+ String userId, String guestCode, String displayName, DateTime createdAt, AccountType accountType
 });
 
 
@@ -68,13 +68,14 @@ class _$GuestProfileCopyWithImpl<$Res>
 
 /// Create a copy of GuestProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? userId = null,Object? guestCode = null,Object? displayName = null,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? userId = null,Object? guestCode = null,Object? displayName = null,Object? createdAt = null,Object? accountType = null,}) {
   return _then(GuestProfile(
 userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as String,guestCode: null == guestCode ? _self.guestCode : guestCode // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,accountType: null == accountType ? _self.accountType : accountType // ignore: cast_nullable_to_non_nullable
+as AccountType,
   ));
 }
 
@@ -159,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String userId,  String guestCode,  String displayName,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String userId,  String guestCode,  String displayName,  DateTime createdAt,  AccountType accountType)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GuestProfile() when $default != null:
-return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt);case _:
+return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt,_that.accountType);case _:
   return orElse();
 
 }
@@ -180,10 +181,10 @@ return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt);
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String userId,  String guestCode,  String displayName,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String userId,  String guestCode,  String displayName,  DateTime createdAt,  AccountType accountType)  $default,) {final _that = this;
 switch (_that) {
 case _GuestProfile():
-return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt);case _:
+return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt,_that.accountType);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +201,10 @@ return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt);
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String userId,  String guestCode,  String displayName,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String userId,  String guestCode,  String displayName,  DateTime createdAt,  AccountType accountType)?  $default,) {final _that = this;
 switch (_that) {
 case _GuestProfile() when $default != null:
-return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt);case _:
+return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt,_that.accountType);case _:
   return null;
 
 }
@@ -214,14 +215,15 @@ return $default(_that.userId,_that.guestCode,_that.displayName,_that.createdAt);
 /// @nodoc
 
 
-class _GuestProfile implements GuestProfile {
-  const _GuestProfile({required this.userId, required this.guestCode, required this.displayName, required this.createdAt});
+class _GuestProfile extends GuestProfile {
+  const _GuestProfile({required this.userId, required this.guestCode, required this.displayName, required this.createdAt, this.accountType = AccountType.guest}): super._();
   
 
 @override final  String userId;
 @override final  String guestCode;
 @override final  String displayName;
 @override final  DateTime createdAt;
+@override@JsonKey() final  AccountType accountType;
 
 /// Create a copy of GuestProfile
 /// with the given fields replaced by the non-null parameter values.
@@ -233,18 +235,18 @@ _$GuestProfileCopyWith<_GuestProfile> get copyWith => __$GuestProfileCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GuestProfile&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.guestCode, guestCode) || other.guestCode == guestCode)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GuestProfile&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.guestCode, guestCode) || other.guestCode == guestCode)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.accountType, accountType) || other.accountType == accountType));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,userId,guestCode,displayName,createdAt);
+    return Object.hash(runtimeType,userId,guestCode,displayName,createdAt,accountType);
 }
 
 @override
 String toString() {
-    return 'GuestProfile(userId: $userId, guestCode: $guestCode, displayName: $displayName, createdAt: $createdAt)';
+    return 'GuestProfile(userId: $userId, guestCode: $guestCode, displayName: $displayName, createdAt: $createdAt, accountType: $accountType)';
 }
 
 
@@ -255,7 +257,7 @@ abstract mixin class _$GuestProfileCopyWith<$Res> implements $GuestProfileCopyWi
   factory _$GuestProfileCopyWith(_GuestProfile value, $Res Function(_GuestProfile) _then) = __$GuestProfileCopyWithImpl;
 @override @useResult
 $Res call({
- String userId, String guestCode, String displayName, DateTime createdAt
+ String userId, String guestCode, String displayName, DateTime createdAt, AccountType accountType
 });
 
 
@@ -272,13 +274,14 @@ class __$GuestProfileCopyWithImpl<$Res>
 
 /// Create a copy of GuestProfile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? userId = null,Object? guestCode = null,Object? displayName = null,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? userId = null,Object? guestCode = null,Object? displayName = null,Object? createdAt = null,Object? accountType = null,}) {
   return _then(_GuestProfile(
 userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as String,guestCode: null == guestCode ? _self.guestCode : guestCode // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,accountType: null == accountType ? _self.accountType : accountType // ignore: cast_nullable_to_non_nullable
+as AccountType,
   ));
 }
 

@@ -4,7 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/analytics/analytics_service.dart';
+import 'package:street_bridge/core/auth/account_auth_service.dart';
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
+import 'package:street_bridge/core/auth/biometric_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/di/injection.config.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
@@ -23,6 +25,8 @@ final GetIt getIt = GetIt.instance;
 Future<void> configureDependencies({
   required AppConfig config,
   required AnonymousAuthService authService,
+  required AccountAuthService accountAuthService,
+  required BiometricService biometricService,
   required ReactivePreferences preferences,
   required Talker talker,
   required bool analyticsEnabled,
@@ -43,6 +47,8 @@ Future<void> configureDependencies({
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<Talker>(talker)
     ..registerSingleton<AnonymousAuthService>(authService)
+    ..registerSingleton<AccountAuthService>(accountAuthService)
+    ..registerSingleton<BiometricService>(biometricService)
     ..registerSingleton<ReactivePreferences>(preferences)
     ..registerSingleton<Connectivity>(Connectivity())
     ..registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage())
