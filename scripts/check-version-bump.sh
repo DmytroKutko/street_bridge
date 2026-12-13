@@ -2,9 +2,11 @@
 # Verifies that a Pull Request bumps the `pubspec.yaml` version as required by
 # the release rules in `skills/personal/git-workflow.md` (§ Versioning):
 #
-#   * PR into `develop` → build number N strictly greater, X.Y.Z not lower.
-#   * PR into `main`    → X.Y.Z strictly greater (patch bump per release) and
-#                         build number N strictly greater.
+#   * PR into `develop` → build number N strictly greater, X.Y.Z not lower
+#                         (feature/bug PRs); the `main → develop` back-merge
+#                         passes with a greater X.Y.Z and the same N.
+#   * PR into `main`    → X.Y.Z strictly greater (patch bump per release);
+#                         build number N unchanged from `develop` (never lower).
 #
 # Usage:
 #   ./scripts/check-version-bump.sh <base-branch>
@@ -71,6 +73,7 @@ compare_semver() {
 
 semver_cmp="$(compare_semver)"
 build_bumped=$((10#$head_build > 10#$base_build))
+build_lowered=$((10#$head_build < 10#$base_build))
 
 echo "Base ${base_branch}: ${base_version}"
 echo "PR head:      ${head_version}"
@@ -84,11 +87,13 @@ fail() {
 case "$base_branch" in
   develop)
     ((semver_cmp >= 0)) || fail "PR lowers X.Y.Z below develop (${base_version} → ${head_version})."
-    ((build_bumped == 1)) || fail "PR into develop must bump the build number: expected +$((10#$base_build + 1)) or higher, got +${head_build}."
+    ((build_lowered == 0)) || fail "PR lowers the build number below develop (+${head_build} < +${base_build})."
+    # A release back-merge raises X.Y.Z and keeps N; every other PR bumps N.
+    ((build_bumped == 1 || semver_cmp == 1)) || fail "PR into develop must bump the build number: expected +$((10#$base_build + 1)), got +${head_build}."
     ;;
   main)
     ((semver_cmp == 1)) || fail "Release PR into main must bump X.Y.Z (patch +1), got ${head_version} vs ${base_version}."
-    ((build_bumped == 1)) || fail "Release PR into main must keep increasing the build number: got +${head_build} vs +${base_build}."
+    ((build_lowered == 0)) || fail "Release PR into main must not lower the build number: got +${head_build} vs +${base_build}."
     ;;
   *)
     echo "No version rule for base branch '${base_branch}'; skipping."
