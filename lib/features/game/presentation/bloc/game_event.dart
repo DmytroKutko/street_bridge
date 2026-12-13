@@ -140,3 +140,8 @@ final class RoundContinueTicked extends GameEvent {
 final class ToastCleared extends GameEvent {
   const ToastCleared();
 }
+
+/// Clears the ignored-input hint after the UI showed it.
+final class InputRejectionCleared extends GameEvent {
+  const InputRejectionCleared();
+}

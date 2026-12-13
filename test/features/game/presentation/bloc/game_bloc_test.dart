@@ -29,6 +29,7 @@ import 'package:street_bridge/features/game/domain/usecases/watch_table_presence
 import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_event.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 
 class _MockGetMatchState extends Mock implements GetMatchStateUseCase;
 
@@ -237,6 +238,7 @@ void main() {
     getServerNow,
     connectivity,
     audio,
+    Talker(settings: TalkerSettings(enabled: false)),
     graceDuration: const Duration(milliseconds: 25),
     pauseTickInterval: const Duration(milliseconds: 50),
   );
@@ -577,7 +579,7 @@ void main() {
     );
 
     blocTest<GameBloc, GameState>(
-      'should enforce droppable() guard on rapid CommitTurnRequested events',
+      'should submit only once on rapid CommitTurnRequested events',
       build: () {
         final completer = Completer<Either<Failure, MoveReceipt>>();
         when(() => playTurn(any())).thenAnswer((_) => completer.future);
@@ -927,5 +929,172 @@ void main() {
         },
       );
     });
+  });
+
+  group('GameBloc move reliability', () {
+    MoveReceipt receipt(
+      int version, {
+      bool hasDrawn = true,
+      int activeSeat = 0,
+    }) => MoveReceipt(
+      matchId: 'match-1',
+      moveId: 'reply-$version',
+      idempotentReplay: false,
+      stateVersion: version,
+      events: const [],
+      playerView: _buildView(
+        version: version,
+        hasDrawn: hasDrawn,
+        activeSeat: activeSeat,
+      ),
+    );
+
+    void start(GameBloc bloc, {int activeSeat = 0}) => bloc.add(
+      GameStarted(
+        tableId: 'table-1',
+        matchId: 'match-1',
+        initialPlayerView: _buildView(activeSeat: activeSeat),
+      ),
+    );
+
+    void syncHand(int version) => realtimeController.add(
+      Right(
+        PlayerStateSyncedRealtimeEvent(
+          stateVersion: version,
+          playerView: _buildView(version: version, hasDrawn: true),
+        ),
+      ),
+    );
+
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 5));
+
+    late Completer<Either<Failure, MoveReceipt>> drawReply;
+
+    blocTest<GameBloc, GameState>(
+      'an equal-version move reply keeps the selection made after '
+      'player_state_synced and releases the lock',
+      build: () {
+        drawReply = Completer<Either<Failure, MoveReceipt>>();
+        when(() => drawCard(any())).thenAnswer((_) => drawReply.future);
+        return buildBloc();
+      },
+      act: (bloc) async {
+        start(bloc);
+        await settle();
+        bloc.add(const DrawCardRequested());
+        await settle();
+        syncHand(2);
+        await settle();
+        bloc.add(const CardTapped(_spade9));
+        await settle();
+        drawReply.complete(Right(receipt(2)));
+        await settle();
+      },
+      verify: (bloc) {
+        expect(bloc.state.playerView?.stateVersion, 2);
+        expect(bloc.state.draftTurn.selectedCards, const [_spade9]);
+        expect(bloc.state.isSubmittingMove, isFalse);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'a late reply of an earlier move never releases the lock of a newer one',
+      build: () {
+        drawReply = Completer<Either<Failure, MoveReceipt>>();
+        when(() => drawCard(any())).thenAnswer((_) => drawReply.future);
+        when(
+          () => playTurn(any()),
+        ).thenAnswer((_) => Completer<Either<Failure, MoveReceipt>>().future);
+        return buildBloc();
+      },
+      act: (bloc) async {
+        start(bloc);
+        await settle();
+        bloc.add(const DrawCardRequested());
+        await settle();
+        syncHand(2);
+        await settle();
+        bloc
+          ..add(const CardTapped(_spade9))
+          ..add(const CommitTurnRequested());
+        await settle();
+        drawReply.complete(Right(receipt(2)));
+        await settle();
+      },
+      verify: (bloc) {
+        verify(() => playTurn(any())).called(1);
+        expect(bloc.state.isSubmittingMove, isTrue);
+        expect(bloc.state.draftTurn.selectedCards, const [_spade9]);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'taps during a submit are hinted, not silently dropped',
+      build: () {
+        drawReply = Completer<Either<Failure, MoveReceipt>>();
+        when(() => drawCard(any())).thenAnswer((_) => drawReply.future);
+        return buildBloc();
+      },
+      act: (bloc) async {
+        start(bloc);
+        await settle();
+        bloc.add(const DrawCardRequested());
+        await settle();
+        bloc
+          ..add(const CardTapped(_spade9))
+          ..add(const DrawCardRequested());
+        await settle();
+      },
+      verify: (bloc) {
+        verify(() => drawCard(any())).called(1);
+        expect(bloc.state.inputRejection, GameInputRejection.moveInFlight);
+        expect(bloc.state.draftTurn.selectedCards, isEmpty);
+        verify(
+          () => audio.play(GameSfx.invalidMove, volume: any(named: 'volume')),
+        ).called(2);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      "a tap on the opponent's turn hints once per cooldown",
+      build: buildBloc,
+      act: (bloc) async {
+        start(bloc, activeSeat: 1);
+        await settle();
+        bloc.add(const CardTapped(_spade9));
+        await settle();
+        bloc.add(const InputRejectionCleared());
+        await settle();
+        bloc.add(const CardTapped(_heart9));
+        await settle();
+      },
+      skip: 1,
+      expect: () => [
+        isA<GameState>().having(
+          (s) => s.inputRejection,
+          'rejection',
+          GameInputRejection.notYourTurn,
+        ),
+        isA<GameState>().having((s) => s.inputRejection, 'rejection', isNull),
+      ],
+    );
+
+    blocTest<GameBloc, GameState>(
+      'a card that is not playable only plays the invalid sound',
+      build: buildBloc,
+      act: (bloc) async {
+        start(bloc);
+        await settle();
+        bloc.add(const CardTapped(_club7));
+        await settle();
+      },
+      verify: (bloc) {
+        expect(bloc.state.inputRejection, isNull);
+        verify(
+          () => audio.play(GameSfx.invalidMove, volume: any(named: 'volume')),
+        ).called(1);
+      },
+    );
   });
 }

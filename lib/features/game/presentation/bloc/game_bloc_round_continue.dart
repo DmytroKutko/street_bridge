@@ -57,7 +57,8 @@ extension _RoundContinueHandlers on GameBloc {
     );
     emit(state.copyWith(isConfirmingRoundContinue: false));
     await result.fold(
-      (failure) => _onMoveFailure(failure, emit),
+      // Continue never holds the move submit lock.
+      (failure) => _onMoveFailure(failure, 'round-continue', emit),
       (nextView) async => _emitSnapshot(nextView, emit),
     );
   }
