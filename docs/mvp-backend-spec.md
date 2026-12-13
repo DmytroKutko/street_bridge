@@ -84,7 +84,7 @@ alter table public.match_moves
 
 A follow-up migration (`<timestamp>_private_realtime_and_atomic_match_lifecycle.sql`) adds the `realtime.messages` RLS policies (§6.1) and two more `service_role`-only row-locked RPCs: `public.set_match_player_connection(p_match_id, p_user_id, p_connected, p_now, p_pause_timeout_seconds)` (atomic `array_append` / `array_remove` on `disconnected_user_ids` plus `in_progress` ↔ `paused` transitions; returns `previous_status`, `was_disconnected`, `current_status`, or no row once the match is `finished`/`aborted`) and `public.abort_paused_match(p_match_id, p_table_id, p_aborted_reason, p_close_table, p_removed_user_ids, p_now)` (aborts a `paused` match and either closes the table — all seats vacated, pending invites cancelled — or vacates only the removed players and returns the table to `waiting`, in one transaction).
 
-In addition, the migration defines a `service_role`-only transactional RPC (`public.commit_match_move`, `security invoker`, `set search_path = ''`) that atomically acquires `FOR UPDATE` on `matches`, verifies `status = 'in_progress'` and `state_version = expected_version`, updates `matches` and `match_private_states`, inserts `match_moves` (with `result_events`), and—only when the match finishes via `±125`—updates `tables.status`, `table_players.table_losses`, and `match_history`.
+In addition, the migration defines a `service_role`-only transactional RPC (`public.commit_match_move`, `security invoker`, `set search_path = ''`) that atomically acquires `FOR UPDATE` on `matches`, verifies `status = 'in_progress'` and `state_version = expected_version`, updates `matches` and `match_private_states`, inserts `match_moves` (with `result_events`), and—only when the match finishes via `±125`—updates `tables.status`, `table_players.table_losses`, and `match_history`. The same RPC also commits the round-end Continue confirmations (`command_type = 'round_continue'`, §5.3); migration `20261213120000_round_continue_command_type.sql` widens the `match_moves.command_type` check to allow it.
 
 ### 2.3 JSONB Payload Contracts (`matches.public_state` & `match_private_states.private_state`)
 
@@ -277,6 +277,22 @@ export interface MoveReceipt {
   readonly playerView: MultiplayerPlayerView; // wire: player_view
 }
 
+/**
+ * Round-end additions (wire, snake_case). `round_ended` events and the sanitized `view` carry:
+ *   round_ended.final_hands          { [seat]: Card[] }  cards left in every hand (penalty basis)
+ *   round_ended.finisher_last_move   Card[] | null       play order; ONLY when reason == 'empty_hand'
+ *   view.round_end                   same shape as round_ended without `type`; exposed only while the
+ *                                    gate is open or after the match finished (null otherwise)
+ *   view.round_continue              { next_round_lead_seat, confirmed_seat_indices, deadline_at } | null
+ * While `round_continue` is non-null, `view.active_seat_index` is null.
+ */
+export interface RoundContinueReceipt {
+  readonly matchId: string;                 // wire: match_id
+  readonly stateVersion: number;            // wire: state_version
+  readonly events: readonly TurnEvent[];    // wire: events (empty when nothing changed)
+  readonly playerView: MultiplayerPlayerView; // wire: player_view
+}
+
 export interface MatchHistoryPlayerSummary {
   readonly seatIndex: number;
   readonly userId: string;
@@ -358,6 +374,8 @@ export interface ApiErrorEnvelope {
 | `MATCH_NOT_PAUSED` | `409` | `abort` or `resume` called when match is not paused | Sync current match state |
 | `PAUSE_TIMEOUT_NOT_REACHED` | `409` | `abort` with `reason: 'disconnect_timeout'` called before `pause_expires_at` | Keep waiting or use `user_decision` |
 | `RULE_*` (`RuleErrorCode`) | `422` | Rules engine rejected move (`NOT_ACTIVE_PLAYER`, `ILLEGAL_SEQUENCE`, `UNCOVERED_SIX`, `DECLARED_SUIT_REQUIRED`, `ALREADY_DRAWN`, `MUST_DRAW_BEFORE_PASS`, etc.) | Clear invalid draft & show rule hint |
+| `RULE_ROUND_AWAITING_CONTINUE` | `422` | A gameplay action (`play-turn`, `draw-card`, `pass-turn`) was sent while the round-end Continue gate is open | Show the round results modal; send Continue |
+| `RULE_ROUND_NOT_AWAITING_CONTINUE` | `422` | Rules-level only: `confirmRoundContinue` called with no open gate (the `round/continue` route replays the current snapshot instead of failing) | Resync from `player_view` |
 | `INTERNAL_ERROR` | `500` | Unexpected database/runtime error | Log to Talker/Crashlytics, show retry toast |
 
 ---
@@ -403,10 +421,11 @@ All endpoints below require headers:
 
 | Method & Path | Request Payload (Zod) | Response `data` | Side Effects, Invariants & Realtime Broadcasts |
 | --- | --- | --- | --- |
-| `GET /:matchId/state` | — | `{ player_view: MultiplayerPlayerView }` (`200`) | **Active seated participant only.** Loads `matches` + `match_private_states`, builds `SanitizedPlayerView` for caller's seat, returns `player_view` including caller's `hand_channel_topic`. Authoritative fallback on reconnect or version mismatch. |
+| `GET /:matchId/state` | — | `{ player_view: MultiplayerPlayerView }` (`200`) | **Active seated participant only.** Loads `matches` + `match_private_states`, builds `SanitizedPlayerView` for caller's seat, returns `player_view` including caller's `hand_channel_topic`. Authoritative fallback on reconnect or version mismatch. Also performs the lazy AFK check of the round-end Continue gate: if the deadline has passed it auto-confirms silent seats and deals the next round before building the view. |
 | `POST /:matchId/play-turn` | `{ move_id: uuid, expected_version: int >= 1, cards: Card[] (min 1), declared_suit?: Suit }` | `MoveReceipt` (`200`) | **Active seated participant.** Checks idempotency (`match_moves.id == move_id` → returns `idempotentReplay: true`). Rejects if `status == 'paused'` (`409 MATCH_PAUSED`), `status != 'in_progress'` (`409`), or `state_version != expected_version` (`409 VERSION_CONFLICT` + `current_player_view`). Executes `applyTurn()` from `_shared/game_rules/`. Persists updated `matches` (`state_version + 1` with `WHERE state_version = expected_version`), `match_private_states`, and `match_moves`. If match ended (`±125`), updates `table_players.table_losses`, sets `tables.status = 'match_finished'`, and inserts a completed `public.match_history` record. Broadcasts `turn_resolved` (and `match_ended` if finished) on `table:<tableId>`, plus `player_state_synced` on every seated player's `hand:<matchId>:<secret>`. |
 | `POST /:matchId/draw-card` | `{ move_id: uuid, expected_version: int >= 1 }` | `MoveReceipt` (`200`) | Same idempotency, pause, optimistic-lock, persist, history-on-finish, and broadcast pipeline as `play-turn`, calling `applyDrawCard()`. |
 | `POST /:matchId/pass-turn` | `{ move_id: uuid, expected_version: int >= 1 }` | `MoveReceipt` (`200`) | Same idempotency, pause, optimistic-lock, persist, and broadcast pipeline as `play-turn`, calling `applyPassTurn()`. |
+| `POST /:matchId/round/continue` | none (no body) | `{ match_id, state_version, events: TurnEvent[], player_view: MultiplayerPlayerView }` (`200`) | **Active seated participant** (`403 FORBIDDEN` otherwise, `404` unknown match). **Seat-based and idempotent:** confirms the caller's seat on the round-end gate (`MatchState.roundContinue`) via `confirmRoundContinue()`. `events` is empty when nothing changed (repeat confirm, or the round is already dealt). While `status == 'paused'` → `409 MATCH_PAUSED` + `current_player_view`. Commits through the same `commit_match_move` RPC (`FOR UPDATE` + `state_version` check) with `command_type = 'round_continue'`: every confirmation bumps `state_version` and is logged in `match_moves`; concurrent confirmations retry internally (up to 4 reloads) instead of surfacing `VERSION_CONFLICT`. Emits `round_continue_updated` on every confirmation change and `round_started` once all seated players confirmed and the next round is dealt (plus `player_state_synced` on every seat's hand topic). **AFK timeout:** `ROUND_CONTINUE_TIMEOUT_SECONDS = 60`; the backend stamps `roundContinue.deadlineAt` in the commit that ends the round. The trigger is lazy (no `pg_cron`): once `now >= deadline`, the next `POST round/continue` from any seat, or any `GET /:matchId/state`, auto-confirms every silent seat (`auto_confirmed_seat_indices`) and deals. A disconnect during the results screen follows the unchanged pause flow; if the pause outlasts the deadline, the round is dealt right after resume. |
 | `POST /:matchId/pause` | `{ disconnected_user_id: string }` | `{ match_id: string, status: "paused", pause_state: MatchPauseState }` (`200`) | **Idempotent; callable by any seated participant** when Presence reports another seated player missing past the 15s grace window. Verifies `disconnected_user_id` is an active seated player of this match and `matches.status in ('in_progress', 'paused')`. Appends `disconnected_user_id` to `disconnected_user_ids` (deduped) via `set_match_player_connection` (row-locked). If transitioning from `in_progress`, sets `status = 'paused'`, `paused_at = now()`, `pause_expires_at = now() + interval '120 seconds'`; an existing pause keeps its original deadline. Broadcasts `match_paused` on `table:<tableId>`. |
 | `POST /:matchId/resume` | `{}` | `{ resumed: boolean, player_view: MultiplayerPlayerView }` (`200`) | **Callable by a seated participant** upon network recovery or tapping Main Menu **Reconnect**. If match is already `aborted` or `finished`, returns `409 MATCH_NOT_PAUSED` (client follows table status). Removes caller's `user_id` from `disconnected_user_ids` via `set_match_player_connection` (row-locked, so a concurrent pause of another player is never lost). If `disconnected_user_ids` becomes empty, restores `matches.status = 'in_progress'`, clears `paused_at` & `pause_expires_at`, broadcasts `match_resumed` on `table:<tableId>`. Always returns caller's fresh `player_view` + `hand_channel_topic`. |
 | `POST /:matchId/abort` | `{ reason: "user_decision" \| "disconnect_timeout" }` | `{ outcome: "aborted_to_lobby" \| "table_closed", lobby?: TableLobby }` (`200`) | **Callable by any remaining connected seated player (host OR guest)** while `matches.status == 'paused'`. Caller must NOT be in `disconnected_user_ids`. If `reason == 'disconnect_timeout'`, enforces `now() >= pause_expires_at` (`409 PAUSE_TIMEOUT_NOT_REACHED`). Marks `matches.status = 'aborted'` (NEVER inserted into `match_history`); all writes of either case commit atomically via `abort_paused_match`. <br>• **Case 1 — Host is disconnected (`host_user_id` in `disconnected_user_ids`):** sets `aborted_reason = 'host_disconnected'`, closes table (`tables.status = 'closed'`), marks ALL `table_players.left_at = now()`, broadcasts `table_closed` (`reason: 'host_disconnected'`) to `table:<tableId>`. <br>• **Case 2 — Only guest(s) disconnected:** sets `aborted_reason = reason == 'disconnect_timeout' ? 'disconnect_timeout' : 'guest_disconnected'`, marks ONLY `disconnected_user_ids` as `left_at = now()` in `table_players`, transitions `tables.status = 'waiting'`, **keeps host and all remaining connected guests seated in Lobby**, broadcasts `match_aborted` + `table_updated` on `table:<tableId>`. |
@@ -487,6 +506,8 @@ Every Broadcast message has the envelope `{ event, payload }` where `payload` al
 | `table_closed` | `{ table_id, reason: "host_closed" \| "host_left" \| "host_disconnected", sent_at }` | Unsubscribe from table/hand channels, navigate ALL players to `/menu`, update presence to `online`, show reason toast |
 | `match_started` | `{ table_id, match_id, match_number, state_version, started_at, sent_at }` | Transition from Lobby overlay to active Flame Game Table; call `GET /game/:matchId/state` to obtain `hand_channel_topic` and subscribe to `hand:<matchId>:<secret>` |
 | `turn_resolved` | `{ match_id, table_id, state_version, move_id, actor_seat_index, events: TurnEvent[], sent_at }` | Trigger card flight/draw/penalty/Bridge! animations synced with private hand state |
+| `round_continue_updated` | `{ match_id, table_id, state_version, round_number, confirmed_seat_indices, pending_seat_indices, auto_confirmed_seat_indices, deadline_at, sent_at }` | Update the round results modal: `Waiting for: <names>` list and countdown from `deadline_at` |
+| `round_started` | `{ match_id, table_id, state_version, round_number, starting_seat_index, sent_at }` | Hide the round results modal; the new hand arrives via `player_state_synced` |
 | `match_paused` | `{ match_id, table_id, state_version, pause_state: MatchPauseState, sent_at }` | Lock gameplay input; display Paused Match overlay with `02:00` countdown + `End Game Now` button |
 | `match_resumed` | `{ match_id, table_id, state_version, resumed_user_id, sent_at }` | Dismiss Paused Match overlay; resume gameplay input |
 | `match_ended` | `{ match_id, table_id, state_version, match_number, reason, winner_seat_index, loser_seat_indices, final_match_scores, updated_table_losses, sent_at }` | Transition to Match Finished overlay (Host sees `Play Again` / `Close Table`; Guests wait or `Leave Table`) |
@@ -604,13 +625,14 @@ supabase/functions/
 │       └── repositories/supabase_table_repository.ts
 └── game/
     ├── deno.json
-    ├── index.ts                      # Hono routes: state, play-turn, draw-card, pass-turn, pause, resume, abort
+    ├── index.ts                      # Hono routes: state, play-turn, draw-card, pass-turn, round/continue, pause, resume, abort
     ├── domain/
     │   ├── entities/match.ts
     │   ├── repositories/game_repository.ts
     │   └── usecases/
     │       ├── get_match_state_use_case.ts
     │       ├── submit_move_use_case.ts
+    │       ├── continue_round_use_case.ts
     │       ├── pause_match_use_case.ts
     │       ├── resume_match_use_case.ts
     │       └── abort_match_use_case.ts

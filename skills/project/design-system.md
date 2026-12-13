@@ -33,6 +33,7 @@ Street Bridge uses a dark **Midnight Club & Neon Cyan** aesthetic for all core g
 | `surfaceButton` | `#12283F` | Default interactive menu button fill |
 | `surfaceButtonHover` | `#183858` | Hovered / focused / pressed button fill |
 | `surfaceAvatarBg` | `#1B3A54` | Player avatar inner frame fill |
+| `surfaceButtonHint` | `#1E40AF` | Dark-blue fill a suggested (`hint`) button breathes towards |
 | `overlayScrim` | `rgba(6, 11, 22, 0.72)` | Modal & pause backdrop scrim |
 
 ### Borders & Neon Accents
@@ -77,6 +78,8 @@ Load font families through `google_fonts` (or bundled font assets) and expose th
 ### Spacing & Control Geometry
 * **Spacing scale:** `4 / 8 / 12 / 16 / 24 / 32 / 48 px`.
 * **Stepped Pixel-Notched Borders:** Implement a single reusable `CustomPainter` / `ShapeBorder` in `lib/core/theme/` for the signature `3 px` pixel-notched rectangular frame (`#2F6184` buttons, `#3B6B8F` HUD/panels) so buttons, panels, HUD pills, and modals share identical geometry.
+* **Suggested-Action Hint:** `PixelButton(suggested: true)` marks the recommended next action (e.g. `Draw` / `Pass Turn` when the hand has no legal turn, decided by `hasAnyLegalTurn` in `lib/features/game/domain/rules/legal_turn_finder.dart`). Its inner fill breathes between the normal surface and `surfaceButtonHint` (`2.4 s` ease-in-out cycle via `BreathingShapeFill`) — no outer halo, pulse, or scale. Under reduce motion (`MediaQuery.disableAnimationsOf`) the fill is a static `surfaceButtonHint`. The ticker only runs while a hint is visible, and the button's semantics `value` reads `hint` for UI-tree / smoke-test detection (existing `semanticsId`s stay unchanged).
+* **Turn Action Controls:** Phone & Tablet Portrait stack `Clear` / `Draw` above full-width `Pass Turn` + `Play Turn`. Tablet Landscape & Web/Desktop dock one bottom-right 2×2 cluster (`Clear | Draw` over `Pass Turn | Play Turn`, `196–220 × 58–64 px` buttons); absent `Clear` / `Draw` keep their slot so buttons never jump, and `TableLayoutMetrics` narrows / slides the Flame hand left to stay clear of the cluster.
 * **Icons:** Use MIT-licensed **Tabler SVG icons** tinted `#8AD8F5` via `flutter_svg`. Primary menu buttons (**`Create Table`**, **`Options`** — 2 centered buttons in the Main Menu panel, plus top-right **`Exit`**; no public `Active Tables` browser) use centered text without icons.
 
 ### Invite-Based Lobby, Reconnect & Availability Indicators (MVP Flow)

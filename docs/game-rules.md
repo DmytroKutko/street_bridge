@@ -82,6 +82,15 @@ A round ends immediately when **any** of the following occurs:
 2. **«Bridge!» (Four of a Kind in a Row — Automatic):** **4 cards of the same rank** land **consecutively** on top of the discard pile — whether played by one player in a single turn or accumulated across consecutive turns by multiple players (e.g., Player A plays `[Q♠, Q♥]` and Player B follows with `[Q♦, Q♣]`). The round ends **automatically and immediately** (no opt-out prompt) and **all** players tally points for cards remaining in hand.
 3. **Total Deck Exhaustion:** No cards remain to draw or reshuffle when a draw is required (Section 5.2).
 
+### 6.1 Round Results & Continue Confirmation Gate
+
+* **Revealed results:** When a round ends, the results reveal every player's **remaining hand** (the basis of the penalty points). Only when the round ended by **Empty Hand** the finisher also shows their **last move** (the final played cards in play order); a «Bridge!» or Deck Exhaustion end has no last move. Hands are never visible to other players before the round ends.
+* **Confirmation gate:** If the round ends **without** ending the match, the next round is **not dealt automatically**. The table waits until **every seated player confirms Continue** (confirming twice is harmless). Until then every gameplay action is rejected with `ROUND_AWAITING_CONTINUE` and no seat is active.
+* **AFK timeout:** If someone does not confirm within **60 seconds** of the round end, all silent players are confirmed automatically (multiplayer backend; see [`docs/mvp-backend-spec.md`](mvp-backend-spec.md)).
+* **Next round:** Once all players are confirmed, the next round is dealt and the previous round winner (or the triggering actor) leads, unchanged from the "Who Leads First" rule in Section 1.
+* **Match end:** When the round also ends the match (`> +125` / `< -125`) there is no gate; the results (remaining hands and last move) are shown on the Match Finished standings.
+* **Client hint (Draw / Pass):** On the local player's turn, if there is **no legal complete turn** (no card sequence that passes the `canCommitTurn` check; a `6` that cannot be covered does not count as a legal turn), the **Draw** button (before drawing) or **Pass** button (after drawing) pulses with a slow breathing highlight. It is purely a UI hint and never changes the rules.
+
 ---
 
 ## 7. Scoring & Match Win / Loss Conditions (`±125`)
