@@ -24,7 +24,51 @@
       "network": "Network connection unavailable.",
       "auth": "Failed to start guest session.",
       "unsupported_platform": "Multiplayer authentication is unavailable on this desktop target.",
-      "table_load": "Couldn't load the table. Check your connection and try again."
+      "table_load": "Couldn't load the table. Check your connection and try again.",
+      "codes": {
+        "validation_error": "The request was rejected. Please try again.",
+        "unauthorized": "Your session has expired. Please sign in again.",
+        "forbidden": "You can't do that at this table.",
+        "not_found": "That table or match no longer exists.",
+        "profile_code_exhausted": "No free guest codes right now. Try again later.",
+        "already_in_table": "You're already seated at another table.",
+        "table_full": "This table is full.",
+        "table_not_waiting": "This table has already started.",
+        "table_not_finished": "The current match isn't finished yet.",
+        "not_enough_players": "At least 2 players are needed to start.",
+        "invite_already_pending": "This player already has a pending invitation.",
+        "invite_not_pending": "This invitation is no longer active.",
+        "cannot_kick_host": "The host can't be removed from the table.",
+        "version_conflict": "The table has changed — syncing the latest state.",
+        "match_paused": "The match is paused.",
+        "match_not_paused": "The match is no longer paused.",
+        "pause_timeout_not_reached": "Wait until the pause timer runs out.",
+        "registration_required": "Finish registration to continue.",
+        "anonymous_account": "Register an account to do this.",
+        "already_registered": "This account is already registered.",
+        "guest_token_invalid": "Guest matches couldn't be verified.",
+        "guest_already_merged": "These guest matches were already added.",
+        "guest_not_anonymous": "Only guest matches can be imported."
+      },
+      "rules": {
+        "invalid_player_count": "A match needs 2–4 players.",
+        "invalid_seat": "That seat isn't available.",
+        "invalid_session_status": "That action isn't available right now.",
+        "match_not_active": "No match is in progress.",
+        "not_active_player": "It's not your turn.",
+        "empty_turn": "Select at least one card.",
+        "card_not_in_hand": "That card is no longer in your hand.",
+        "duplicate_card_in_turn": "The same card can't be played twice.",
+        "illegal_sequence": "These cards can't be played in this order.",
+        "uncovered_six": "Cover your 6 or draw from the deck.",
+        "declared_suit_required": "Choose the next suit for your Jack.",
+        "unexpected_declared_suit": "A suit can only be chosen when ending on a Jack.",
+        "already_drawn": "You've already drawn a card this turn.",
+        "must_draw_before_pass": "Draw a card before passing.",
+        "cannot_pass_with_uncovered_six": "Cover your 6 before passing.",
+        "round_awaiting_continue": "Waiting for players to continue to the next round.",
+        "round_not_awaiting_continue": "The next round has already started."
+      }
     }
   },
   "splash": {
@@ -62,6 +106,7 @@
     "sound_effects": "Sound Effects",
     "on": "ON",
     "off": "OFF",
+    "language": "Language",
     "account": "Account",
     "guest_body": "Playing as a guest. Register to keep your matches on every device.",
     "sign_in": "Sign in / Register",
@@ -97,6 +142,7 @@
     "leave_table": "Leave Table",
     "kick": "Kick",
     "pending": "Pending...",
+    "seat_pending": "Seat {number} — Pending...",
     "host_badge": "HOST",
     "you_badge": "YOU",
     "seated_count": "{count} / {max} Players",
@@ -110,10 +156,16 @@
     "draw": "Draw",
     "pass_turn": "Pass Turn",
     "choose_suit": "Choose Next Suit",
+    "choose_suit_body": "Select the active suit for the next player",
+    "jack_played": "Jack played",
     "your_turn": "Your Turn",
     "waiting_turn": "{player}'s Turn",
     "uncovered_six_hint": "Cover your 6 or draw from the deck",
     "bridge_banner": "BRIDGE!",
+    "sfx_on": "SFX",
+    "sfx_off": "OFF",
+    "seat_fallback": "Seat {number}",
+    "you_suffix": "{name} (You)",
     "jack_bonus": "Jack finish bonus (-{points})",
     "reset_125": "Exact 125 — score reset to 0!",
     "round_summary": "Round {round} Complete",
@@ -143,17 +195,27 @@
     },
     "score_pill": "{score} / 125",
     "losses_short": "L:{count}",
-    "cards_short": "{count} cards"
+    "cards_short": {
+      "one": "{count} card",
+      "other": "{count} cards"
+    },
+    "pill_self_full": "Score: {score} / 125 • Table Losses: {losses}",
+    "pill_self_compact": "{score}/125 • L:{losses}",
+    "pill_other_full": "{cards} • {score}/125 • L:{losses}",
+    "pill_other_compact": "{cards}c • {score}p • L:{losses}"
   },
   "pause": {
     "title": "Game Paused",
     "waiting_for_player": "Waiting for {player} to reconnect...",
     "end_game_now": "End Game Now",
+    "player_disconnected": "Player disconnected",
+    "auto_abort_hint": "2-minute auto-abort timeout",
     "host_closed_toast": "Host disconnected — table closed.",
     "returned_to_lobby_toast": "Match ended — returned to table lobby."
   },
   "match_end": {
     "title": "Match #{number} Finished",
+    "complete_tag": "Match #{number} complete",
     "winner": "WINNER",
     "loser": "LOSS +1",
     "score_over_limit": "Exceeded +125 points",
@@ -190,7 +252,10 @@
     "google": "Continue with Google",
     "apple": "Continue with Apple",
     "password_reset_sent": "Password reset email sent. Check your inbox.",
-    "guest_matches_hint": "Your {count} guest matches can be added to your account.",
+    "guest_matches_hint": {
+      "one": "Your {count} guest match can be added to your account.",
+      "other": "Your {count} guest matches can be added to your account."
+    },
     "validation": {
       "email": "Enter a valid email.",
       "password": "Use at least 6 characters.",
@@ -205,7 +270,10 @@
     },
     "import": {
       "title": "Guest Matches",
-      "body": "You played {count} matches as a guest. Add them to your account?",
+      "body": {
+        "one": "You played {count} match as a guest. Add it to your account?",
+        "other": "You played {count} matches as a guest. Add them to your account?"
+      },
       "yes": "Yes, add them",
       "no": "No"
     },
@@ -222,7 +290,10 @@
       "import_failed": "Guest matches couldn't be added."
     },
     "toasts": {
-      "imported": "{count} guest matches added to your account.",
+      "imported": {
+        "one": "{count} guest match added to your account.",
+        "other": "{count} guest matches added to your account."
+      },
       "verification_sent": "Verification email sent. Check your inbox.",
       "biometric_declined": "You can change this anytime in Settings.",
       "biometric_failed": "Quick unlock wasn't enabled. You can try again in Settings.",

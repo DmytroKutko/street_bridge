@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:street_bridge/core/error/exceptions.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/localization/app_language.dart';
 import 'package:street_bridge/core/storage/preference_keys.dart';
 import 'package:street_bridge/core/storage/reactive_preferences.dart';
 import 'package:street_bridge/core/theme/app_theme.dart';
@@ -102,6 +103,35 @@ void main() {
         preferences.throwOnPut = true;
 
         final result = await repository.setSfxEnabled(enabled: false);
+
+        expect(result, const Left<Failure, Unit>(CacheFailure('Disk full')));
+      },
+    );
+
+    test('should persist appLanguage and emit it to watchers', () async {
+      final emissions = <AppSettings>[];
+      final subscription = repository.watchSettings().listen(emissions.add);
+      await Future<void>.delayed(Duration.zero);
+
+      final result = await repository.setAppLanguage(AppLanguage.uk);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(result, const Right<Failure, Unit>(unit));
+      expect(repository.getSettings().appLanguage, AppLanguage.uk);
+      expect(emissions, const [
+        AppSettings(),
+        AppSettings(appLanguage: AppLanguage.uk),
+      ]);
+
+      await subscription.cancel();
+    });
+
+    test(
+      'should map CacheException to CacheFailure when setAppLanguage fails',
+      () async {
+        preferences.throwOnPut = true;
+
+        final result = await repository.setAppLanguage(AppLanguage.en);
 
         expect(result, const Left<Failure, Unit>(CacheFailure('Disk full')));
       },

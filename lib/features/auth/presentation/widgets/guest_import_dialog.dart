@@ -30,7 +30,7 @@ class GuestImportDialog extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            'account.import.body'.tr(namedArgs: {'count': '$matchCount'}),
+            'account.import.body'.plural(matchCount, name: 'count'),
             textAlign: TextAlign.center,
             style: AppTypography.body(),
           ),

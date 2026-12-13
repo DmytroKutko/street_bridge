@@ -6,6 +6,7 @@ import 'package:flame/events.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_assets.dart';
+import 'package:street_bridge/features/game/presentation/flame/table_labels.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 
 /// Isometric draw pile (`card_deck.png`) with live remaining count pill,
@@ -14,6 +15,7 @@ final class DrawDeckComponent extends PositionComponent with TapCallbacks {
   DrawDeckComponent({
     required this.assets,
     required TableLayoutMetrics metrics,
+    required this.labels,
     this.onDrawDeckTapped,
   }) : _isPhone = metrics.isPhone,
        super(
@@ -26,6 +28,7 @@ final class DrawDeckComponent extends PositionComponent with TapCallbacks {
   }
 
   final TableAssets assets;
+  final TableLabels labels;
   final VoidCallback? onDrawDeckTapped;
 
   int _cardCount = 0;
@@ -103,7 +106,7 @@ final class DrawDeckComponent extends PositionComponent with TapCallbacks {
   }
 
   void _updateLabelText() {
-    _labelText = _isPhone ? '$_cardCount' : '$_cardCount CARDS';
+    _labelText = _isPhone ? '$_cardCount' : labels.deckCards(_cardCount);
   }
 
   /// Gentle bounce animation on `DeckReshuffledEvent`.

@@ -14,6 +14,7 @@ import 'package:street_bridge/features/auth/domain/usecases/resend_email_verific
 import 'package:street_bridge/features/auth/domain/usecases/set_biometric_unlock_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/sign_out_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/watch_biometric_unlock_use_case.dart';
+import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/account_settings_bloc.dart';
@@ -23,6 +24,8 @@ import 'package:street_bridge/features/settings/presentation/widgets/options_mod
 class _MockWatchSettings extends Mock implements WatchSettingsUseCase;
 
 class _MockSetSfx extends Mock implements SetSfxEnabledUseCase;
+
+class _MockSetLanguage extends Mock implements SetAppLanguageUseCase;
 
 class _MockAccountInfo extends Mock implements GetAccountInfoUseCase;
 
@@ -66,7 +69,11 @@ void main() {
   // Real blocs in their initial state: the modal only reads state here, so the
   // mocked use cases are never invoked.
   setUp(() {
-    settingsBloc = SettingsBloc(_MockWatchSettings(), _MockSetSfx());
+    settingsBloc = SettingsBloc(
+      _MockWatchSettings(),
+      _MockSetSfx(),
+      _MockSetLanguage(),
+    );
     accountBloc = AccountSettingsBloc(
       _MockAccountInfo(),
       _MockCachedProfile(),

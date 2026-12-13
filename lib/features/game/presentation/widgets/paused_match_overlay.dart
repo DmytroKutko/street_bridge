@@ -46,10 +46,14 @@ class PausedMatchOverlay extends StatelessWidget {
         children: [
           const _PauseTagPill(),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            'pause.title'.tr().toUpperCase(),
-            style: AppTypography.gameDisplay(),
-            textAlign: TextAlign.center,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'pause.title'.tr().toUpperCase(),
+              style: AppTypography.gameDisplay(),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           _WaitingPlayerBox(
@@ -92,7 +96,7 @@ class _PauseTagPill extends StatelessWidget {
           vertical: 4,
         ),
         child: Text(
-          'PLAYER DISCONNECTED',
+          'pause.player_disconnected'.tr().toUpperCase(),
           style: AppTypography.mono(
             fontSize: 11,
             color: AppColors.statusWarning,
@@ -178,7 +182,7 @@ class _CountdownBox extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '2-minute auto-abort timeout',
+              'pause.auto_abort_hint'.tr(),
               style: AppTypography.body(fontSize: 11.5),
             ),
           ],

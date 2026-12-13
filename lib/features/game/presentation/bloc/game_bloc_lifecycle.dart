@@ -191,7 +191,7 @@ extension _GameBlocLifecycle on GameBloc {
           state.copyWith(
             isSubmittingMove: false,
             failure: failure,
-            toastMessage: failure.message,
+            toastMessage: failureMessageKey(failure),
           ),
         );
       },

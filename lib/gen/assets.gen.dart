@@ -78,6 +78,19 @@ class $AssetsCardsGen {
   List<SvgGenImage> get values => [suitClub, suitDiamond, suitHeart, suitSpade];
 }
 
+class $AssetsFlagsGen {
+  const $AssetsFlagsGen();
+
+  /// File path: assets/flags/flag_en.svg
+  SvgGenImage get flagEn => const SvgGenImage('assets/flags/flag_en.svg');
+
+  /// File path: assets/flags/flag_uk.svg
+  SvgGenImage get flagUk => const SvgGenImage('assets/flags/flag_uk.svg');
+
+  /// List of all assets
+  List<SvgGenImage> get values => [flagEn, flagUk];
+}
+
 class $AssetsIconsGen {
   const $AssetsIconsGen();
 
@@ -173,13 +186,17 @@ class $AssetsTranslationsGen {
   /// File path: assets/translations/en.json
   String get en => 'assets/translations/en.json';
 
+  /// File path: assets/translations/uk.json
+  String get uk => 'assets/translations/uk.json';
+
   /// List of all assets
-  List<String> get values => [en];
+  List<String> get values => [en, uk];
 }
 
 abstract final class Assets {
   static const $AssetsAudioGen audio = $AssetsAudioGen();
   static const $AssetsCardsGen cards = $AssetsCardsGen();
+  static const $AssetsFlagsGen flags = $AssetsFlagsGen();
   static const $AssetsIconsGen icons = $AssetsIconsGen();
   static const $AssetsImagesGen images = $AssetsImagesGen();
   static const $AssetsTranslationsGen translations = $AssetsTranslationsGen();

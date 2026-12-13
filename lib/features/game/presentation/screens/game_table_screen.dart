@@ -165,7 +165,7 @@ class _GameTableScreenState extends State<GameTableScreen> {
 
     if (state.toastMessage != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(state.toastMessage!)));
+          .showSnackBar(SnackBar(content: Text(state.toastMessage!.tr())));
       context.read<GameBloc>().add(const ToastCleared());
     }
   }

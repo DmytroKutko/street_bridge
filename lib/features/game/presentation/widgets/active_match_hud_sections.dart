@@ -34,7 +34,7 @@ class HudTopControlsRow extends StatelessWidget {
       children: [
         PixelButton(
           semanticsId: 'game_sfx_toggle_button',
-          label: sfxEnabled ? 'SFX' : 'OFF',
+          label: sfxEnabled ? 'game.sfx_on'.tr() : 'game.sfx_off'.tr(),
           height: 40,
           fontSize: 13,
           compact: true,

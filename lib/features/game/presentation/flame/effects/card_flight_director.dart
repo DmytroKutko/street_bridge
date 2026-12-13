@@ -9,6 +9,7 @@ import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/presentation/flame/effects/flying_card_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_assets.dart';
+import 'package:street_bridge/features/game/presentation/flame/table_labels.dart';
 
 final class _ScheduledFlight {
   _ScheduledFlight({required this.delayRemaining, required this.action});
@@ -20,11 +21,15 @@ final class _ScheduledFlight {
 /// Orchestrates all sequential Flame card flights, particles, floating badges,
 /// and synchronized SFX driven deterministically by the Flame `update(dt)` loop.
 final class CardFlightDirector extends Component {
-  CardFlightDirector({required this.assets, required this.audioService})
-    : super(priority: 75);
+  CardFlightDirector({
+    required this.assets,
+    required this.audioService,
+    required this.labels,
+  }) : super(priority: 75);
 
   final TableAssets assets;
   final AudioService audioService;
+  final TableLabels labels;
 
   final List<_ScheduledFlight> _queue = <_ScheduledFlight>[];
   final math.Random _random = math.Random(42);
@@ -195,7 +200,7 @@ final class CardFlightDirector extends Component {
   void playBridgeCelebration(Vector2 discardAnchor) {
     addNow(
       FloatingDeltaBadgeComponent(
-        label: 'BRIDGE!',
+        label: labels.bridgeBanner(),
         origin: Vector2(discardAnchor.x, discardAnchor.y - 44),
         accentColor: AppColors.statusWarning,
         durationSeconds: 1.35,

@@ -39,7 +39,7 @@ class RoundSummaryBanner extends StatelessWidget {
     for (final seat in players) {
       if (seat.seatIndex == seatIndex) return seat.displayName;
     }
-    return 'Seat ${seatIndex + 1}';
+    return 'game.seat_fallback'.tr(namedArgs: {'number': '${seatIndex + 1}'});
   }
 
   String get _reasonText => switch (summary.reason) {
@@ -69,14 +69,18 @@ class RoundSummaryBanner extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'game.round_summary'
-                .tr(namedArgs: {'round': '${summary.roundNumber}'})
-                .toUpperCase(),
-            style: AppTypography.modalTitle(
-              color: isBridge ? AppColors.statusWarning : AppColors.textLight,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'game.round_summary'
+                  .tr(namedArgs: {'round': '${summary.roundNumber}'})
+                  .toUpperCase(),
+              style: AppTypography.modalTitle(
+                color: isBridge ? AppColors.statusWarning : AppColors.textLight,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
             ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(

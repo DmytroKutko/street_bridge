@@ -211,7 +211,8 @@ class _PixelButtonState extends State<PixelButton> {
   }
 }
 
-/// Spinner while loading, otherwise optional [leading] icon + single-line label.
+/// Spinner while loading, otherwise optional [leading] icon + single-line
+/// label scaled down to fit.
 class _PixelButtonLabel extends StatelessWidget {
   const _PixelButtonLabel({
     required this.label,
@@ -244,12 +245,18 @@ class _PixelButtonLabel extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
         if (label.isNotEmpty)
           Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTypography.gameButton(fontSize: fontSize, color: color),
+            // Longer translations shrink to fit instead of being truncated.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: AppTypography.gameButton(
+                  fontSize: fontSize,
+                  color: color,
+                ),
+              ),
             ),
           ),
       ],

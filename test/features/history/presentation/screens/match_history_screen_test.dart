@@ -197,7 +197,8 @@ void main() {
       await tester.pumpWidget(buildSubject(bloc));
       await tester.pumpAndSettle();
 
-      expect(find.text('Offline'), findsOneWidget);
+      // Raw failure messages are never shown; the code maps to a translation.
+      expect(find.text('Network connection unavailable.'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

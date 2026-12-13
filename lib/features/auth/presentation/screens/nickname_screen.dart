@@ -90,10 +90,14 @@ class _NicknameFormState extends State<_NicknameForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'nickname.title'.tr().toUpperCase(),
-          textAlign: TextAlign.center,
-          style: AppTypography.gameDisplay(),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'nickname.title'.tr().toUpperCase(),
+            textAlign: TextAlign.center,
+            style: AppTypography.gameDisplay(),
+            maxLines: 1,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(

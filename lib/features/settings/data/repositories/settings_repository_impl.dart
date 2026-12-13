@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/error/error_mapper.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/localization/app_language.dart';
 import 'package:street_bridge/core/storage/preference_keys.dart';
 import 'package:street_bridge/core/storage/reactive_preferences.dart';
 import 'package:street_bridge/core/theme/app_theme.dart';
@@ -24,6 +25,7 @@ final class SettingsRepositoryImpl implements SettingsRepository {
     return AppSettings(
       sfxEnabled: _preferences.get(PreferenceKeys.sfxEnabled),
       themeMode: _preferences.get(PreferenceKeys.themeMode),
+      appLanguage: _preferences.get(PreferenceKeys.appLanguage),
     );
   }
 
@@ -32,13 +34,19 @@ final class SettingsRepositoryImpl implements SettingsRepository {
     late StreamController<AppSettings> controller;
     StreamSubscription<bool>? sfxSub;
     StreamSubscription<AppThemeMode>? themeSub;
+    StreamSubscription<AppLanguage>? languageSub;
     var sfxEnabled = _preferences.get(PreferenceKeys.sfxEnabled);
     var themeMode = _preferences.get(PreferenceKeys.themeMode);
+    var appLanguage = _preferences.get(PreferenceKeys.appLanguage);
 
     void emitCurrent() {
       if (!controller.isClosed) {
         controller.add(
-          AppSettings(sfxEnabled: sfxEnabled, themeMode: themeMode),
+          AppSettings(
+            sfxEnabled: sfxEnabled,
+            themeMode: themeMode,
+            appLanguage: appLanguage,
+          ),
         );
       }
     }
@@ -58,10 +66,18 @@ final class SettingsRepositoryImpl implements SettingsRepository {
           themeMode = value;
           emitCurrent();
         }, onError: controller.addError);
+        languageSub = _preferences
+            .watch(PreferenceKeys.appLanguage)
+            .skip(1)
+            .listen((value) {
+              appLanguage = value;
+              emitCurrent();
+            }, onError: controller.addError);
       },
       onCancel: () async {
         await sfxSub?.cancel();
         await themeSub?.cancel();
+        await languageSub?.cancel();
         unawaited(controller.close());
       },
     );
@@ -79,6 +95,21 @@ final class SettingsRepositoryImpl implements SettingsRepository {
         error,
         stackTrace,
         '[SettingsRepository] Failed to persist sfxEnabled=$enabled',
+      );
+      return Left(mapExceptionToFailure(error));
+    }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> setAppLanguage(AppLanguage language) async {
+    try {
+      await _preferences.put(PreferenceKeys.appLanguage, language);
+      return const Right(unit);
+    } on Object catch (error, stackTrace) {
+      _talker.handle(
+        error,
+        stackTrace,
+        '[SettingsRepository] Failed to persist appLanguage=${language.name}',
       );
       return Left(mapExceptionToFailure(error));
     }

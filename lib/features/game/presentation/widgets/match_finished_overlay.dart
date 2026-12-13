@@ -49,12 +49,16 @@ class MatchFinishedOverlay extends StatelessWidget {
         children: [
           _MatchCompletePill(matchNumber: matchNum),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            'match_end.title'
-                .tr(namedArgs: {'number': '$matchNum'})
-                .toUpperCase(),
-            style: AppTypography.modalTitle(),
-            textAlign: TextAlign.center,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'match_end.title'
+                  .tr(namedArgs: {'number': '$matchNum'})
+                  .toUpperCase(),
+              style: AppTypography.modalTitle(),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -128,7 +132,9 @@ class _MatchCompletePill extends StatelessWidget {
           vertical: 3,
         ),
         child: Text(
-          'MATCH #$matchNumber COMPLETE',
+          'match_end.complete_tag'
+              .tr(namedArgs: {'number': '$matchNumber'})
+              .toUpperCase(),
           style: AppTypography.mono(
             fontSize: 11,
             color: AppColors.statusOnline,
