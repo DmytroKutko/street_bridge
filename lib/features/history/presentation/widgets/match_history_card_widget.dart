@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
+import 'package:street_bridge/core/widgets/bot_icon.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
 import 'package:street_bridge/features/history/domain/entities/match_history_record.dart';
 
@@ -34,6 +35,7 @@ class MatchHistoryCardWidget extends StatelessWidget {
           _HistoryCardHeader(
             matchNumber: record.matchNumber,
             isInstantNegativeWin: record.isInstantNegativeWin,
+            withBots: record.withBots,
             formattedTime: _formatTimestamp(record.finishedAt),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -51,11 +53,13 @@ class _HistoryCardHeader extends StatelessWidget {
   const _HistoryCardHeader({
     required this.matchNumber,
     required this.isInstantNegativeWin,
+    required this.withBots,
     required this.formattedTime,
   });
 
   final int matchNumber;
   final bool isInstantNegativeWin;
+  final bool withBots;
   final String formattedTime;
 
   @override
@@ -96,7 +100,24 @@ class _HistoryCardHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
-        _HistoryBadge(label: badgeLabel, color: badgeColor, fontSize: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            _HistoryBadge(label: badgeLabel, color: badgeColor, fontSize: 12),
+            if (withBots) ...[
+              const SizedBox(height: AppSpacing.xxs),
+              Semantics(
+                identifier: 'history_with_bots_badge',
+                container: true,
+                child: _HistoryBadge(
+                  label: 'history.with_bots'.tr(),
+                  color: AppColors.accentTextCyan,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -127,6 +148,10 @@ class _HistoryPlayerRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
       child: Row(
         children: [
+          if (player.isBot) ...[
+            BotIcon(semanticsLabel: 'lobby.bot_label'.tr(), size: 15),
+            const SizedBox(width: AppSpacing.xxs),
+          ],
           Expanded(
             child: Text(
               player.displayName,

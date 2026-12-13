@@ -5,12 +5,18 @@ import {
   ok,
   type Result,
 } from "../../../_shared/errors/result.ts";
-import { serializeTableLobby } from "../../../_shared/multiplayer/index.ts";
+import {
+  isBotUserId,
+  serializeTableLobby,
+} from "../../../_shared/multiplayer/index.ts";
 import type { RealtimeBroadcaster } from "../../../_shared/realtime/broadcaster.ts";
 import type { TableLobby } from "../entities/table.ts";
 import type { TableRepository } from "../repositories/table_repository.ts";
 
-/** Host-only use case to kick a seated guest while waiting or between matches. */
+/**
+ * Host-only use case to kick a seated guest — or remove a bot (`bot:XXXX`) —
+ * while waiting or between matches.
+ */
 export class KickPlayerUseCase {
   readonly #repository: TableRepository;
   readonly #broadcaster: RealtimeBroadcaster;
@@ -111,7 +117,8 @@ export class KickPlayerUseCase {
           sent_at: nowIso,
         },
       },
-      {
+      // Bots have no personal channel to notify.
+      ...(isBotUserId(targetPlayer.userId) ? [] : [{
         topic: `user:${targetPlayer.userId}`,
         event: "player_kicked",
         payload: {
@@ -120,7 +127,7 @@ export class KickPlayerUseCase {
           reason: "kicked_by_host",
           sent_at: nowIso,
         },
-      },
+      }]),
       {
         topic: `table:${tableId}`,
         event: "table_updated",

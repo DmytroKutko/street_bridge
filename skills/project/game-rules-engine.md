@@ -9,7 +9,7 @@ Read [`docs/game-rules.md`](../../docs/game-rules.md) alongside this skill befor
 ## 1. Dual-Runtime Parity (`Dart` ↔ `TypeScript`)
 
 Street Bridge rules run in two pure-logic packages that MUST stay behaviorally identical:
-* **Flutter Client (instant local UI hints & future offline/bot post-MVP):** `lib/features/game/domain/rules/`
+* **Flutter Client (instant local UI hints):** `lib/features/game/domain/rules/`
 * **Supabase Backend (Authoritative PvP multiplayer validator):** `supabase/functions/_shared/game_rules/`
 
 ### Parity Rules
@@ -17,7 +17,7 @@ Street Bridge rules run in two pure-logic packages that MUST stay behaviorally i
 2. Never use unseeded `Random()` / `Math.random()` inside rule reducers or shufflers — inject a **seeded PRNG** so shuffles and bug reproductions are 100% deterministic.
 3. Maintain a single shared JSON test-vector suite (`supabase/functions/_shared/game_rules/test_vectors.json`) executed by **both** `flutter test` and Deno tests whenever any rule changes.
 4. Any rule change MUST update Dart, TypeScript, `docs/game-rules.md`, and `test_vectors.json` in the same PR.
-5. **MVP Scope:** Strictly **2 to 4 human players** (PvP; bots are post-MVP). The initial flipped discard card is neutral (no opening penalty or uncovered-`6` lock), the **previous round winner leads the next round**, «Bridge!» ends the round automatically, and crossing `±125` transitions the table to `match_finished` awaiting the host's **Play Again** or **Close Table** action.
+5. **Scope:** **2 to 4 seats** — humans plus optional server bots (`PlayerSeat.isBot`, Section 5). The initial flipped discard card is neutral (no opening penalty or uncovered-`6` lock), the **previous round winner leads the next round**, «Bridge!» ends the round automatically, and crossing `±125` transitions the table to `match_finished` awaiting the host's **Play Again** or **Close Table** action.
 
 ---
 
@@ -36,6 +36,7 @@ PlayTurnCommand {
 1. **`getSelectableNextCards(tableState, hand, draftCards)`** → returns the set of cards in `hand` that can legally be appended next to `draftCards` (powers instant 0 ms client highlighting and order badges `1, 2, 3...`).
 2. **`canCommitTurn(tableState, hand, draftCards, declaredSuit)`** → returns `true` iff `draftCards` forms a complete legal turn (rejects empty drafts, uncovered trailing `6`, or trailing `J` without `declaredSuit`).
 3. **`applyTurn(matchState, playerId, command)`** → validates full sequence, updates discard pile & `consecutiveSameRankCount`, applies draw/skip effects, performs deck reshuffles, checks round/match end conditions (`empty hand`, `Bridge!` 4-of-a-kind, total deck exhaustion, `±125` scoring), and returns the next immutable state + structured domain events.
+4. **`confirmRoundContinue(session, seatIndex, rng, {autoConfirmAll})`** → the round-end confirmation gate (idempotent per seat; with `autoConfirmAll` every silent seat is confirmed). Emits `round_continue_updated`, and once every seated player confirmed deals the next round (`round_started`). Fails with `ROUND_NOT_AWAITING_CONTINUE` when no gate is open.
 
 ---
 
@@ -57,6 +58,8 @@ Every implementation and test suite MUST enforce these invariants:
    * Exact `+125` resets cumulative match score to `0`; `score > 125` ends the match (player(s) `> 125` get `+1` in `tableLosses`); `score < -125` ends the match as an instant win (winner gets `0`, all opponents get `+1` in `tableLosses`).
    * Model **three distinct state scopes**: `TableSessionState` (endless session holding persistent `tableLosses` per player until someone leaves) → `MatchState` (per-match `matchScores` resetting to `0` after each completed match) → `RoundState` (deck, discard pile, `consecutiveSameRankCount`, hands, active turn).
 
+8. **Round-End Continue Gate (No Automatic Deal):** When a round ends but the match does not, `applyTurn` / `applyDrawCard` / `applyPassTurn` MUST NOT deal the next round. They set `MatchState.roundContinue = { nextRoundLeadSeat, confirmedSeatIndices: [], deadlineAt }` and keep `lastRoundEnd` plus the ended round's state (remaining hands). While the gate is open every gameplay action fails with `ROUND_AWAITING_CONTINUE` and the sanitized view reports `activeSeatIndex = null`; only `confirmRoundContinue` (in BOTH Dart and TS) can deal the next round. `round_ended` carries `final_hands` and `finisher_last_move` (play order, only for `empty_hand`; `null` for `bridge` / `deck_exhausted`). The sanitized view exposes `round_end` only while the gate is open or after the match finished, plus `round_continue`. `test_vectors.json` covers `expectedFinisherLastMove`. `match_finished` has no gate.
+
 ---
 
 ## 4. Server-Authoritative Multiplayer & Hidden Information
@@ -64,3 +67,13 @@ Every implementation and test suite MUST enforce these invariants:
 * In online matches, the **Supabase backend** holds the full deck and all players' hands.
 * Broadcast **sanitized per-player views** only: each client receives its own `hand` plus opponents' `cardCount` (NEVER opponents' hidden cards or draw-deck order).
 * The client uses `lib/features/game/domain/rules/` strictly for optimistic UI hints (`getSelectableNextCards`, `canCommitTurn`), while the backend validates and resolves every `PlayTurnCommand` authoritatively.
+
+---
+
+## 5. Server Bots (`_shared/game_rules/bot.ts`, TypeScript only)
+
+* `chooseBotCommand(session, seatIndex, rng) → RuleResult<BotCommand>` returns ONE action (`play_turn` with optional `declaredSuit`, `draw_card` or `pass_turn`) for the active bot seat. It is a **strategy, not a rule**: it builds candidates only through `getSelectableNextCards` / `validateTurnSequence`, and every command is then applied by `applyTurn` / `applyDrawCard` / `applyPassTurn` like a human move.
+* **Pure and deterministic:** no I/O, no `Math.random()`; ties break with the injected seeded PRNG (the backend seeds it from `rngSeed` + `state_version`). It may read only public state plus the bot's own hand (never other hands or the deck order).
+* **No Dart counterpart:** the client never decides bot moves, so `lib/features/game/domain/rules/` needs no bot and `test_vectors.json` is unaffected. Dart only mirrors the seat flag (`SanitizedSeatSummary.isBot`).
+* **Seats:** `PlayerSeat.isBot` / `SanitizedSeatSummary.isBot`; `withBotRoundContinueConfirmations(session)` pre-confirms bot seats when the Continue gate opens (backend-only stamp, like `withRoundContinueDeadline`).
+* **Tests (`bot_test.ts`):** targeted heuristics (finish, Jack finish + suit, penalty dump, same-rank chain, covering `6`, Jack keeping, «Bridge!», draw → pass) plus a property test that plays whole bot-only matches for 2–4 seats and asserts every bot command is legal and every match finishes.

@@ -6,6 +6,7 @@ import {
   type Result,
 } from "../../../_shared/errors/result.ts";
 import {
+  humanUserIdsFromRows,
   type MultiplayerMatchStatus,
   serializeMatchHistorySummary,
   type TableLobby,
@@ -113,7 +114,7 @@ export class SupabaseGameRepository implements GameRepository {
     const playerRows = playersRes.data ?? [];
     const nameMapRes = await loadDisplayNames(
       this.#client,
-      playerRows.map((row) => row.user_id),
+      humanUserIdsFromRows(playerRows),
     );
     if (!nameMapRes.ok) return nameMapRes;
 
@@ -153,7 +154,9 @@ export class SupabaseGameRepository implements GameRepository {
       p_table_id: input.tableId,
       p_expected_version: input.expectedVersion,
       p_move_id: input.moveId,
-      p_actor_user_id: input.actorUserId,
+      // Generated RPC arg types are non-null; `null` marks a bot move and is
+      // stored as `actor_is_bot = true` by `commit_match_move`.
+      p_actor_user_id: input.actorUserId as string,
       p_actor_seat_index: input.actorSeatIndex,
       p_command_type: input.commandType,
       p_command_payload: input.commandPayload as unknown as Json,

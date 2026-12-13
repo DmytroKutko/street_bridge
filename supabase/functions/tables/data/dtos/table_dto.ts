@@ -3,6 +3,10 @@ import {
   type BackendError,
   backendError,
 } from "../../../_shared/errors/result.ts";
+import {
+  seatDisplayNameFromRow,
+  seatUserIdFromRow,
+} from "../../../_shared/multiplayer/index.ts";
 import type { Tables } from "../../../_shared/supabase/database.types.ts";
 import type {
   MultiplayerMatchStatus,
@@ -41,21 +45,27 @@ export function toTableRecord(row: TableRow): TableRecord {
   };
 }
 
+/** Maps a seat row; bots get `bot:XXXX` / `Bot_XXXX` and are always connected. */
 export function toSeatedPlayer(params: {
   readonly row: TablePlayerRow;
   readonly hostUserId: string;
-  readonly displayName: string;
+  readonly displayNameByUserId: Readonly<Record<string, string>>;
   readonly disconnectedUserIds: ReadonlySet<string>;
 }): SeatedPlayer {
-  const { row, hostUserId, displayName, disconnectedUserIds } = params;
+  const { row, hostUserId, displayNameByUserId, disconnectedUserIds } = params;
+  const userId = seatUserIdFromRow(row);
   return {
     seatIndex: row.seat_index,
-    userId: row.user_id,
-    displayName,
+    userId,
+    displayName: seatDisplayNameFromRow(
+      row,
+      new Map(Object.entries(displayNameByUserId)),
+    ),
     isHost: row.user_id === hostUserId,
     tableLosses: row.table_losses,
-    isConnected: !disconnectedUserIds.has(row.user_id),
+    isConnected: row.is_bot || !disconnectedUserIds.has(userId),
     joinedAt: row.joined_at,
+    isBot: row.is_bot,
   };
 }
 

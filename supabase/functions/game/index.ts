@@ -8,8 +8,10 @@ import { HttpRealtimeBroadcaster } from "../_shared/realtime/broadcaster.ts";
 import { createAdminClient } from "../_shared/supabase/clients.ts";
 import { SupabaseGameRepository } from "./data/repositories/supabase_game_repository.ts";
 import { AbortMatchUseCaseImpl } from "./domain/usecases/abort_match_use_case.ts";
+import { ContinueRoundUseCaseImpl } from "./domain/usecases/continue_round_use_case.ts";
 import { GetMatchStateUseCaseImpl } from "./domain/usecases/get_match_state_use_case.ts";
 import { PauseMatchUseCaseImpl } from "./domain/usecases/pause_match_use_case.ts";
+import { PlayBotMoveUseCaseImpl } from "./domain/usecases/play_bot_move_use_case.ts";
 import { ResumeMatchUseCaseImpl } from "./domain/usecases/resume_match_use_case.ts";
 import { SubmitMoveUseCaseImpl } from "./domain/usecases/submit_move_use_case.ts";
 import { createGameApp } from "./transport/app.ts";
@@ -30,13 +32,22 @@ const authenticatedHandler = withSupabase(
       serviceKey: env.supabaseServiceRoleKey,
     });
 
+    const continueRoundUseCase = new ContinueRoundUseCaseImpl(
+      repository,
+      broadcaster,
+    );
     const app = createGameApp({
       authOptions: { firebaseProjectId: env.firebaseProjectId },
-      getMatchStateUseCase: new GetMatchStateUseCaseImpl(repository),
+      getMatchStateUseCase: new GetMatchStateUseCaseImpl(
+        repository,
+        continueRoundUseCase,
+      ),
       submitMoveUseCase: new SubmitMoveUseCaseImpl(repository, broadcaster),
       pauseMatchUseCase: new PauseMatchUseCaseImpl(repository, broadcaster),
       resumeMatchUseCase: new ResumeMatchUseCaseImpl(repository, broadcaster),
       abortMatchUseCase: new AbortMatchUseCaseImpl(repository, broadcaster),
+      continueRoundUseCase,
+      playBotMoveUseCase: new PlayBotMoveUseCaseImpl(repository, broadcaster),
     });
 
     return await app.fetch(normalizeFunctionRequest(req, "game"));

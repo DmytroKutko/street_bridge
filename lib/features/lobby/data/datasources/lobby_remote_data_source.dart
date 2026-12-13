@@ -39,6 +39,9 @@ abstract interface class LobbyRemoteDataSource {
     required String targetUserId,
   });
 
+  /// `POST /tables/:tableId/bots` — seats a server bot (host only).
+  Future<TableLobbyDto> addBot(String tableId);
+
   Future<StartMatchResponseDto> startMatch(String tableId);
 
   Future<StartMatchResponseDto> playAgain(String tableId);
@@ -146,6 +149,15 @@ final class SupabaseLobbyRemoteDataSource implements LobbyRemoteDataSource {
     final response = await _edgeClient.post(
       '/tables/$tableId/kick',
       body: <String, dynamic>{'target_user_id': targetUserId},
+    );
+    return TableLobbyDto.fromJson(_requireMap(response.data, 'lobby'));
+  }
+
+  @override
+  Future<TableLobbyDto> addBot(String tableId) async {
+    final response = await _edgeClient.post(
+      '/tables/$tableId/bots',
+      body: const <String, dynamic>{},
     );
     return TableLobbyDto.fromJson(_requireMap(response.data, 'lobby'));
   }

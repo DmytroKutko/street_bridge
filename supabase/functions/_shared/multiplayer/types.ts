@@ -12,6 +12,8 @@ import type {
 export const SHORT_NETWORK_GRACE_SECONDS = 15;
 export const PAUSE_AUTO_TIMEOUT_SECONDS = 120;
 export const INVITE_TTL_SECONDS = 300;
+/** AFK window on the round results screen before silent seats auto-continue. */
+export const ROUND_CONTINUE_TIMEOUT_SECONDS = 60;
 
 export type TableStatus = "waiting" | "playing" | "match_finished" | "closed";
 
@@ -43,6 +45,8 @@ export interface SeatedPlayer {
   readonly tableLosses: number;
   readonly isConnected: boolean;
   readonly joinedAt: string;
+  /** Server bot seat (`userId` = `bot:XXXX`, `displayName` = `Bot_XXXX`). */
+  readonly isBot: boolean;
 }
 
 export interface TableInvite {
@@ -140,6 +144,7 @@ export interface MatchHistoryPlayerSummary {
   readonly tableLossesAfter: number;
   readonly isWinner: boolean;
   readonly isLoser: boolean;
+  readonly isBot: boolean;
 }
 
 export interface MatchHistorySummaryPayload {
@@ -147,5 +152,7 @@ export interface MatchHistorySummaryPayload {
   readonly endReason: MatchEndReason;
   readonly winnerSeatIndex: number | null;
   readonly loserSeatIndices: readonly number[];
+  /** Feeds the generated `match_history.with_bots` column (casual-only marker). */
+  readonly withBots: boolean;
   readonly players: readonly MatchHistoryPlayerSummary[];
 }

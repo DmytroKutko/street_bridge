@@ -126,12 +126,33 @@ final class GameRetryRequested extends GameEvent {
   const GameRetryRequested();
 }
 
-/// Dismisses the non-blocking round summary banner.
-final class RoundSummaryDismissed extends GameEvent {
-  const RoundSummaryDismissed();
+/// Confirms the round results (Continue) for the local seat on the server.
+final class RoundContinueRequested extends GameEvent {
+  const RoundContinueRequested();
+}
+
+/// One-second tick of the server-synced round results AFK countdown.
+final class RoundContinueTicked extends GameEvent {
+  const RoundContinueTicked();
+}
+
+/// Fires when a bot holding the turn at [stateVersion] should be nudged via
+/// `POST /game/:matchId/bot-move` (host after 1 s, others after 3 s).
+final class BotTurnTicked extends GameEvent {
+  const BotTurnTicked(this.stateVersion);
+
+  final int stateVersion;
+
+  @override
+  List<Object?> get props => [stateVersion];
 }
 
 /// Clears transient toast message after display.
 final class ToastCleared extends GameEvent {
   const ToastCleared();
+}
+
+/// Clears the ignored-input hint after the UI showed it.
+final class InputRejectionCleared extends GameEvent {
+  const InputRejectionCleared();
 }

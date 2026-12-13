@@ -23,7 +23,11 @@ import {
 } from "../../../_shared/multiplayer/index.ts";
 
 /** Canonical gameplay command types stored in `public.match_moves`. */
-export type MatchCommandType = "play_turn" | "draw_card" | "pass_turn";
+export type MatchCommandType =
+  | "play_turn"
+  | "draw_card"
+  | "pass_turn"
+  | "round_continue";
 
 /** Discriminated gameplay command validated by transport and executed in `SubmitMoveUseCase`. */
 export type GameMoveCommand =
@@ -75,7 +79,8 @@ export interface RecordedMove {
   readonly moveId: string;
   readonly matchId: string;
   readonly stateVersion: number;
-  readonly actorUserId: string;
+  /** `null` when a server bot made the move. */
+  readonly actorUserId: string | null;
   readonly actorSeatIndex: number;
   readonly commandType: MatchCommandType;
   readonly resultEvents: readonly TurnEvent[];

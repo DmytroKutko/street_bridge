@@ -45,6 +45,17 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-20 | Password manager autofill offer (manual) | B, A |
 | SMK-21 | Google / Apple sign-in (requires owner console setup) | B, A |
 | SMK-22 | Web build on GitHub Pages loads (release check) | Web (manual) |
+| SMK-23 | Round end gate: results, Continue, waiting list, next round | A, B (C optional) |
+| SMK-24 | Round end AFK: auto-continue after 60 s | A, B |
+| SMK-25 | Round results cards: last move vs Bridge / Deck Exhausted | A, B |
+| SMK-26 | Match finished standings show cards | A, B |
+| SMK-27 | Draw / Pass breathing hint (incl. uncoverable 6, reduce motion) | A or B |
+| SMK-28 | Wide-layout 2×2 action cluster and phone no-regression | A, B |
+| SMK-29 | Realtime token outage and move feedback | A, B |
+| SMK-30 | Ukrainian locale: language picker, persistence and localized UI | A, B |
+| SMK-31 | Solo host with 3 bots: notice, paced bot moves, round end | A |
+| SMK-32 | Mixed table (2 humans + 1 bot): BOT badge, Play Again, Remove bot | A, B |
+| SMK-33 | History "With bots" badge after a finished bot match (manual / optional) | A |
 
 ---
 
@@ -96,14 +107,14 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 
 **Steps**
 1. On B, read `menu_app_version`, then tap `menu_options_button`.
-2. Read `options_app_version` and the toggled state of `options_sfx_toggle` (label `Sound Effects On` / `Off`).
+2. Read `options_app_version`, the `options_language_selector` row, and the toggled state of `options_sfx_toggle` (label `Sound Effects On` / `Off`).
 3. Tap `options_sfx_toggle`.
 4. Tap `options_close_button`.
 5. Force-stop and relaunch the app on B; open `menu_options_button` again.
 6. Tap `options_sfx_toggle` to restore the original value, then `options_close_button`.
 
 **Expected Result**
-* The Options modal opens with `options_sfx_toggle`, an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), `options_app_version`, and `options_close_button`.
+* The Options modal opens with `options_sfx_toggle`, the Language row (`options_language_selector`, covered by SMK-30), an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), `options_app_version`, and `options_close_button`.
 * `menu_app_version` reads `v<X.Y.Z> (<N>)` matching `pubspec.yaml` of the installed build; `options_app_version` reads `Version v<X.Y.Z> (<N>)` with the same values.
 * Step 3 flips the toggle state and label.
 * After the relaunch (step 5) the toggle keeps the value set in step 3.
@@ -256,13 +267,13 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 
 **Steps**
 1. On A, tap `lobby_start_game_button`.
-2. Run the Draw/Pass loop on both devices concurrently (an in-page loop on A, a shell loop on B). Each iteration taps whichever enabled control is present (`round_summary_continue_button`, `game_draw_card_button`, `game_pass_turn_button`) until `match_play_again_button` / `match_leave_table_button` appears.
+2. Run the Draw/Pass loop on both devices concurrently (an in-page loop on A, a shell loop on B). Each iteration taps whichever enabled control is present (`round_summary_continue_button`, `game_draw_card_button`, `game_pass_turn_button`; Continue is a server confirmation, so both devices must tap it before the next round is dealt) until `match_play_again_button` / `match_leave_table_button` appears.
 3. On both devices, read the Match Finished overlay.
 4. On A, tap `match_play_again_button`.
 
 **Expected Result**
-* Step 2: drawing only (no plays) exhausts the deck; each round ends with `Deck Exhausted` and large penalty totals, so a player crosses `+125` within a few rounds. The match can also end after a single round (e.g. one player above `+125` while the other lands exactly on `+125` and resets to `0`), so a round summary may never appear.
-* Step 3: both devices show `Match #N Finished` with each player's final score and `L:` losses; the player above `+125` has `L: 1`.
+* Step 2: drawing only (no plays) exhausts the deck; each round ends with `Deck Exhausted` and large penalty totals, so a player crosses `+125` within a few rounds. The match can also end after a single round (e.g. one player above `+125` while the other lands exactly on `+125` and resets to `0`), so a round summary may never appear. Each round summary stays until both players confirmed Continue (or the `60 s` AFK timeout, SMK-24).
+* Step 3: both devices show `Match #N Finished` with each player's final score, `L:` losses and cards line (see SMK-26); the player above `+125` has `L: 1`.
 * A (host) sees `match_play_again_button` (enabled) and `match_close_table_button`; B (guest) sees `Waiting for host to start next match...` and `match_leave_table_button`.
 * Step 4: a new match starts on both devices with fresh hands and scores reset to `0`; table losses keep their values.
 
@@ -475,8 +486,8 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 Manual Web (Chrome) check run once after each release merge `release/vX.Y.Z → main`; it does not use devices A/B or the local dev stack.
 
 **Preconditions**
-* The Pages deploy workflow triggered by the `main` merge has finished successfully.
-* The prod Supabase backend has the current migrations and Edge Functions deployed, and the Firebase authorized domain `dmytrokutko.github.io` is configured.
+* The deploy workflow triggered by the `main` merge has finished successfully: its `backend` job (migrations, Edge Functions, `realtime-token` smoke) ran before the web build and deploy.
+* The Firebase authorized domain `dmytrokutko.github.io` is configured.
 
 **Steps**
 1. Open `https://dmytrokutko.github.io/street_bridge/` in Chrome (fresh profile or cleared site data).
@@ -488,3 +499,261 @@ Manual Web (Chrome) check run once after each release merge `release/vX.Y.Z → 
 * Step 2: the splash → Main Menu loads, a `Guest_<code>` profile is created, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)` from `pubspec.yaml` on `main`.
 * Step 3: the hash route reloads straight into the Main Menu (no 404, no blank screen).
 * Step 4: no uncaught errors in the console.
+
+---
+
+## SMK-23 — Round end gate: results, Continue, waiting list, next round
+
+Needs a round that ends without ending the match (a deck-exhaustion round with low penalties, a `Bridge!`, or an empty-hand finish). Cards cannot be played through the UI tree, so an empty-hand or Bridge end is a manual / seeded setup; a Draw-only loop reaches `Deck Exhausted` (SMK-11). With the optional third player C (`Medium_Tablet`) seated, repeat the waiting-list checks with 3 players.
+
+**Preconditions**
+* A hosts a started 2-player match (SMK-11 step 1); scores are well below `±125`.
+
+**Steps**
+1. Play (Draw/Pass loop on both devices, or the manual setup) until the round ends; on both devices wait for the round summary modal.
+2. On both devices, read the modal: end reason, score deltas, `round_result_hand_<seat>` per player, `round_summary_continue_button`.
+3. Tap outside the modal on A.
+4. On A, tap `round_summary_continue_button`.
+5. On A, read `round_summary_continue_button`, `round_summary_waiting_label`, `round_summary_countdown`.
+6. On B (still not confirmed), read the modal and the table behind it.
+7. On B, tap `round_summary_continue_button`.
+8. On both devices, read the table.
+
+**Expected Result**
+* Step 2: both devices show every player's remaining cards in the modal and no new hand is dealt yet; the table has no active turn (no `game_draw_card_button` / `game_pass_turn_button`).
+* Step 3: the modal stays open (not dismissible by tapping outside).
+* Step 5: the button reads `Waiting…` and is disabled; the label reads `Waiting for: Guest_<codeB>`; the countdown reads `Next round starts in {N}s` and counts down from about `60`.
+* Step 6: B's button is still enabled and its waiting list is `Waiting for: Guest_<codeB>` only; sending a gameplay action is impossible (no turn controls).
+* Steps 7–8: the modal hides on both devices only after the server deals; both receive new 5-card hands, the previous round winner leads, scores keep the round deltas. With 3 players, the waiting list shrinks as each player confirms (`Waiting for: <names>`), and the round starts only after the last one.
+
+---
+
+## SMK-24 — Round end AFK: auto-continue after 60 s
+
+**Preconditions**
+* A round just ended and the round summary modal is open on both devices (SMK-23 step 1).
+
+**Steps**
+1. On A, tap `round_summary_continue_button`. Do **not** touch B.
+2. On A, watch `round_summary_countdown` until it reaches `0` (about `60 s` after the round ended).
+3. Read both devices.
+
+**Expected Result**
+* Step 2: the countdown is derived from the server deadline (identical on both devices within a second or two); at `0` the clients send Continue themselves (retry every `3 s` while still waiting).
+* Step 3: B is auto-confirmed without any tap: the modal hides on both devices and the next round is dealt (new hands, leader = previous round winner). Reopening `GET /state` (relaunch) shows the same dealt round — no stuck gate.
+
+---
+
+## SMK-25 — Round results cards: last move vs Bridge / Deck Exhaustion
+
+**Preconditions**
+* A started 2-player match. Reaching an empty-hand end or a Bridge needs manual play (or a seeded setup); the `Deck Exhausted` end is reachable by the Draw loop.
+
+**Steps**
+1. End a round by **Deck Exhausted** (Draw loop); read the modal on both devices.
+2. *(Manual)* End a round by **Empty Hand** (a player plays their last card); read the modal.
+3. *(Manual)* End a round by **Bridge!** (4 cards of one rank in a row); read the modal.
+4. In each modal read `round_result_hand_<seat>` and `round_result_last_move_<seat>`.
+
+**Expected Result**
+* Step 1 and 3: every player's row lists their remaining hand cards (`No cards left` if empty); no `LAST MOVE` label appears and no `round_result_last_move_<seat>` node exists.
+* Step 2: the finisher's row shows `LAST MOVE` with the final move's cards in play order and `round_result_last_move_<seat>`; other players show their remaining hands; a finisher with Jacks shows the `-20` per Jack bonus.
+* The cards shown match the penalty points in every row; both devices show identical lines.
+
+---
+
+## SMK-26 — Match finished standings show cards
+
+**Preconditions**
+* SMK-11 state with a match about to finish (or run SMK-11 and read the overlay).
+
+**Steps**
+1. Finish a match (SMK-11 step 2).
+2. On both devices, read the Match Finished overlay.
+3. Read `round_result_hand_<seat>` / `round_result_last_move_<seat>` in the standings rows.
+
+**Expected Result**
+* Step 2: `Match #N Finished` appears directly after the deciding round, with no Continue gate and no round summary modal.
+* Step 3: each standings row shows the cards line of the deciding round (remaining hand, or `LAST MOVE` for the empty-hand finisher; `No cards left` when empty), identical on both devices.
+
+---
+
+## SMK-27 — Draw / Pass breathing hint (incl. uncoverable 6, reduce motion)
+
+**Preconditions**
+* A started match; the tester reads the active player's hand from the table (Flame canvas, manual). The hint appears only when the active player has **no legal complete turn** (no playable card, or only a `6` that cannot be covered).
+
+**Steps**
+1. On the active device with no playable card, read `game_draw_card_button` (before drawing); watch it for ~5 s.
+2. Tap `game_draw_card_button`; if the drawn card is still unplayable, read `game_pass_turn_button` and watch it for ~5 s.
+3. *(Manual)* With a hand whose only playable card is a `6` that no card in hand can cover, read `game_draw_card_button`.
+4. With a playable card in hand, read `game_draw_card_button`.
+5. Enable the OS reduce-motion setting (Android: Remove animations; Chrome: `prefers-reduced-motion`), relaunch, and repeat step 1.
+
+**Expected Result**
+* Steps 1–2: the control shows a slow (about `2.4 s` cycle) breathing dark-blue inner fill (`#1E40AF`) and exposes Semantics value `hint`.
+* Step 3: a `6` that cannot be covered is not a legal turn, so the Draw hint is shown.
+* Step 4: no hint (no breathing, no `hint` value) while a legal turn exists.
+* Step 5: the dark-blue fill is shown but static (no animation).
+
+---
+
+## SMK-28 — Wide-layout 2×2 action cluster and phone no-regression
+
+**Preconditions**
+* A in Chrome at a wide window (≥ 1024 px, then ≥ 1600 px), B on the phone AVD in portrait; a started match with it being the tested device's turn.
+
+**Steps**
+1. On A, read the positions of `game_clear_draft_button`, `game_draw_card_button`, `game_pass_turn_button`, `game_play_turn_button`.
+2. On A, widen the window to ≥ 1600 px and read the button size.
+3. On A, check that the hand does not overlap the cluster; make the turn change to the other player and back.
+4. On B (phone portrait), read the same four controls.
+
+**Expected Result**
+* Step 1: the four buttons form one 2×2 cluster docked at the bottom-right: `[Clear | Draw]` above `[Pass | Play]` (each ≈ `196–220 × 58 px`); the cluster is visible but with disabled slots when not on turn, so `Pass` / `Play` do not shift.
+* Step 2: buttons are `64 px` tall.
+* Step 3: the fanned hand stays clear of the cluster.
+* Step 4: the phone layout is unchanged (single action bar as before, only the hint of SMK-27 added).
+
+---
+
+## SMK-29 — Realtime token outage and move feedback
+
+Checks that private Realtime channels wait for a Realtime token instead of looping on `Unauthorized`, and that ignored taps during a move in flight give feedback. Log lines are read from the `flutter run` log of each device (`/tmp/street_bridge_smoke_<A|B>.log`) or `adb logcat`; how to stop and restart the local Edge Functions server is described in [`skills/project/qa-smoke-runner.md`](../../skills/project/qa-smoke-runner.md) §4.
+
+**Preconditions**
+* A and B are signed in and in the Main Menu (not seated at a table); `menu_online_status` reads `Online` on both.
+* The local Edge Functions server (`./scripts/supabase-dev-functions.sh`) is running.
+
+**Steps**
+1. Note the current end of both device logs. Stop the local Edge Functions server.
+2. On B, press `HOME`, then bring the app back to the foreground (B leaves and rejoins its Realtime channels, so it needs a fresh Realtime token while the token route is down). Keep the server stopped for about **20 s** and read `menu_online_status` on B.
+3. Restart the Edge Functions server; on B wait up to **30 s** and read `menu_online_status`.
+4. Read the device logs written since step 1.
+5. Start a 2-player match (A hosts, invites B, `lobby_start_game_button`, as in SMK-04 / SMK-06). While it is A's turn, tap a card of B's hand once (B is off-turn). Then, on B's turn, tap `game_draw_card_button` and immediately tap a card of B's hand (on Android send both taps in one shell command, e.g. `adb shell "input tap <draw>; input tap <card>"`, so the card tap lands while the draw is in flight). `game_draw_card_button` itself is disabled while a move is in flight, so a second Draw tap never reaches the game.
+6. On B, read `game_input_hint` right after each tap (the hint floats over the table for about `1.5 s` and never blocks the buttons), the local hand, and the B log; on A, read B's card-count badge.
+7. *(Manual)* On B's next turn, tap `game_draw_card_button`; right after the drawn card appears, tap a highlighted playable card on the canvas, wait about `2 s`, then tap `game_play_turn_button`.
+
+**Expected Result**
+* Step 2: B's `menu_online_status` reads `Reconnecting` (not `Online`) while the server is down; the B log shows `[Realtime] no realtime token (attempt n)` warnings with growing retry delays and **no** `status=channelError … Unauthorized` line for `presence:players` or `user`.
+* Step 3: within about `30 s` of the restart B's `menu_online_status` reads `Online` again (A sees B online again, e.g. a green dot in the lobby picker search for `codeB`).
+* Step 4: neither log contains an `Unauthorized` line for `presence:players` or `user` for the whole outage and recovery.
+* Step 6: the off-turn tap shows `game_input_hint` reading `Wait for your turn` and logs `[Game] card tap ignored: notYourTurn`; the card tap during the draw shows `Sending your move…` and logs `[Game] card tap ignored: moveInFlight`. Exactly **one** card was drawn: B's hand and A's badge for B grow by one. If the draw reply arrived before the card tap (the card simply gets selected, no `ignored` line), the step is inconclusive; repeat it on B's next turn.
+* Step 7 (if run): the selection stays (lifted card with its order badge) and is not reset by the late move reply; `game_play_turn_button` plays exactly that card and the discard pile updates on both devices.
+
+---
+
+## SMK-30 — Ukrainian locale: language picker, persistence and localized UI
+
+Checks the English / Ukrainian language setting, its persistence, and that no screen shows untranslated, clipped, mid-word-wrapped, or glyph-less text. The picker offers only concrete languages (no "System" entry), each with its flag and its name in its own language (`English`, `Українська`). Until the player picks one, the app follows the device: Ukrainian devices start in Ukrainian, every other device language starts in English. Android / iOS open the picker as a bottom sheet; Web / desktop open a dropdown.
+
+**Preconditions**
+* B (Android phone AVD) uses Ukrainian for the app (Settings → System → Languages → App languages, or `adb shell cmd locale set-app-locales io.github.dkutko.streetbridge --locales uk-UA`), app data cleared so no language was picked yet, and signed in as an anonymous guest on the Main Menu after a fresh launch.
+* A (Chrome) may use the same browser language (`uk`) or stay English; it is needed for steps 7–10.
+
+**Steps**
+1. Launch B and read the Main Menu texts (`menu_create_table_button`, `menu_options_button`, `menu_guest_pill`).
+2. Tap `menu_options_button`; read the Options title and the Language row (`options_language_selector` label).
+3. Tap `options_language_selector`; read the bottom sheet (`options_language_sheet`) options `options_language_option_en` and `options_language_option_uk` and their `selected` state.
+4. Tap `options_language_option_en`; read the Options title, `options_sfx_toggle` label, the `options_language_selector` label, and (behind the modal) the Main Menu button texts, without closing the modal or restarting the app.
+5. Open the selector again and tap `options_language_option_uk`; read the same texts again.
+6. Tap `options_close_button`, force-stop and relaunch B, open `menu_options_button` again, and read the `options_language_selector` label. Then pick English, relaunch, and confirm B starts in English although the app language is Ukrainian; switch back to Ukrainian afterwards.
+7. On A (Chrome), open Options and click `options_language_selector`; read the dropdown options, pick `Українська`, and read the Options texts.
+8. Read the Ukrainian letters `і`, `ї`, `є`, `ґ` wherever they occur (e.g. Options and Lobby texts) in the visible UI (screenshot).
+9. With Ukrainian on both, run SMK-04 up to the lobby (A hosts, invites B, B accepts) and then SMK-06 to a started match; visit the Main Menu, Options, lobby modal (host footer `Закрити стіл` / `Почати гру`), game table HUD with action buttons (`game_clear_draft_button`, `game_draw_card_button`, `game_pass_turn_button`, `game_play_turn_button`), a round result, and the pause overlay (send B to the background past the pause grace period, then bring it back), and check each for clipped, truncated, or mid-word-wrapped text.
+10. As host A (lobby open), trigger a backend error such as inviting a player who is already at the table (or any lobby error), and read the snackbar / toast text on A while its language is Ukrainian.
+11. On a tablet or Web (A, wide window) with Ukrainian, read the draw deck label on the Flame table at different deck sizes (e.g. 21, 22, and 25 cards left). On B (phone) read the same label.
+
+**Expected Result**
+* Step 1: with Ukrainian as the device / app language and no language picked yet, all texts are Ukrainian (e.g. `Створити стіл`); with any other device language the app would start in English.
+* Step 2: the title reads `НАЛАШТУВАННЯ` on a single line; the Language row sits between `options_sfx_toggle` and the Account section and shows the Ukrainian flag with `Українська`.
+* Step 3: a bottom sheet titled `Мова` lists the UK flag + `English` and the Ukrainian flag + `Українська`; only `options_language_option_uk` is `selected` (check mark); the last option is not covered by the gesture bar.
+* Step 4: the sheet closes and all texts switch to English immediately, with no restart and no flicker back; the selector shows the UK flag + `English`.
+* Step 5: all texts switch back to Ukrainian immediately.
+* Step 6: after relaunch the first frame is already Ukrainian (no English flash); an explicit English choice overrides the device language and persists across relaunches.
+* Step 7: Web shows an anchored dropdown (not a bottom sheet) with the same two flagged options; picking `Українська` switches the UI immediately.
+* Step 8: the letters render in Science Gothic with no tofu (empty box) glyphs and no fallback-font look.
+* Step 9: no text is clipped, truncated with an ellipsis, wrapped mid-word, or overflowing in any of the listed screens; long headings shrink to one line and long button labels shrink to fit; the HUD, the match standings (`ХОСТ` chip, points label), the player score pills ("ви" suffix, stats line), the Jack suit picker, the round result and the pause overlay (disconnected tag, 2-minute auto-abort hint) are fully Ukrainian.
+* Step 10: the message is Ukrainian (from `common.errors.codes.<code>`), never the raw English backend message.
+* Step 11: on the wide layout the label shows the number with the correct Ukrainian plural form (e.g. `21 КАРТА`, `22 КАРТИ`, `25 КАРТ`); on the phone only the number is shown.
+
+---
+
+## SMK-31 — Solo host with 3 bots: notice, paced bot moves, round end
+
+Bots (`Bot_XXXX`, synthetic `bot:XXXX` ids) are seated by the host through the Add Player picker and played by the server; every human client nudges `POST /game/:matchId/bot-move` while a bot holds the turn (host after `1 s`, other humans after a `3 s` fallback). Cards cannot be played through the UI tree, so the host only drives the Draw/Pass loop.
+
+**Preconditions**
+* A is on the Main Menu, not seated; the one-time bots notice has not been shown on A yet (A's site data was cleared in SMK-01 and no bot was added since; otherwise clear A's `localStorage` / IndexedDB again, or skip the notice assertions of steps 3 and 5).
+* B is not needed (leave it on the Main Menu).
+
+**Steps**
+1. On A, tap `menu_create_table_button`; read `lobby_start_game_button`.
+2. On A, tap `lobby_add_player_slot_1`; read `lobby_add_bot_button`.
+3. On A, tap `lobby_add_bot_button`; read the screen.
+4. On A, tap `bots_notice_ok_button`; read the lobby.
+5. On A, tap `lobby_add_player_slot_2`, then `lobby_add_bot_button`; repeat once more for the third bot (`lobby_add_player_slot_3`). Read the lobby.
+6. On A, tap `lobby_start_game_button`.
+7. On A, watch the table while a bot holds the turn (the opponent pill with the active turn ring) and timestamp consecutive bot moves (e.g. card-count badge or discard pile changes); then take A's own turns with the Draw/Pass loop (`game_draw_card_button`, `game_pass_turn_button`).
+8. On A, read the opponent pills.
+9. Keep looping until `round_summary_continue_button` appears; read the modal and the table behind it. Stop after **120** turns or **10 min** without a round end and mark this step `Failed`.
+10. On A, tap `round_summary_continue_button`; read `round_summary_waiting_label` and `round_summary_countdown`.
+11. On A, read the table after the next round is dealt.
+
+**Expected Result**
+* Step 1: A opens the host lobby; `lobby_start_game_button` is disabled (1 player).
+* Step 2: the picker shows `lobby_add_bot_button` (robot icon, label `Add Bot`) enabled, next to the digit search input.
+* Step 3: the picker closes; seat 1 shows `lobby_bot_row_1` with the name `Bot_<XXXX>`, a robot icon and `lobby_kick_player_1` labelled `Remove`; `lobby_start_game_button` becomes enabled (host + 1 bot); the dialog `bots_notice_dialog` appears: `Playing with bots` / `Matches with bots don't count toward rating but are saved in history.`
+* Step 4: the dialog closes; adding the next bots (step 5) **never** shows the dialog again.
+* Step 5: seats 1–3 show `lobby_bot_row_1..3` (each `Remove`, distinct `Bot_<XXXX>` names); no `lobby_add_player_slot_*` remains and `lobby_add_bot_button` is not offered (all slots taken).
+* Step 6: a 4-player match starts (host + 3 bots) with fresh hands; no invites or other devices are involved.
+* Step 7: bots move on their own, about `1 s` apart (never all in the same instant); on A's turn the turn controls enable, and the HUD never shows a paused / disconnected state for any bot.
+* Step 8: the three opponent pills show a robot icon instead of the status dot, no disconnected / warning state, and the active turn ring follows the bot that is moving.
+* Step 9: the round summary modal appears; every bot's remaining cards (or `LAST MOVE`) are listed (`round_result_hand_<seat>` / `round_result_last_move_<seat>`); no new hand is dealt yet.
+* Step 10: the button reads `Waiting…` and disabled only briefly: bots auto-confirm, so `round_summary_waiting_label` never lists a bot (it is absent or lists nobody) and the next round is dealt right after A's Continue, without waiting for the `60 s` countdown.
+* Step 11: new 5-card hands are dealt, scores keep the round deltas, and bots keep moving about `1 s` apart.
+
+---
+
+## SMK-32 — Mixed table (2 humans + 1 bot): BOT badge, Play Again, Remove bot
+
+**Preconditions**
+* A hosts a waiting table with B seated in seat 1 (SMK-04 state) and the bots notice already claimed on A (SMK-31); otherwise the dialog appears once on A and is dismissed with `bots_notice_ok_button`.
+
+**Steps**
+1. On A, tap `lobby_add_player_slot_2`, then `lobby_add_bot_button`; read both lobbies.
+2. On A, tap `lobby_start_game_button`.
+3. Run the Draw/Pass loop on A and B concurrently (as in SMK-11) and, whenever the bot holds the turn, read both devices; keep going until `match_play_again_button` / `match_leave_table_button` appears. A round summary may appear on the way: tap `round_summary_continue_button` on both devices.
+4. Optionally, while the bot holds the turn, send B to the background for under `15 s` and bring it back; read A.
+5. On both devices, read the Match Finished overlay, in particular the bot's row.
+6. On A, tap `match_play_again_button`; read both devices.
+7. Finish this second match the same way as in step 3.
+8. On A, tap `lobby_kick_player_<botSeat>` (`Remove`) in the standings; read both devices; read `match_play_again_button` on A.
+
+**Expected Result**
+* Step 1: on A and on B the lobby shows `lobby_bot_row_2` with `Bot_<XXXX>` and a robot icon; A sees `Remove` (`lobby_kick_player_2`), B sees a read-only `BOT` badge and **no** `Remove` button.
+* Step 2: a 3-player match (A, B, bot) starts on both devices.
+* Step 3: the bot moves by itself about `1 s` apart on both A and B (A, the host, nudges after `1 s`; B only as a `3 s` fallback, so a bot move never takes much longer than a few seconds); both devices show the bot's robot icon in the opponent pill and no disconnected state; the round summary lists only humans in `round_summary_waiting_label` and the next round starts once A and B confirmed.
+* Step 4 (if run): no pause is triggered by the bot; only B's absence counts (SMK-07 behaviour for B).
+* Step 5: the standings show the bot with a robot icon and, on A, `lobby_kick_player_<botSeat>` labelled `Remove`; B sees no `Remove`. Cards lines are shown as in SMK-26.
+* Step 6: a new match starts with the same bot still seated (fresh hands, scores `0`, table losses kept).
+* Step 7: the second match finishes as expected.
+* Step 8: the bot disappears from both devices' standings / lobby seats; with host + B left `match_play_again_button` stays enabled (`>= 2` players).
+
+---
+
+## SMK-33 — History "With bots" badge after a finished bot match (manual / optional)
+
+Reaching `±125` against bots through Draw/Pass only can take many rounds; run this case on a table that already finished a match with a bot (SMK-32), or mark it `Skipped (manual)` if no bot match reached `±125`.
+
+**Preconditions**
+* At least one match with a bot finished (Match Finished shown in SMK-31 or SMK-32) and the host closed the table.
+
+**Steps**
+1. On A, tap `menu_history_button`.
+2. Read the card of the bot match and, below it, the cards of earlier human-only matches (SMK-11).
+3. On B (if it played SMK-32), repeat steps 1–2.
+
+**Expected Result**
+* Step 2: the bot match card shows `history_with_bots_badge` (`With bots`) under the result badge and a robot icon before each `Bot_<XXXX>` name; the human-only match cards show no such badge or icon.
+* Step 3: B sees the same badge and robot icon for the match it played with the bot; bots have no history of their own (they never appear as a viewer).

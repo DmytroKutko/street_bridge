@@ -13,6 +13,7 @@ import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/player_hand_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/procedural_card_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/street_bridge_game.dart';
+import 'package:street_bridge/features/game/presentation/flame/table_labels.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 
 class _MockAudioService extends Mock implements AudioService;
@@ -78,6 +79,11 @@ MultiplayerPlayerView _sampleView({int roundNumber = 1, int activeSeat = 0}) {
   );
 }
 
+final _labels = TableLabels(
+  deckCards: (count) => '$count CARDS',
+  bridgeBanner: () => 'BRIDGE!',
+);
+
 void main() {
   late _MockAudioService audioService;
 
@@ -95,7 +101,7 @@ void main() {
   group('StreetBridgeGame', () {
     testWithGame<StreetBridgeGame>(
       'should load cleanly, sync state, and launch sequential flights on CardDrawnEvent and CardsPlayedEvent',
-      () => StreetBridgeGame(audioService: audioService),
+      () => StreetBridgeGame(audioService: audioService, labels: _labels),
       (game) async {
         final baseView = _sampleView();
         game
@@ -178,7 +184,7 @@ void main() {
 
     testWithGame<StreetBridgeGame>(
       'should adapt responsive layout across Phone, Tablet Portrait, Tablet Landscape, and Desktop with draw deck strictly on table felt',
-      () => StreetBridgeGame(audioService: audioService),
+      () => StreetBridgeGame(audioService: audioService, labels: _labels),
       (game) async {
         final viewports = <Vector2>[
           Vector2(390, 844), // Phone Portrait (compact)
@@ -230,7 +236,7 @@ void main() {
 
     testWithGame<StreetBridgeGame>(
       'should lift selected cards subtly while preserving natural left-to-right fan z-order',
-      () => StreetBridgeGame(audioService: audioService),
+      () => StreetBridgeGame(audioService: audioService, labels: _labels),
       (game) async {
         game.onGameResize(Vector2(411, 914));
         final baseView = _sampleView();
@@ -282,7 +288,7 @@ void main() {
 
     testWithGame<StreetBridgeGame>(
       'should always converge to exact uniform fan spacing across rapid draw and play updates',
-      () => StreetBridgeGame(audioService: audioService),
+      () => StreetBridgeGame(audioService: audioService, labels: _labels),
       (game) async {
         game.onGameResize(Vector2(411, 914));
         final base = _sampleView();

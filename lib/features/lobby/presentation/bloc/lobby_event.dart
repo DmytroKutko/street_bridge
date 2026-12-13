@@ -75,6 +75,16 @@ final class KickPlayerRequested extends LobbyEvent {
   List<Object?> get props => [targetUserId];
 }
 
+/// Seats a server-driven bot in the next open slot (`droppable`, host only).
+final class AddBotRequested extends LobbyEvent {
+  const AddBotRequested();
+}
+
+/// Closes the one-time "Playing with bots" notice.
+final class BotsNoticeDismissed extends LobbyEvent {
+  const BotsNoticeDismissed();
+}
+
 /// Starts a new Street Bridge match once `>= 2` players are seated (`droppable`).
 final class StartMatchRequested extends LobbyEvent {
   const StartMatchRequested();

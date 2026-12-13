@@ -6,28 +6,40 @@ import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
+import 'package:street_bridge/features/game/presentation/widgets/round_result_cards.dart';
 
 /// Centered Midnight Club round completion modal displaying round winner/reason,
-/// score deltas, special bonuses (`-20` Jack / exact `125` reset), and an
-/// explicit `Continue` button.
+/// score deltas with the cards left in every hand (or the finisher's last
+/// move), special bonuses (`-20` Jack / exact `125` reset), and a `Continue`
+/// button that confirms the results on the server. After confirming it shows
+/// who is still reading the results and the AFK auto-continue countdown; the
+/// next round is dealt only once the server received every confirmation.
 class RoundSummaryBanner extends StatelessWidget {
   const RoundSummaryBanner({
     required this.summary,
     required this.players,
-    required this.onDismiss,
+    required this.onContinue,
+    this.confirmedSeatIndices = const <int>[],
+    this.hasConfirmed = false,
+    this.isConfirming = false,
+    this.remainingSeconds = 0,
     super.key,
   });
 
   final RoundEndedEvent summary;
   final List<SanitizedSeatSummary> players;
-  final VoidCallback onDismiss;
+  final VoidCallback onContinue;
+  final List<int> confirmedSeatIndices;
+  final bool hasConfirmed;
+  final bool isConfirming;
+  final int remainingSeconds;
 
   String _playerName(int? seatIndex) {
     if (seatIndex == null) return '';
     for (final seat in players) {
       if (seat.seatIndex == seatIndex) return seat.displayName;
     }
-    return 'Seat ${seatIndex + 1}';
+    return 'game.seat_fallback'.tr(namedArgs: {'number': '${seatIndex + 1}'});
   }
 
   String get _reasonText => switch (summary.reason) {
@@ -37,6 +49,11 @@ class RoundSummaryBanner extends StatelessWidget {
     RoundEndReason.bridge => 'game.round_reason_bridge'.tr(),
     RoundEndReason.deckExhausted => 'game.round_reason_deck_exhausted'.tr(),
   };
+
+  List<String> get _pendingNames => [
+    for (final seat in players)
+      if (!confirmedSeatIndices.contains(seat.seatIndex)) seat.displayName,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -49,18 +66,21 @@ class RoundSummaryBanner extends StatelessWidget {
       borderColor: isBridge
           ? AppColors.statusWarning
           : AppColors.accentNeonCyan,
-      onDismiss: onDismiss,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'game.round_summary'
-                .tr(namedArgs: {'round': '${summary.roundNumber}'})
-                .toUpperCase(),
-            style: AppTypography.modalTitle(
-              color: isBridge ? AppColors.statusWarning : AppColors.textLight,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'game.round_summary'
+                  .tr(namedArgs: {'round': '${summary.roundNumber}'})
+                  .toUpperCase(),
+              style: AppTypography.modalTitle(
+                color: isBridge ? AppColors.statusWarning : AppColors.textLight,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
             ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -97,20 +117,65 @@ class RoundSummaryBanner extends StatelessWidget {
               delta: summary.roundScoreDeltas[seat.seatIndex] ?? 0,
               totalScore: summary.updatedMatchScores[seat.seatIndex] ?? 0,
               isFinisher: summary.finisherSeatIndex == seat.seatIndex,
+              cards: RoundResultCards(
+                summary: summary,
+                seatIndex: seat.seatIndex,
+              ),
             ),
             const SizedBox(height: AppSpacing.xs),
           ],
           const SizedBox(height: AppSpacing.md),
+          if (hasConfirmed) ...[
+            _WaitingForPlayers(names: _pendingNames),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          if (remainingSeconds > 0) ...[
+            Semantics(
+              identifier: 'round_summary_countdown',
+              child: Text(
+                'game.round_auto_continue'.tr(
+                  namedArgs: {'seconds': '$remainingSeconds'},
+                ),
+                style: AppTypography.mono(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           PixelButton(
-            label: 'common.actions.continue'.tr(),
+            label: hasConfirmed
+                ? 'game.round_continue_waiting'.tr()
+                : 'common.actions.continue'.tr(),
             semanticsId: 'round_summary_continue_button',
             variant: PixelButtonVariant.primary,
             height: 48,
             fontSize: 18,
             expand: true,
-            onPressed: onDismiss,
+            isLoading: isConfirming,
+            onPressed: hasConfirmed || isConfirming ? null : onContinue,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WaitingForPlayers extends StatelessWidget {
+  const _WaitingForPlayers({required this.names});
+
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      identifier: 'round_summary_waiting_label',
+      child: Text(
+        'game.round_waiting_for'.tr(namedArgs: {'players': names.join(', ')}),
+        style: AppTypography.body(color: AppColors.accentNeonTube),
+        textAlign: TextAlign.center,
       ),
     );
   }
@@ -122,12 +187,14 @@ class _RoundPlayerDeltaRow extends StatelessWidget {
     required this.delta,
     required this.totalScore,
     required this.isFinisher,
+    required this.cards,
   });
 
   final String displayName;
   final int delta;
   final int totalScore;
   final bool isFinisher;
+  final Widget cards;
 
   @override
   Widget build(BuildContext context) {
@@ -150,36 +217,47 @@ class _RoundPlayerDeltaRow extends StatelessWidget {
           horizontal: AppSpacing.sm,
           vertical: AppSpacing.xs,
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.gameHud(
-                  fontSize: 14,
-                  color: isFinisher
-                      ? AppColors.accentNeonTube
-                      : AppColors.textLight,
-                ),
-              ),
-            ),
-            Text(
-              deltaText,
-              style: AppTypography.mono(fontSize: 13, color: deltaColor),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              '$totalScore / 125',
-              style: AppTypography.mono(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
+            _deltaLine(deltaText, deltaColor),
+            const SizedBox(height: 4),
+            cards,
           ],
         ),
       ),
+    );
+  }
+
+  Widget _deltaLine(String deltaText, Color deltaColor) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.gameHud(
+              fontSize: 14,
+              color: isFinisher
+                  ? AppColors.accentNeonTube
+                  : AppColors.textLight,
+            ),
+          ),
+        ),
+        Text(
+          deltaText,
+          style: AppTypography.mono(fontSize: 13, color: deltaColor),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Text(
+          '$totalScore / 125',
+          style: AppTypography.mono(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 }

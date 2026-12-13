@@ -33,12 +33,21 @@ abstract interface class GameRemoteDataSource {
     required int expectedVersion,
   });
 
+  /// `POST /game/:matchId/bot-move` — plays at most one due bot command.
+  Future<BotMoveResult> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  });
+
   Future<MatchPauseState> pauseMatch({
     required String matchId,
     required String disconnectedUserId,
   });
 
   Future<ResumeMatchResult> resumeMatch(String matchId);
+
+  /// `POST /game/:matchId/round/continue` — seat-based, idempotent.
+  Future<MultiplayerPlayerView> continueRound(String matchId);
 
   Future<AbortMatchOutcome> abortMatch({
     required String matchId,
@@ -47,6 +56,9 @@ abstract interface class GameRemoteDataSource {
 
   Future<void> joinHandChannel(String topic);
   Future<void> leaveHandChannel();
+
+  /// Drops `table:` (and its hand channel) once the server says we are gone.
+  Future<void> leaveTableChannel();
 
   Stream<RealtimeEventMessage> watchTableEvents(String tableId);
   Stream<RealtimeEventMessage> watchHandEvents();
@@ -123,6 +135,18 @@ final class GameRemoteDataSourceImpl implements GameRemoteDataSource {
   }
 
   @override
+  Future<BotMoveResult> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  }) async {
+    final response = await _edgeClient.post(
+      '/game/$matchId/bot-move',
+      body: <String, dynamic>{'expected_version': expectedVersion},
+    );
+    return parseBotMoveResult(response.data);
+  }
+
+  @override
   Future<MatchPauseState> pauseMatch({
     required String matchId,
     required String disconnectedUserId,
@@ -139,6 +163,14 @@ final class GameRemoteDataSourceImpl implements GameRemoteDataSource {
   Future<ResumeMatchResult> resumeMatch(String matchId) async {
     final response = await _edgeClient.post('/game/$matchId/resume');
     return parseResumeMatchResult(response.data);
+  }
+
+  @override
+  Future<MultiplayerPlayerView> continueRound(String matchId) async {
+    final response = await _edgeClient.post('/game/$matchId/round/continue');
+    return parseMultiplayerPlayerView(
+      response.data['player_view'] as Map<String, dynamic>,
+    );
   }
 
   @override
@@ -159,6 +191,9 @@ final class GameRemoteDataSourceImpl implements GameRemoteDataSource {
 
   @override
   Future<void> leaveHandChannel() => _realtimeService.leaveHandChannel();
+
+  @override
+  Future<void> leaveTableChannel() => _realtimeService.leaveTableChannel();
 
   @override
   Stream<RealtimeEventMessage> watchTableEvents(String tableId) =>

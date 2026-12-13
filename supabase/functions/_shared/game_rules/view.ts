@@ -20,6 +20,10 @@ export function sanitizeViewForPlayer(
 
   const match = session.match;
   const round = match?.round ?? null;
+  const roundContinue = match?.roundContinue ?? null;
+  // Remaining hands of every seat are public only once the round has ended.
+  const revealRoundEnd = match !== null &&
+    (roundContinue !== null || match.status === "finished");
   const topDiscardCard = round !== null && round.discardPile.length > 0
     ? (round.discardPile[round.discardPile.length - 1] ?? null)
     : null;
@@ -40,6 +44,7 @@ export function sanitizeViewForPlayer(
       cardCount: round !== null
         ? (round.hands[seat.seatIndex]?.length ?? 0)
         : 0,
+      isBot: seat.isBot === true,
     })),
     drawDeckCount: round?.drawDeck.length ?? 0,
     topDiscardCard,
@@ -48,10 +53,19 @@ export function sanitizeViewForPlayer(
     consecutiveSameRankCount: round?.consecutiveSameRankCount ?? 0,
     matchScores: match !== null ? { ...match.matchScores } : {},
     tableLosses: { ...session.tableLosses },
-    activeSeatIndex: round?.activeSeatIndex ?? null,
+    activeSeatIndex: roundContinue !== null
+      ? null
+      : (round?.activeSeatIndex ?? null),
     hasDrawnThisTurn: round?.hasDrawnThisTurn ?? false,
     uncoveredSixPending: round?.uncoveredSixPending ?? false,
     winnerSeatIndex: match?.winnerSeatIndex ?? null,
     loserSeatIndices: match !== null ? [...match.loserSeatIndices] : [],
+    roundEnd: revealRoundEnd ? (match?.lastRoundEnd ?? null) : null,
+    roundContinue: roundContinue !== null
+      ? {
+        ...roundContinue,
+        confirmedSeatIndices: [...roundContinue.confirmedSeatIndices],
+      }
+      : null,
   });
 }

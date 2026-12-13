@@ -138,6 +138,8 @@ final class RoundEndedEvent extends TurnEvent {
     required this.roundScoreDeltas,
     required this.updatedMatchScores,
     required this.resetToZeroSeatIndices,
+    this.finalHands = const <int, List<PlayingCard>>{},
+    this.finisherLastMove,
   });
 
   final int roundNumber;
@@ -149,6 +151,12 @@ final class RoundEndedEvent extends TurnEvent {
   final Map<int, int> updatedMatchScores;
   final List<int> resetToZeroSeatIndices;
 
+  /// Cards left in every seat's hand when the round ended (penalty basis).
+  final Map<int, List<PlayingCard>> finalHands;
+
+  /// Finisher's final move in play order; only for `empty_hand` round ends.
+  final List<PlayingCard>? finisherLastMove;
+
   @override
   List<Object?> get props => [
     roundNumber,
@@ -159,7 +167,46 @@ final class RoundEndedEvent extends TurnEvent {
     roundScoreDeltas,
     updatedMatchScores,
     resetToZeroSeatIndices,
+    finalHands,
+    finisherLastMove,
   ];
+}
+
+/// Round-end confirmation set changed (a seat pressed Continue or AFK timeout).
+final class RoundContinueUpdatedEvent extends TurnEvent {
+  const RoundContinueUpdatedEvent({
+    required this.roundNumber,
+    required this.confirmedSeatIndices,
+    required this.pendingSeatIndices,
+    required this.autoConfirmedSeatIndices,
+  });
+
+  final int roundNumber;
+  final List<int> confirmedSeatIndices;
+  final List<int> pendingSeatIndices;
+  final List<int> autoConfirmedSeatIndices;
+
+  @override
+  List<Object?> get props => [
+    roundNumber,
+    confirmedSeatIndices,
+    pendingSeatIndices,
+    autoConfirmedSeatIndices,
+  ];
+}
+
+/// Every seat confirmed the results: the next round was dealt.
+final class RoundStartedEvent extends TurnEvent {
+  const RoundStartedEvent({
+    required this.roundNumber,
+    required this.startingSeatIndex,
+  });
+
+  final int roundNumber;
+  final int startingSeatIndex;
+
+  @override
+  List<Object?> get props => [roundNumber, startingSeatIndex];
 }
 
 final class MatchEndedEvent extends TurnEvent {

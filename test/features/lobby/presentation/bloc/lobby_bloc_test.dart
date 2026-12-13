@@ -10,7 +10,9 @@ import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/lobby/domain/entities/lobby_realtime_event.dart';
 import 'package:street_bridge/features/lobby/domain/entities/session_context.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
+import 'package:street_bridge/features/lobby/domain/usecases/add_bot_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/cancel_invite_use_case.dart';
+import 'package:street_bridge/features/lobby/domain/usecases/claim_bots_notice_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/close_table_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/get_current_session_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/invite_player_use_case.dart';
@@ -37,6 +39,11 @@ class _MockCancelInviteUseCase extends Mock implements CancelInviteUseCase;
 
 class _MockKickPlayerUseCase extends Mock implements KickPlayerUseCase;
 
+class _MockAddBotUseCase extends Mock implements AddBotUseCase;
+
+class _MockClaimBotsNoticeUseCase extends Mock
+    implements ClaimBotsNoticeUseCase;
+
 class _MockStartMatchUseCase extends Mock implements StartMatchUseCase;
 
 class _MockLeaveTableUseCase extends Mock implements LeaveTableUseCase;
@@ -52,6 +59,8 @@ void main() {
   late _MockInvitePlayerUseCase invitePlayer;
   late _MockCancelInviteUseCase cancelInvite;
   late _MockKickPlayerUseCase kickPlayer;
+  late _MockAddBotUseCase addBot;
+  late _MockClaimBotsNoticeUseCase claimBotsNotice;
   late _MockStartMatchUseCase startMatch;
   late _MockLeaveTableUseCase leaveTable;
   late _MockCloseTableUseCase closeTable;
@@ -102,6 +111,7 @@ void main() {
     registerFallbackValue(
       const KickPlayerParams(tableId: 't', targetUserId: 'u'),
     );
+    registerFallbackValue(const AddBotParams(tableId: 't'));
     registerFallbackValue(const StartMatchParams(tableId: 't'));
     registerFallbackValue(const LeaveTableParams(tableId: 't'));
     registerFallbackValue(const CloseTableParams(tableId: 't'));
@@ -115,6 +125,8 @@ void main() {
     invitePlayer = _MockInvitePlayerUseCase();
     cancelInvite = _MockCancelInviteUseCase();
     kickPlayer = _MockKickPlayerUseCase();
+    addBot = _MockAddBotUseCase();
+    claimBotsNotice = _MockClaimBotsNoticeUseCase();
     startMatch = _MockStartMatchUseCase();
     leaveTable = _MockLeaveTableUseCase();
     closeTable = _MockCloseTableUseCase();
@@ -131,6 +143,8 @@ void main() {
         invitePlayer,
         cancelInvite,
         kickPlayer,
+        addBot,
+        claimBotsNotice,
         startMatch,
         leaveTable,
         closeTable,
@@ -350,6 +364,156 @@ void main() {
       ],
       verify: (_) {
         verify(() => startMatch(any())).called(1);
+      },
+    );
+  });
+  group('LobbyBloc add bot', () {
+    final botSeat = SeatedPlayer(
+      seatIndex: 1,
+      userId: 'bot:1234',
+      displayName: 'Bot_1234',
+      isHost: false,
+      tableLosses: 0,
+      isConnected: true,
+      joinedAt: now,
+      isBot: true,
+    );
+    final withBotLobby = singleHostLobby.copyWith(players: [hostSeat, botSeat]);
+    LobbyState readyHost({bool pickerOpen = true}) => LobbyState(
+      status: LobbyStatus.ready,
+      lobby: singleHostLobby,
+      currentUserId: 'host-1',
+      isPickerOpen: pickerOpen,
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should seat the bot and show the notice the first time',
+      build: () {
+        when(() => addBot(any())).thenAnswer((_) async => Right(withBotLobby));
+        when(() => claimBotsNotice(any()))
+            .thenAnswer((_) async => const Right(true));
+        return buildBloc();
+      },
+      seed: readyHost,
+      act: (bloc) => bloc.add(const AddBotRequested()),
+      expect: () => [
+        readyHost().copyWith(isSubmittingAction: true),
+        readyHost(pickerOpen: false)
+            .copyWith(lobby: withBotLobby, showBotsNotice: true),
+      ],
+      verify: (_) {
+        verify(() => addBot(const AddBotParams(tableId: 'table-1'))).called(1);
+        verify(() => claimBotsNotice(const NoParams())).called(1);
+      },
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should not show the notice again once it was shown',
+      build: () {
+        when(() => addBot(any())).thenAnswer((_) async => Right(withBotLobby));
+        when(() => claimBotsNotice(any()))
+            .thenAnswer((_) async => const Right(false));
+        return buildBloc();
+      },
+      seed: readyHost,
+      act: (bloc) => bloc.add(const AddBotRequested()),
+      skip: 1,
+      expect: () => [
+        readyHost(pickerOpen: false).copyWith(lobby: withBotLobby),
+      ],
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should surface TABLE_FULL and skip the notice when the server refuses',
+      build: () {
+        when(() => addBot(any())).thenAnswer(
+          (_) async =>
+              const Left(ServerFailure('Table is full.', code: 'TABLE_FULL')),
+        );
+        return buildBloc();
+      },
+      seed: readyHost,
+      act: (bloc) => bloc.add(const AddBotRequested()),
+      expect: () => [
+        readyHost().copyWith(isSubmittingAction: true),
+        readyHost().copyWith(
+          failure: const ServerFailure('Table is full.', code: 'TABLE_FULL'),
+        ),
+      ],
+      verify: (_) {
+        verifyNever(() => claimBotsNotice(any()));
+      },
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should drop a duplicate rapid AddBotRequested (droppable)',
+      build: () {
+        when(() => addBot(any())).thenAnswer((_) async {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          return Right(withBotLobby);
+        });
+        when(() => claimBotsNotice(any()))
+            .thenAnswer((_) async => const Right(false));
+        return buildBloc();
+      },
+      seed: readyHost,
+      act: (bloc) async {
+        bloc
+          ..add(const AddBotRequested())
+          ..add(const AddBotRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      },
+      verify: (_) {
+        verify(() => addBot(any())).called(1);
+      },
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should ignore AddBotRequested when no opponent slot is open',
+      build: buildBloc,
+      seed: () => LobbyState(
+        status: LobbyStatus.ready,
+        lobby: singleHostLobby.copyWith(
+          maxPlayers: 2,
+          players: [hostSeat, botSeat],
+        ),
+        currentUserId: 'host-1',
+      ),
+      act: (bloc) => bloc.add(const AddBotRequested()),
+      expect: () => const <LobbyState>[],
+      verify: (_) {
+        verifyNever(() => addBot(any()));
+      },
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should hide the notice on BotsNoticeDismissed',
+      build: buildBloc,
+      seed: () => readyHost().copyWith(showBotsNotice: true),
+      act: (bloc) => bloc.add(const BotsNoticeDismissed()),
+      expect: () => [readyHost()],
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should remove a bot through the kick flow with its synthetic id',
+      build: () {
+        when(() => kickPlayer(any()))
+            .thenAnswer((_) async => Right(singleHostLobby));
+        return buildBloc();
+      },
+      seed: () => readyHost(pickerOpen: false).copyWith(lobby: withBotLobby),
+      act: (bloc) => bloc.add(const KickPlayerRequested('bot:1234')),
+      skip: 1,
+      expect: () => [readyHost(pickerOpen: false)],
+      verify: (_) {
+        verify(
+          () => kickPlayer(
+            const KickPlayerParams(
+              tableId: 'table-1',
+              targetUserId: 'bot:1234',
+            ),
+          ),
+        ).called(1);
       },
     );
   });

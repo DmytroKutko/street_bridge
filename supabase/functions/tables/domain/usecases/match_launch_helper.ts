@@ -71,7 +71,10 @@ export async function launchFreshMatch(
     seatIndex: player.seatIndex,
     userId: player.userId,
     displayName: player.displayName,
+    ...(player.isBot ? { isBot: true } : {}),
   }));
+  // Bots have no client: no private hand channel and no per-seat sync.
+  const humans = players.filter((player) => !player.isBot);
 
   const sessionRes = createTableSession({ tableId, hostUserId, seats });
   if (!sessionRes.ok) {
@@ -103,7 +106,7 @@ export async function launchFreshMatch(
   };
 
   const playerChannelSecrets: Record<string, string> = {};
-  for (const player of players) {
+  for (const player of humans) {
     playerChannelSecrets[player.userId] = generateSecret();
   }
 
@@ -165,7 +168,7 @@ export async function launchFreshMatch(
   });
 
   let hostView: MultiplayerPlayerView | null = null;
-  for (const player of players) {
+  for (const player of humans) {
     const secret = playerChannelSecrets[player.userId];
     if (!secret) {
       return err(

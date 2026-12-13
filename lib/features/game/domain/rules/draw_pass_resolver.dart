@@ -45,9 +45,9 @@ RuleResult<TurnResolution> applyDrawCard(
       reason: RoundEndReason.deckExhausted,
       finisherSeatIndex: null,
       trailingJackCount: 0,
+      finisherLastMove: null,
       nextRoundLeadSeat: actorSeatIndex,
       events: events,
-      rng: rng,
     );
   }
 

@@ -11,8 +11,11 @@ import 'package:talker_flutter/talker_flutter.dart';
 /// `POST /profiles/realtime-token`. Tokens are cached and renewed once they
 /// are within `renewBefore` of expiry; concurrent callers share one request.
 abstract interface class RealtimeTokenProvider {
-  /// Returns a valid Realtime token, or `null` when one cannot be obtained
-  /// (the socket then retries on its next join/heartbeat refresh).
+  /// Returns a valid Realtime token, or `null` when none can be obtained.
+  ///
+  /// `null` must never reach a private channel join: `realtime_client` would
+  /// fall back to the anon apikey and RLS would answer `Unauthorized`. Joins
+  /// therefore go through `RealtimeAuthGate`, which retries with backoff.
   Future<String?> getToken();
 
   /// Drops the cached token (e.g. after sign-out).
@@ -80,7 +83,11 @@ final class EdgeRealtimeTokenProvider implements RealtimeTokenProvider {
       return token;
     } on Object catch (error) {
       _talker.warning('[Realtime] realtime-token request failed: $error');
-      return _token;
+      // A still-valid cached token beats none; an expired one is useless.
+      final expiresAt = _expiresAt;
+      final cachedIsValid =
+          expiresAt != null && _now().toUtc().isBefore(expiresAt);
+      return generation == _generation && cachedIsValid ? _token : null;
     }
   }
 }

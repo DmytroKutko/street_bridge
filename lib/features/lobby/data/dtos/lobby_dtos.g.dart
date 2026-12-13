@@ -15,6 +15,7 @@ SeatedPlayerDto _$SeatedPlayerDtoFromJson(Map<String, dynamic> json) =>
       tableLosses: (json['table_losses'] as num).toInt(),
       isConnected: json['is_connected'] as bool,
       joinedAt: json['joined_at'] as String,
+      isBot: json['is_bot'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$SeatedPlayerDtoToJson(SeatedPlayerDto instance) =>
@@ -26,6 +27,7 @@ Map<String, dynamic> _$SeatedPlayerDtoToJson(SeatedPlayerDto instance) =>
       'table_losses': instance.tableLosses,
       'is_connected': instance.isConnected,
       'joined_at': instance.joinedAt,
+      'is_bot': instance.isBot,
     };
 
 TableInviteDto _$TableInviteDtoFromJson(Map<String, dynamic> json) =>

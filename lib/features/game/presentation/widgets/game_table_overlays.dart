@@ -9,6 +9,7 @@ import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_event.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:street_bridge/features/game/presentation/widgets/active_match_hud.dart';
+import 'package:street_bridge/features/game/presentation/widgets/input_rejection_hint.dart';
 import 'package:street_bridge/features/game/presentation/widgets/jack_suit_picker_modal.dart';
 import 'package:street_bridge/features/game/presentation/widgets/match_finished_overlay.dart';
 import 'package:street_bridge/features/game/presentation/widgets/paused_match_overlay.dart';
@@ -99,12 +100,23 @@ class GameTableOverlays extends StatelessWidget {
           onPassTurn: () => gameBloc.add(const PassTurnRequested()),
         ),
         if (gameState.isNetworkUnstable) const UnstableNetworkBanner(),
+        if (gameState.inputRejection != null)
+          InputRejectionHint(
+            reason: gameState.inputRejection!,
+            onExpired: () => gameBloc.add(const InputRejectionCleared()),
+          ),
         if (gameState.roundSummary != null &&
             gameState.status != GameStatus.finished)
           RoundSummaryBanner(
             summary: gameState.roundSummary!,
             players: mpView.view.players,
-            onDismiss: () => gameBloc.add(const RoundSummaryDismissed()),
+            confirmedSeatIndices:
+                mpView.view.roundContinue?.confirmedSeatIndices ??
+                const <int>[],
+            hasConfirmed: gameState.hasConfirmedRoundContinue,
+            isConfirming: gameState.isConfirmingRoundContinue,
+            remainingSeconds: gameState.roundContinueRemainingSeconds,
+            onContinue: () => gameBloc.add(const RoundContinueRequested()),
           ),
         if (gameState.pendingSuitPicker)
           JackSuitPickerModal(

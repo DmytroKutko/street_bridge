@@ -114,65 +114,12 @@ extension _GameBlocLifecycle on GameBloc {
     }
   }
 
-  Future<void> _submitMove(
-    Emitter<GameState> emit,
-    Future<Either<Failure, MoveReceipt>> Function() action,
-  ) async {
-    emit(state.copyWith(isSubmittingMove: true, failure: null));
-    final result = await action();
-    await result.fold((failure) => _onMoveFailure(failure, emit), (
-      receipt,
-    ) async {
-      // `turn_resolved` is usually broadcast before the HTTP reply arrives;
-      // replaying its events again would re-run card flights and SFX.
-      final alreadyAnimated = receipt.stateVersion <= _lastAppliedEventVersion;
-      if (!alreadyAnimated) {
-        _lastAppliedEventVersion = receipt.stateVersion;
-      }
-      _emitSnapshot(
-        receipt.playerView,
-        emit,
-        events: alreadyAnimated ? null : receipt.events,
-      );
-    });
-  }
-
-  Future<void> _onMoveFailure(Failure failure, Emitter<GameState> emit) async {
-    if (failure is VersionConflictFailure || failure is MatchPausedFailure) {
-      final resync = failure is VersionConflictFailure
-          ? failure.resyncPayload
-          : (failure as MatchPausedFailure).resyncPayload;
-      if (resync is MultiplayerPlayerView) {
-        _emitSnapshot(resync, emit, playTurnBell: false);
-        return;
-      }
-      if (state.matchId != null) {
-        final fetched = await _getMatchState(
-          GetMatchStateParams(matchId: state.matchId!),
-        );
-        fetched.fold(
-          (err) => emit(state.copyWith(isSubmittingMove: false, failure: err)),
-          (view) => _emitSnapshot(view, emit),
-        );
-        return;
-      }
-    }
-    if (failure is RuleFailure) {
-      _playSfx(GameSfx.invalidMove);
-    }
-    emit(
-      state.copyWith(
-        isSubmittingMove: false,
-        failure: failure,
-        toastMessage: failure.message,
-      ),
-    );
-  }
-
   void _onPresenceLeft(PresenceLeftDetected event, Emitter<GameState> _) {
     final isRunning =
         state.status == GameStatus.active || state.status == GameStatus.paused;
-    if (event.userId == state.playerView?.viewerSeat?.userId || !isRunning) {
+    if (event.userId == state.playerView?.viewerSeat?.userId ||
+        !isRunning ||
+        _isBotUserId(event.userId)) {
       return;
     }
     _timers.startGraceTimer(
@@ -190,7 +137,8 @@ extension _GameBlocLifecycle on GameBloc {
         state.status == GameStatus.active || state.status == GameStatus.paused;
     if (matchId == null ||
         state.presentUserIds.contains(event.userId) ||
-        !isRunning) {
+        !isRunning ||
+        _isBotUserId(event.userId)) {
       return;
     }
     final res = await _pauseMatch(
@@ -246,7 +194,7 @@ extension _GameBlocLifecycle on GameBloc {
           state.copyWith(
             isSubmittingMove: false,
             failure: failure,
-            toastMessage: failure.message,
+            toastMessage: failureMessageKey(failure),
           ),
         );
       },
@@ -310,45 +258,12 @@ extension _GameBlocLifecycle on GameBloc {
     emit(state.copyWith(failure: failure));
   }
 
-  void _emitSnapshot(
-    MultiplayerPlayerView view,
-    Emitter<GameState> emit, {
-    List<TurnEvent>? events,
-    Set<String>? presentIds,
-    bool playTurnBell = true,
-  }) {
-    final current = state.playerView;
-    if (current != null &&
-        current.matchId == view.matchId &&
-        view.stateVersion < current.stateVersion) {
-      // An older snapshot (slow receipt/resync) must never roll back a newer
-      // `player_state_synced`; only release the submit lock.
-      if (state.isSubmittingMove) {
-        emit(state.copyWith(isSubmittingMove: false));
-      }
-      return;
-    }
-    final base = presentIds == null
-        ? state
-        : state.copyWith(presentUserIds: presentIds);
-    final reduced = applyPlayerViewSnapshot(
-      current: base,
-      playerView: view,
-      computeDraft: _computeDraftTurn,
-      serverNow: _serverNow,
-      events: events,
-      playTurnBellIfBecameMine: playTurnBell,
-    );
-    emit(reduced.state);
-    _syncPauseTimer(reduced.state);
-    _playSfxList(reduced.sfxToPlay);
-  }
-
   void _syncPauseTimer(GameState nextState) {
     _timers.syncPauseTimer(
       isPaused: nextState.status == GameStatus.paused,
       onTick: () => add(const PauseTicked()),
     );
+    _syncRoundContinueTimer(nextState);
   }
 
   void _playSfx(GameSfx sfx) => unawaited(_audioService.play(sfx));

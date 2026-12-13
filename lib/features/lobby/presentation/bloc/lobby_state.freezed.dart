@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LobbyState {
 
- LobbyStatus get status; TableLobby? get lobby; String? get currentUserId; String get searchDigits; List<PlayerSearchResult> get searchResults; bool get isSearching; bool get isPickerOpen; bool get isSubmittingAction; String? get startedMatchId; String? get closedReason; bool get wasKicked; String? get declinedByDisplayName; Failure? get failure;
+ LobbyStatus get status; TableLobby? get lobby; String? get currentUserId; String get searchDigits; List<PlayerSearchResult> get searchResults; bool get isSearching; bool get isPickerOpen; bool get isSubmittingAction; String? get startedMatchId; String? get closedReason; bool get wasKicked; String? get declinedByDisplayName;/// True after the first bot ever was added on this device, until the
+/// one-time "Playing with bots" notice is dismissed.
+ bool get showBotsNotice; Failure? get failure;
 /// Create a copy of LobbyState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +29,20 @@ $LobbyStateCopyWith<LobbyState> get copyWith => _$LobbyStateCopyWithImpl<LobbySt
 @override
 bool operator ==(Object other) {
   final _this = this as LobbyState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LobbyState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.lobby, _this.lobby) || other.lobby == _this.lobby)&&(identical(other.currentUserId, _this.currentUserId) || other.currentUserId == _this.currentUserId)&&(identical(other.searchDigits, _this.searchDigits) || other.searchDigits == _this.searchDigits)&&const DeepCollectionEquality().equals(other.searchResults, _this.searchResults)&&(identical(other.isSearching, _this.isSearching) || other.isSearching == _this.isSearching)&&(identical(other.isPickerOpen, _this.isPickerOpen) || other.isPickerOpen == _this.isPickerOpen)&&(identical(other.isSubmittingAction, _this.isSubmittingAction) || other.isSubmittingAction == _this.isSubmittingAction)&&(identical(other.startedMatchId, _this.startedMatchId) || other.startedMatchId == _this.startedMatchId)&&(identical(other.closedReason, _this.closedReason) || other.closedReason == _this.closedReason)&&(identical(other.wasKicked, _this.wasKicked) || other.wasKicked == _this.wasKicked)&&(identical(other.declinedByDisplayName, _this.declinedByDisplayName) || other.declinedByDisplayName == _this.declinedByDisplayName)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LobbyState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.lobby, _this.lobby) || other.lobby == _this.lobby)&&(identical(other.currentUserId, _this.currentUserId) || other.currentUserId == _this.currentUserId)&&(identical(other.searchDigits, _this.searchDigits) || other.searchDigits == _this.searchDigits)&&const DeepCollectionEquality().equals(other.searchResults, _this.searchResults)&&(identical(other.isSearching, _this.isSearching) || other.isSearching == _this.isSearching)&&(identical(other.isPickerOpen, _this.isPickerOpen) || other.isPickerOpen == _this.isPickerOpen)&&(identical(other.isSubmittingAction, _this.isSubmittingAction) || other.isSubmittingAction == _this.isSubmittingAction)&&(identical(other.startedMatchId, _this.startedMatchId) || other.startedMatchId == _this.startedMatchId)&&(identical(other.closedReason, _this.closedReason) || other.closedReason == _this.closedReason)&&(identical(other.wasKicked, _this.wasKicked) || other.wasKicked == _this.wasKicked)&&(identical(other.declinedByDisplayName, _this.declinedByDisplayName) || other.declinedByDisplayName == _this.declinedByDisplayName)&&(identical(other.showBotsNotice, _this.showBotsNotice) || other.showBotsNotice == _this.showBotsNotice)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
 }
 
 
 @override
 int get hashCode {
   final _this = this as LobbyState;
-  return Object.hash(runtimeType,_this.status,_this.lobby,_this.currentUserId,_this.searchDigits,const DeepCollectionEquality().hash(_this.searchResults),_this.isSearching,_this.isPickerOpen,_this.isSubmittingAction,_this.startedMatchId,_this.closedReason,_this.wasKicked,_this.declinedByDisplayName,_this.failure);
+  return Object.hash(runtimeType,_this.status,_this.lobby,_this.currentUserId,_this.searchDigits,const DeepCollectionEquality().hash(_this.searchResults),_this.isSearching,_this.isPickerOpen,_this.isSubmittingAction,_this.startedMatchId,_this.closedReason,_this.wasKicked,_this.declinedByDisplayName,_this.showBotsNotice,_this.failure);
 }
 
 @override
 String toString() {
   final _this = this as LobbyState;
-  return 'LobbyState(status: ${_this.status}, lobby: ${_this.lobby}, currentUserId: ${_this.currentUserId}, searchDigits: ${_this.searchDigits}, searchResults: ${_this.searchResults}, isSearching: ${_this.isSearching}, isPickerOpen: ${_this.isPickerOpen}, isSubmittingAction: ${_this.isSubmittingAction}, startedMatchId: ${_this.startedMatchId}, closedReason: ${_this.closedReason}, wasKicked: ${_this.wasKicked}, declinedByDisplayName: ${_this.declinedByDisplayName}, failure: ${_this.failure})';
+  return 'LobbyState(status: ${_this.status}, lobby: ${_this.lobby}, currentUserId: ${_this.currentUserId}, searchDigits: ${_this.searchDigits}, searchResults: ${_this.searchResults}, isSearching: ${_this.isSearching}, isPickerOpen: ${_this.isPickerOpen}, isSubmittingAction: ${_this.isSubmittingAction}, startedMatchId: ${_this.startedMatchId}, closedReason: ${_this.closedReason}, wasKicked: ${_this.wasKicked}, declinedByDisplayName: ${_this.declinedByDisplayName}, showBotsNotice: ${_this.showBotsNotice}, failure: ${_this.failure})';
 }
 
 
@@ -51,7 +53,7 @@ abstract mixin class $LobbyStateCopyWith<$Res>  {
   factory $LobbyStateCopyWith(LobbyState value, $Res Function(LobbyState) _then) = _$LobbyStateCopyWithImpl;
 @useResult
 $Res call({
- LobbyStatus status, TableLobby? lobby, String? currentUserId, String searchDigits, List<PlayerSearchResult> searchResults, bool isSearching, bool isPickerOpen, bool isSubmittingAction, String? startedMatchId, String? closedReason, bool wasKicked, String? declinedByDisplayName, Failure? failure
+ LobbyStatus status, TableLobby? lobby, String? currentUserId, String searchDigits, List<PlayerSearchResult> searchResults, bool isSearching, bool isPickerOpen, bool isSubmittingAction, String? startedMatchId, String? closedReason, bool wasKicked, String? declinedByDisplayName, bool showBotsNotice, Failure? failure
 });
 
 
@@ -68,7 +70,7 @@ class _$LobbyStateCopyWithImpl<$Res>
 
 /// Create a copy of LobbyState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? lobby = freezed,Object? currentUserId = freezed,Object? searchDigits = null,Object? searchResults = null,Object? isSearching = null,Object? isPickerOpen = null,Object? isSubmittingAction = null,Object? startedMatchId = freezed,Object? closedReason = freezed,Object? wasKicked = null,Object? declinedByDisplayName = freezed,Object? failure = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? lobby = freezed,Object? currentUserId = freezed,Object? searchDigits = null,Object? searchResults = null,Object? isSearching = null,Object? isPickerOpen = null,Object? isSubmittingAction = null,Object? startedMatchId = freezed,Object? closedReason = freezed,Object? wasKicked = null,Object? declinedByDisplayName = freezed,Object? showBotsNotice = null,Object? failure = freezed,}) {
   return _then(LobbyState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as LobbyStatus,lobby: freezed == lobby ? _self.lobby : lobby // ignore: cast_nullable_to_non_nullable
@@ -82,7 +84,8 @@ as bool,startedMatchId: freezed == startedMatchId ? _self.startedMatchId : start
 as String?,closedReason: freezed == closedReason ? _self.closedReason : closedReason // ignore: cast_nullable_to_non_nullable
 as String?,wasKicked: null == wasKicked ? _self.wasKicked : wasKicked // ignore: cast_nullable_to_non_nullable
 as bool,declinedByDisplayName: freezed == declinedByDisplayName ? _self.declinedByDisplayName : declinedByDisplayName // ignore: cast_nullable_to_non_nullable
-as String?,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as String?,showBotsNotice: null == showBotsNotice ? _self.showBotsNotice : showBotsNotice // ignore: cast_nullable_to_non_nullable
+as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as Failure?,
   ));
 }
@@ -180,10 +183,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( LobbyStatus status,  TableLobby? lobby,  String? currentUserId,  String searchDigits,  List<PlayerSearchResult> searchResults,  bool isSearching,  bool isPickerOpen,  bool isSubmittingAction,  String? startedMatchId,  String? closedReason,  bool wasKicked,  String? declinedByDisplayName,  Failure? failure)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( LobbyStatus status,  TableLobby? lobby,  String? currentUserId,  String searchDigits,  List<PlayerSearchResult> searchResults,  bool isSearching,  bool isPickerOpen,  bool isSubmittingAction,  String? startedMatchId,  String? closedReason,  bool wasKicked,  String? declinedByDisplayName,  bool showBotsNotice,  Failure? failure)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LobbyState() when $default != null:
-return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,_that.searchResults,_that.isSearching,_that.isPickerOpen,_that.isSubmittingAction,_that.startedMatchId,_that.closedReason,_that.wasKicked,_that.declinedByDisplayName,_that.failure);case _:
+return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,_that.searchResults,_that.isSearching,_that.isPickerOpen,_that.isSubmittingAction,_that.startedMatchId,_that.closedReason,_that.wasKicked,_that.declinedByDisplayName,_that.showBotsNotice,_that.failure);case _:
   return orElse();
 
 }
@@ -201,10 +204,10 @@ return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( LobbyStatus status,  TableLobby? lobby,  String? currentUserId,  String searchDigits,  List<PlayerSearchResult> searchResults,  bool isSearching,  bool isPickerOpen,  bool isSubmittingAction,  String? startedMatchId,  String? closedReason,  bool wasKicked,  String? declinedByDisplayName,  Failure? failure)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( LobbyStatus status,  TableLobby? lobby,  String? currentUserId,  String searchDigits,  List<PlayerSearchResult> searchResults,  bool isSearching,  bool isPickerOpen,  bool isSubmittingAction,  String? startedMatchId,  String? closedReason,  bool wasKicked,  String? declinedByDisplayName,  bool showBotsNotice,  Failure? failure)  $default,) {final _that = this;
 switch (_that) {
 case _LobbyState():
-return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,_that.searchResults,_that.isSearching,_that.isPickerOpen,_that.isSubmittingAction,_that.startedMatchId,_that.closedReason,_that.wasKicked,_that.declinedByDisplayName,_that.failure);case _:
+return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,_that.searchResults,_that.isSearching,_that.isPickerOpen,_that.isSubmittingAction,_that.startedMatchId,_that.closedReason,_that.wasKicked,_that.declinedByDisplayName,_that.showBotsNotice,_that.failure);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -221,10 +224,10 @@ return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( LobbyStatus status,  TableLobby? lobby,  String? currentUserId,  String searchDigits,  List<PlayerSearchResult> searchResults,  bool isSearching,  bool isPickerOpen,  bool isSubmittingAction,  String? startedMatchId,  String? closedReason,  bool wasKicked,  String? declinedByDisplayName,  Failure? failure)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( LobbyStatus status,  TableLobby? lobby,  String? currentUserId,  String searchDigits,  List<PlayerSearchResult> searchResults,  bool isSearching,  bool isPickerOpen,  bool isSubmittingAction,  String? startedMatchId,  String? closedReason,  bool wasKicked,  String? declinedByDisplayName,  bool showBotsNotice,  Failure? failure)?  $default,) {final _that = this;
 switch (_that) {
 case _LobbyState() when $default != null:
-return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,_that.searchResults,_that.isSearching,_that.isPickerOpen,_that.isSubmittingAction,_that.startedMatchId,_that.closedReason,_that.wasKicked,_that.declinedByDisplayName,_that.failure);case _:
+return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,_that.searchResults,_that.isSearching,_that.isPickerOpen,_that.isSubmittingAction,_that.startedMatchId,_that.closedReason,_that.wasKicked,_that.declinedByDisplayName,_that.showBotsNotice,_that.failure);case _:
   return null;
 
 }
@@ -236,7 +239,7 @@ return $default(_that.status,_that.lobby,_that.currentUserId,_that.searchDigits,
 
 
 class _LobbyState extends LobbyState {
-  const _LobbyState({this.status = LobbyStatus.initial, this.lobby, this.currentUserId, this.searchDigits = '',  List<PlayerSearchResult> searchResults = const <PlayerSearchResult>[], this.isSearching = false, this.isPickerOpen = false, this.isSubmittingAction = false, this.startedMatchId, this.closedReason, this.wasKicked = false, this.declinedByDisplayName, this.failure}): _searchResults = searchResults,super._();
+  const _LobbyState({this.status = LobbyStatus.initial, this.lobby, this.currentUserId, this.searchDigits = '',  List<PlayerSearchResult> searchResults = const <PlayerSearchResult>[], this.isSearching = false, this.isPickerOpen = false, this.isSubmittingAction = false, this.startedMatchId, this.closedReason, this.wasKicked = false, this.declinedByDisplayName, this.showBotsNotice = false, this.failure}): _searchResults = searchResults,super._();
   
 
 @override@JsonKey() final  LobbyStatus status;
@@ -257,6 +260,9 @@ class _LobbyState extends LobbyState {
 @override final  String? closedReason;
 @override@JsonKey() final  bool wasKicked;
 @override final  String? declinedByDisplayName;
+/// True after the first bot ever was added on this device, until the
+/// one-time "Playing with bots" notice is dismissed.
+@override@JsonKey() final  bool showBotsNotice;
 @override final  Failure? failure;
 
 /// Create a copy of LobbyState
@@ -269,18 +275,18 @@ _$LobbyStateCopyWith<_LobbyState> get copyWith => __$LobbyStateCopyWithImpl<_Lob
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LobbyState&&(identical(other.status, status) || other.status == status)&&(identical(other.lobby, lobby) || other.lobby == lobby)&&(identical(other.currentUserId, currentUserId) || other.currentUserId == currentUserId)&&(identical(other.searchDigits, searchDigits) || other.searchDigits == searchDigits)&&const DeepCollectionEquality().equals(other.searchResults, _searchResults)&&(identical(other.isSearching, isSearching) || other.isSearching == isSearching)&&(identical(other.isPickerOpen, isPickerOpen) || other.isPickerOpen == isPickerOpen)&&(identical(other.isSubmittingAction, isSubmittingAction) || other.isSubmittingAction == isSubmittingAction)&&(identical(other.startedMatchId, startedMatchId) || other.startedMatchId == startedMatchId)&&(identical(other.closedReason, closedReason) || other.closedReason == closedReason)&&(identical(other.wasKicked, wasKicked) || other.wasKicked == wasKicked)&&(identical(other.declinedByDisplayName, declinedByDisplayName) || other.declinedByDisplayName == declinedByDisplayName)&&(identical(other.failure, failure) || other.failure == failure));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LobbyState&&(identical(other.status, status) || other.status == status)&&(identical(other.lobby, lobby) || other.lobby == lobby)&&(identical(other.currentUserId, currentUserId) || other.currentUserId == currentUserId)&&(identical(other.searchDigits, searchDigits) || other.searchDigits == searchDigits)&&const DeepCollectionEquality().equals(other.searchResults, _searchResults)&&(identical(other.isSearching, isSearching) || other.isSearching == isSearching)&&(identical(other.isPickerOpen, isPickerOpen) || other.isPickerOpen == isPickerOpen)&&(identical(other.isSubmittingAction, isSubmittingAction) || other.isSubmittingAction == isSubmittingAction)&&(identical(other.startedMatchId, startedMatchId) || other.startedMatchId == startedMatchId)&&(identical(other.closedReason, closedReason) || other.closedReason == closedReason)&&(identical(other.wasKicked, wasKicked) || other.wasKicked == wasKicked)&&(identical(other.declinedByDisplayName, declinedByDisplayName) || other.declinedByDisplayName == declinedByDisplayName)&&(identical(other.showBotsNotice, showBotsNotice) || other.showBotsNotice == showBotsNotice)&&(identical(other.failure, failure) || other.failure == failure));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,lobby,currentUserId,searchDigits,const DeepCollectionEquality().hash(_searchResults),isSearching,isPickerOpen,isSubmittingAction,startedMatchId,closedReason,wasKicked,declinedByDisplayName,failure);
+    return Object.hash(runtimeType,status,lobby,currentUserId,searchDigits,const DeepCollectionEquality().hash(_searchResults),isSearching,isPickerOpen,isSubmittingAction,startedMatchId,closedReason,wasKicked,declinedByDisplayName,showBotsNotice,failure);
 }
 
 @override
 String toString() {
-    return 'LobbyState(status: $status, lobby: $lobby, currentUserId: $currentUserId, searchDigits: $searchDigits, searchResults: $searchResults, isSearching: $isSearching, isPickerOpen: $isPickerOpen, isSubmittingAction: $isSubmittingAction, startedMatchId: $startedMatchId, closedReason: $closedReason, wasKicked: $wasKicked, declinedByDisplayName: $declinedByDisplayName, failure: $failure)';
+    return 'LobbyState(status: $status, lobby: $lobby, currentUserId: $currentUserId, searchDigits: $searchDigits, searchResults: $searchResults, isSearching: $isSearching, isPickerOpen: $isPickerOpen, isSubmittingAction: $isSubmittingAction, startedMatchId: $startedMatchId, closedReason: $closedReason, wasKicked: $wasKicked, declinedByDisplayName: $declinedByDisplayName, showBotsNotice: $showBotsNotice, failure: $failure)';
 }
 
 
@@ -291,7 +297,7 @@ abstract mixin class _$LobbyStateCopyWith<$Res> implements $LobbyStateCopyWith<$
   factory _$LobbyStateCopyWith(_LobbyState value, $Res Function(_LobbyState) _then) = __$LobbyStateCopyWithImpl;
 @override @useResult
 $Res call({
- LobbyStatus status, TableLobby? lobby, String? currentUserId, String searchDigits, List<PlayerSearchResult> searchResults, bool isSearching, bool isPickerOpen, bool isSubmittingAction, String? startedMatchId, String? closedReason, bool wasKicked, String? declinedByDisplayName, Failure? failure
+ LobbyStatus status, TableLobby? lobby, String? currentUserId, String searchDigits, List<PlayerSearchResult> searchResults, bool isSearching, bool isPickerOpen, bool isSubmittingAction, String? startedMatchId, String? closedReason, bool wasKicked, String? declinedByDisplayName, bool showBotsNotice, Failure? failure
 });
 
 
@@ -308,7 +314,7 @@ class __$LobbyStateCopyWithImpl<$Res>
 
 /// Create a copy of LobbyState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? lobby = freezed,Object? currentUserId = freezed,Object? searchDigits = null,Object? searchResults = null,Object? isSearching = null,Object? isPickerOpen = null,Object? isSubmittingAction = null,Object? startedMatchId = freezed,Object? closedReason = freezed,Object? wasKicked = null,Object? declinedByDisplayName = freezed,Object? failure = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? lobby = freezed,Object? currentUserId = freezed,Object? searchDigits = null,Object? searchResults = null,Object? isSearching = null,Object? isPickerOpen = null,Object? isSubmittingAction = null,Object? startedMatchId = freezed,Object? closedReason = freezed,Object? wasKicked = null,Object? declinedByDisplayName = freezed,Object? showBotsNotice = null,Object? failure = freezed,}) {
   return _then(_LobbyState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as LobbyStatus,lobby: freezed == lobby ? _self.lobby : lobby // ignore: cast_nullable_to_non_nullable
@@ -322,7 +328,8 @@ as bool,startedMatchId: freezed == startedMatchId ? _self.startedMatchId : start
 as String?,closedReason: freezed == closedReason ? _self.closedReason : closedReason // ignore: cast_nullable_to_non_nullable
 as String?,wasKicked: null == wasKicked ? _self.wasKicked : wasKicked // ignore: cast_nullable_to_non_nullable
 as bool,declinedByDisplayName: freezed == declinedByDisplayName ? _self.declinedByDisplayName : declinedByDisplayName // ignore: cast_nullable_to_non_nullable
-as String?,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as String?,showBotsNotice: null == showBotsNotice ? _self.showBotsNotice : showBotsNotice // ignore: cast_nullable_to_non_nullable
+as bool,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as Failure?,
   ));
 }

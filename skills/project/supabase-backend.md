@@ -77,7 +77,9 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 3. **Hidden Information & Anti-Cheat Split:**
    * Store full private state (`draw_deck` order, all players' hands) in an RLS-locked private table (`match_private_states`) with **zero client `SELECT` policies** — accessible only by Edge Functions via the server admin client.
    * Deliver only **sanitized per-player views** (caller's own `hand` + opponents' `cardCount`) via HTTP response and private **Supabase Realtime Broadcast** channels.
-4. **Cold-Start & Timeout Hygiene:**
+4. **Server Bots Without Long-Running Functions:**
+   * Bot seats (`table_players.is_bot`, domain id `bot:XXXX`) are played by the server, but never in a loop or sleep inside an Edge Function. Human clients send a paced tick (`POST /game/:matchId/bot-move { expected_version }`); each tick commits at most one bot command through the same `commit_match_move` row lock and `state_version` OCC, so duplicate ticks collapse into one commit and a paused match simply stops ticking. See `docs/mvp-backend-spec.md` §5.4.
+5. **Cold-Start & Timeout Hygiene:**
    * Avoid heavy Node polyfills or large transitive NPM trees.
    * Keep Edge Function execution fast (`< 300 ms`); never hold open long-polling loops — push state updates via **Supabase Realtime Broadcast** and **Presence**.
 
@@ -105,11 +107,12 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 | Flavor | Runtime | Commands / Scripts | Seed Data |
 | --- | --- | --- | --- |
 | **`dev`** | Local Docker Supabase (`http://127.0.0.1:54321`, Studio `http://127.0.0.1:54323`) | `./scripts/supabase-dev-up.sh`, `./scripts/supabase-dev-functions.sh`, `./scripts/supabase-dev-reset.sh`, `./scripts/supabase-dev-down.sh` | `supabase/seed.sql` runs on `db reset` |
-| **`prod`** | Hosted Supabase Cloud | `npx --yes supabase link --project-ref <REF>`, `npx --yes supabase db push`, `npx --yes supabase functions deploy <name>` | Never auto-seeded |
+| **`prod`** | Hosted Supabase Cloud | Deployed by CI on every push to `main` (`.github/workflows/deploy-web.yml` job `backend`: `db push`, `functions deploy`, `realtime-token` smoke) before the web build. Manual `npx --yes supabase link --project-ref <REF>`, `npx --yes supabase db push`, `npx --yes supabase functions deploy <name>` only as an owner-approved fallback | Never auto-seeded |
 
 * Always verify Supabase CLI flags with `npx --yes supabase <command> --help` instead of guessing.
 * Every schema change (tables, columns, indexes, RLS policies, SQL functions) MUST live in a versioned migration under `supabase/migrations/` (`npx --yes supabase migration new <name>` or `supabase db pull --local`).
 * Keep real secrets strictly in gitignored `supabase/.env.local` (`dev`) and `npx --yes supabase secrets set` (`prod`). Never commit `supabase/.temp/` or `supabase/.branches/`.
+* **Prod release order:** migrations and Edge Functions reach prod only through the CI `backend` job on a `release/vX.Y.Z → main` merge (`skills/personal/git-workflow.md` §2/§5); it fails closed (no web deploy) when a deploy secret or `REALTIME_JWT_SECRET` is missing. CI never sets Edge Function secrets: a new one must be added by the owner (`npx --yes supabase secrets set`) before the release.
 * **Realtime usage:** Broadcast for low-latency gameplay events, Presence for table online/ready status, Postgres queries/changes for durable lobby tables and match history.
 * **Private channels only:** Every Realtime channel is private (`private: true` on both the server broadcast and the client channel config) and authorized by RLS on `realtime.messages` through `security definer` helpers in the `private` schema. Clients may only `INSERT` Presence; Broadcast is server-only (service role). Any new topic shape MUST be added to `private.can_read_realtime_topic` / `private.can_write_realtime_topic` in a new migration. The Realtime socket authenticates with a Supabase-signed token from `POST /profiles/realtime-token` (`sub` = Firebase UID, `role = authenticated`), never the raw Firebase ID token (no `role` claim → `anon`); `REALTIME_JWT_SECRET` must be set locally (`supabase/.env.local`) and in prod (`supabase secrets set`).
 * **Row-locked lifecycle writes:** Multi-row match lifecycle changes (move commit, disconnect pause/resume, paused-match abort) go through one `service_role`-only `security invoker` RPC that takes `FOR UPDATE` on `matches` — never a sequence of separate PostgREST writes or read-modify-write of arrays in TypeScript.

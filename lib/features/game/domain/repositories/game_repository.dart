@@ -39,6 +39,13 @@ abstract interface class GameRepository {
     required int expectedVersion,
   });
 
+  /// Asks the server to play the due bot command at [expectedVersion]; any
+  /// client may call it (the host first, others as a lost-tick fallback).
+  Future<Either<Failure, BotMoveResult>> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  });
+
   /// Idempotently pauses the active match for [disconnectedUserId].
   Future<Either<Failure, MatchPauseState>> pauseMatch({
     required String matchId,
@@ -47,6 +54,10 @@ abstract interface class GameRepository {
 
   /// Reconnects the caller and resumes the match once all disconnected players return.
   Future<Either<Failure, ResumeMatchResult>> resumeMatch(String matchId);
+
+  /// Confirms the round results (Continue) for the caller's seat. Idempotent:
+  /// past the AFK deadline the server deals the next round for everyone.
+  Future<Either<Failure, MultiplayerPlayerView>> continueRound(String matchId);
 
   /// Aborts a paused match (`user_decision` or `disconnect_timeout`).
   Future<Either<Failure, AbortMatchOutcome>> abortMatch({

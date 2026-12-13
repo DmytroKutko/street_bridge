@@ -48,6 +48,7 @@ final class SeatedPlayerDto {
     required this.tableLosses,
     required this.isConnected,
     required this.joinedAt,
+    this.isBot = false,
   });
 
   factory SeatedPlayerDto.fromJson(Map<String, dynamic> json) =>
@@ -61,6 +62,7 @@ final class SeatedPlayerDto {
     tableLosses: entity.tableLosses,
     isConnected: entity.isConnected,
     joinedAt: entity.joinedAt.toUtc().toIso8601String(),
+    isBot: entity.isBot,
   );
 
   final int seatIndex;
@@ -70,6 +72,10 @@ final class SeatedPlayerDto {
   final int tableLosses;
   final bool isConnected;
   final String joinedAt;
+
+  /// Missing on servers that predate bots: treated as a human seat.
+  @JsonKey(defaultValue: false)
+  final bool isBot;
 
   Map<String, dynamic> toJson() => _$SeatedPlayerDtoToJson(this);
 
@@ -81,6 +87,7 @@ final class SeatedPlayerDto {
     tableLosses: tableLosses,
     isConnected: isConnected,
     joinedAt: DateTime.parse(joinedAt).toUtc(),
+    isBot: isBot,
   );
 }
 

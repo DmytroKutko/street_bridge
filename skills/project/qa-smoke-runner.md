@@ -64,14 +64,15 @@ Read alongside `skills/personal/my-emulator.md` (targets, `--profile` launch, te
 
 ## 4. Running the Suite
 
-1. Run cases **in index order** (`SMK-01` → `SMK-22`); each leaves the state the next one needs. To run a single case, first satisfy its Preconditions.
+1. Run cases **in index order** (`SMK-01` → `SMK-33`); each leaves the state the next one needs. To run a single case, first satisfy its Preconditions.
 2. For each case:
    * Record `start` (`date +%s`), then execute every step on the named device (switch the tool target between the browser and the Android serial).
    * After each step, poll the tree for the Expected Result for up to **10 s** (or the window the case states: pause grace `15 s` → poll **25 s**; the overlay typically appears ~16–17 s after B is backgrounded or force-stopped).
    * Record `end`, the duration, and the verdict: `Passed`, `Failed` (first unmet expectation + evidence), `Blocked` (precondition not met because an earlier case failed), or `Skipped (manual)`.
 3. **On failure:** capture a screenshot, a tree dump, and the last error lines of `adb logcat` / the browser console / `/tmp/street_bridge_smoke_<A|B>.log` for that device. Restore the precondition of the next case if possible (e.g. leave the table, relaunch); otherwise mark dependent cases `Blocked`.
-4. **SMK-11 loop guard:** stop the concurrent Draw/Pass loops after **120** turns or **10 min** without a Match Finished overlay and mark it `Failed`.
-5. Keep the emulator and apps running after the suite for triage and the post-QA telemetry audit (`skills/personal/my-emulator.md` §4).
+4. **SMK-29 token outage:** stop only the Edge Functions server you started in §3 step 1 (stop its background task / send `SIGINT` to that `supabase functions serve` process), leaving the Supabase stack and both apps running; check with `docker ps` that the `supabase_edge_runtime_*` container is gone. Restart it in the background with `./scripts/supabase-dev-functions.sh` and wait for its "Serving functions" output before polling the UI. Read the log lines the case asks for from `/tmp/street_bridge_smoke_<A|B>.log` (or `adb logcat` on B). If the functions server cannot be restarted, mark SMK-29 `Failed` and restore it before any further run.
+5. **SMK-11 loop guard:** stop the concurrent Draw/Pass loops after **120** turns or **10 min** without a Match Finished overlay and mark it `Failed`.
+6. Keep the emulator and apps running after the suite for triage and the post-QA telemetry audit (`skills/personal/my-emulator.md` §4).
 
 ---
 

@@ -20,6 +20,7 @@ void main() {
         'table_losses': 1,
         'is_connected': true,
         'joined_at': '2026-12-08T18:00:00.000Z',
+        'is_bot': false,
       },
       <String, dynamic>{
         'seat_index': 1,
@@ -29,6 +30,7 @@ void main() {
         'table_losses': 0,
         'is_connected': true,
         'joined_at': '2026-12-08T18:01:00.000Z',
+        'is_bot': false,
       },
     ],
     'pending_invites': <Map<String, dynamic>>[

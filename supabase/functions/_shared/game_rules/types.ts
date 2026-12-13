@@ -37,8 +37,11 @@ export interface PlayTurnCommand {
 
 export interface PlayerSeat {
   readonly seatIndex: number;
+  /** Firebase UID for humans; synthetic `bot:XXXX` id for server bots. */
   readonly userId: string;
   readonly displayName: string;
+  /** Server-driven bot seat (never disconnects, auto-confirms Continue). */
+  readonly isBot?: boolean;
 }
 
 /** Deterministic PRNG returning a float in `[0, 1)`. */
@@ -66,6 +69,33 @@ export interface RoundState {
 
 export type MatchStatus = "in_progress" | "finished";
 
+/** Final tally of a finished round, revealed to every seat once the round ends. */
+export interface RoundEndSummary {
+  readonly roundNumber: number;
+  readonly reason: RoundEndReason;
+  readonly finisherSeatIndex: number | null;
+  readonly trailingJackCount: number;
+  readonly handPenalties: Readonly<Record<number, number>>;
+  readonly roundScoreDeltas: Readonly<Record<number, number>>;
+  readonly updatedMatchScores: Readonly<Record<number, number>>;
+  readonly resetToZeroSeatIndices: readonly number[];
+  /** Cards left in every seat's hand when the round ended (penalty basis). */
+  readonly finalHands: Readonly<Record<number, readonly Card[]>>;
+  /** Finisher's final move in play order; only for `empty_hand` round ends. */
+  readonly finisherLastMove: readonly Card[] | null;
+}
+
+/**
+ * Gate between rounds: the next round is dealt only after every seat confirms
+ * the results (or the backend AFK deadline auto-confirms the silent seats).
+ */
+export interface RoundContinueState {
+  readonly nextRoundLeadSeat: number;
+  readonly confirmedSeatIndices: readonly number[];
+  /** Opaque ISO timestamp stamped by the backend; `null` in local/bot play. */
+  readonly deadlineAt: string | null;
+}
+
 export interface MatchState {
   readonly matchNumber: number;
   readonly status: MatchStatus;
@@ -73,6 +103,10 @@ export interface MatchState {
   readonly winnerSeatIndex: number | null;
   readonly loserSeatIndices: readonly number[];
   readonly round: RoundState;
+  /** Summary of the most recently ended round (kept for match results). */
+  readonly lastRoundEnd?: RoundEndSummary | null;
+  /** Non-null while the match waits for round-end confirmations. */
+  readonly roundContinue?: RoundContinueState | null;
 }
 
 export type TableSessionStatus =
@@ -85,7 +119,7 @@ export interface TableSessionState {
   readonly tableId: string;
   readonly hostUserId: string;
   readonly status: TableSessionStatus;
-  /** 2 to 4 human players seated in clockwise order (MVP has no bots). */
+  /** 2 to 4 seats in clockwise order: humans plus optional server bots. */
   readonly seats: readonly PlayerSeat[];
   /** Cumulative match losses per seat across the endless table session. */
   readonly tableLosses: Readonly<Record<number, number>>;
@@ -97,6 +131,7 @@ export interface SanitizedSeatSummary {
   readonly userId: string;
   readonly displayName: string;
   readonly cardCount: number;
+  readonly isBot: boolean;
 }
 
 /** Anti-cheat view for a specific seat: own hand + opponents' cardCount only. */
@@ -122,6 +157,12 @@ export interface SanitizedPlayerView {
   readonly uncoveredSixPending: boolean;
   readonly winnerSeatIndex: number | null;
   readonly loserSeatIndices: readonly number[];
+  /**
+   * Last round summary (with every seat's remaining hand) — exposed only while
+   * awaiting round-end confirmations or after the match finished.
+   */
+  readonly roundEnd: RoundEndSummary | null;
+  readonly roundContinue: RoundContinueState | null;
 }
 
 export type RuleErrorCode =
@@ -139,7 +180,9 @@ export type RuleErrorCode =
   | "UNEXPECTED_DECLARED_SUIT"
   | "ALREADY_DRAWN"
   | "MUST_DRAW_BEFORE_PASS"
-  | "CANNOT_PASS_WITH_UNCOVERED_SIX";
+  | "CANNOT_PASS_WITH_UNCOVERED_SIX"
+  | "ROUND_AWAITING_CONTINUE"
+  | "ROUND_NOT_AWAITING_CONTINUE";
 
 export type RuleResult<T> =
   | { readonly ok: true; readonly value: T }
@@ -193,6 +236,20 @@ export type TurnEvent =
     readonly roundScoreDeltas: Readonly<Record<number, number>>;
     readonly updatedMatchScores: Readonly<Record<number, number>>;
     readonly resetToZeroSeatIndices: readonly number[];
+    readonly finalHands: Readonly<Record<number, readonly Card[]>>;
+    readonly finisherLastMove: readonly Card[] | null;
+  }
+  | {
+    readonly type: "round_continue_updated";
+    readonly roundNumber: number;
+    readonly confirmedSeatIndices: readonly number[];
+    readonly pendingSeatIndices: readonly number[];
+    readonly autoConfirmedSeatIndices: readonly number[];
+  }
+  | {
+    readonly type: "round_started";
+    readonly roundNumber: number;
+    readonly startingSeatIndex: number;
   }
   | {
     readonly type: "match_ended";

@@ -98,6 +98,18 @@ DraftTurnState computeDraftTurn(
   ).getOrElse((_) => const DraftTurnState());
 }
 
+/// Whole seconds left before the server auto-continues the round results.
+int computeRoundContinueRemainingSeconds(
+  RoundContinueState? gate,
+  DateTime serverNow,
+) {
+  final deadline = gate?.deadlineAt;
+  if (deadline == null) return 0;
+  final remainingMs = deadline.difference(serverNow).inMilliseconds;
+  if (remainingMs <= 0) return 0;
+  return (remainingMs / 1000).ceil();
+}
+
 /// Applies an authoritative [MultiplayerPlayerView] snapshot onto [current].
 GameReduction applyPlayerViewSnapshot({
   required GameState current,
@@ -147,6 +159,16 @@ GameReduction applyPlayerViewSnapshot({
     }
   }
 
+  // The server snapshot is authoritative for the round results gate: show
+  // its summary while awaiting confirmations, hide it once the next round is
+  // dealt (the match-finished overlay owns the final results).
+  final view = playerView.view;
+  if (view.isAwaitingRoundContinue) {
+    nextRoundSummary = view.roundEnd ?? nextRoundSummary;
+  } else if (nextStatus != GameStatus.finished) {
+    nextRoundSummary = null;
+  }
+
   return GameReduction(
     state: current.copyWith(
       status: nextStatus,
@@ -158,6 +180,10 @@ GameReduction applyPlayerViewSnapshot({
       eventBatchId: nextBatchId,
       roundSummary: nextRoundSummary,
       pauseRemainingSeconds: pauseRemaining,
+      roundContinueRemainingSeconds: computeRoundContinueRemainingSeconds(
+        view.roundContinue,
+        serverNow,
+      ),
       failure: clearFailure ? null : current.failure,
     ),
     sfxToPlay: sfx,

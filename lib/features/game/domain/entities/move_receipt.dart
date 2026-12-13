@@ -18,6 +18,33 @@ abstract class MoveReceipt with _$MoveReceipt {
   }) = _MoveReceipt;
 }
 
+/// Reply of `POST /game/:matchId/bot-move`: [advanced] is `false` (with the
+/// current view and no events) when no bot move was due at that version.
+final class BotMoveResult extends Equatable {
+  const BotMoveResult({
+    required this.matchId,
+    required this.stateVersion,
+    required this.advanced,
+    required this.events,
+    required this.playerView,
+  });
+
+  final String matchId;
+  final int stateVersion;
+  final bool advanced;
+  final List<TurnEvent> events;
+  final MultiplayerPlayerView playerView;
+
+  @override
+  List<Object?> get props => [
+    matchId,
+    stateVersion,
+    advanced,
+    events,
+    playerView,
+  ];
+}
+
 /// Outcome returned by `POST /game/:matchId/abort`.
 enum AbortMatchOutcome { abortedToLobby, tableClosed }
 

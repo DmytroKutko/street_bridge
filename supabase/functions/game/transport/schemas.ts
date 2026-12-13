@@ -30,6 +30,11 @@ export const playTurnBodySchema = baseMoveSchema.extend({
 
 export const drawCardBodySchema = baseMoveSchema;
 
+/** Client-paced bot tick: only the state version the client last applied. */
+export const botMoveBodySchema = baseMoveSchema.pick({
+  expected_version: true,
+});
+
 export const passTurnBodySchema = baseMoveSchema;
 
 export const pauseMatchBodySchema = z.object({

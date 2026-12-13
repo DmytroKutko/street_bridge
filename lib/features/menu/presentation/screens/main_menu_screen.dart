@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/localization/failure_message.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
 import 'package:street_bridge/core/router/app_routes.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
@@ -61,11 +62,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     _ => raw,
   };
 
-  String _resolveFailure(Failure failure) => switch (failure) {
-    NetworkFailure() => 'common.errors.network'.tr(),
-    final Failure f when f.message.isNotEmpty => f.message,
-    _ => 'common.errors.generic'.tr(),
-  };
+  String _resolveFailure(Failure failure) => failureMessage(failure);
 
   void _showSnackBar(
     BuildContext context,

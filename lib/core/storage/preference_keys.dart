@@ -1,3 +1,4 @@
+import 'package:street_bridge/core/localization/app_language.dart';
 import 'package:street_bridge/core/theme/app_theme.dart';
 
 /// Typed descriptor for a preference persisted via `ReactivePreferences`.
@@ -33,6 +34,15 @@ abstract final class PreferenceKeys {
         ),
       );
 
+  /// Manual UI language choice (`system` follows the device locale).
+  static final PreferenceKey<AppLanguage> appLanguage =
+      PreferenceKey<AppLanguage>(
+        name: 'settings_app_language',
+        defaultValue: AppLanguage.system,
+        encode: (language) => language.name,
+        decode: AppLanguage.fromName,
+      );
+
   static const PreferenceKey<String> webHistoryCache = PreferenceKey<String>(
     name: 'web_cached_match_history_json',
     defaultValue: '[]',
@@ -57,12 +67,20 @@ abstract final class PreferenceKeys {
     defaultValue: false,
   );
 
+  /// Whether the one-time "Playing with bots" lobby notice was already shown.
+  static const PreferenceKey<bool> lobbyBotsNoticeShown = PreferenceKey<bool>(
+    name: 'lobby_bots_notice_shown',
+    defaultValue: false,
+  );
+
   static final Set<String> allowList = {
     sfxEnabled.name,
     themeMode.name,
+    appLanguage.name,
     webHistoryCache.name,
     guestProfileCache.name,
     biometricUnlockEnabled.name,
     biometricOfferShown.name,
+    lobbyBotsNoticeShown.name,
   };
 }

@@ -11,6 +11,7 @@ import 'package:street_bridge/features/game/presentation/flame/components/table_
 import 'package:street_bridge/features/game/presentation/flame/effects/card_flight_director.dart';
 import 'package:street_bridge/features/game/presentation/flame/effects/game_event_animator.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_assets.dart';
+import 'package:street_bridge/features/game/presentation/flame/table_labels.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 
 /// Interactive Midnight Club Flame canvas for Street Bridge gameplay.
@@ -23,11 +24,13 @@ final class StreetBridgeGame extends FlameGame {
     required this.audioService,
     this.onCardTapped,
     this.onDrawDeckTapped,
+    this.labels = const TableLabels.localized(),
   });
 
   final AudioService audioService;
   final void Function(PlayingCard card)? onCardTapped;
   final VoidCallback? onDrawDeckTapped;
+  final TableLabels labels;
 
   late TableAssets _assets;
   late TableLayoutMetrics _metrics;
@@ -70,6 +73,7 @@ final class StreetBridgeGame extends FlameGame {
     _drawDeck = DrawDeckComponent(
       assets: _assets,
       metrics: _metrics,
+      labels: labels,
       onDrawDeckTapped: onDrawDeckTapped,
     );
     _discardPile = DiscardPileComponent(assets: _assets, metrics: _metrics);
@@ -81,6 +85,7 @@ final class StreetBridgeGame extends FlameGame {
     _flightDirector = CardFlightDirector(
       assets: _assets,
       audioService: audioService,
+      labels: labels,
     );
 
     await addAll([

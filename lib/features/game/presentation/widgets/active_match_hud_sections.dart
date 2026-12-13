@@ -34,7 +34,7 @@ class HudTopControlsRow extends StatelessWidget {
       children: [
         PixelButton(
           semanticsId: 'game_sfx_toggle_button',
-          label: sfxEnabled ? 'SFX' : 'OFF',
+          label: sfxEnabled ? 'game.sfx_on'.tr() : 'game.sfx_off'.tr(),
           height: 40,
           fontSize: 13,
           compact: true,
@@ -105,8 +105,12 @@ class PositionedOpponentPill extends StatelessWidget {
         matchScore: view.matchScores[seat.seatIndex] ?? 0,
         tableLosses: view.tableLosses[seat.seatIndex] ?? 0,
         isActiveTurn: view.activeSeatIndex == seat.seatIndex,
+        // Bots never join Realtime Presence, yet are always connected.
         isConnected:
-            presentUserIds.isEmpty || presentUserIds.contains(seat.userId),
+            seat.isBot ||
+            presentUserIds.isEmpty ||
+            presentUserIds.contains(seat.userId),
+        isBot: seat.isBot,
         compact: metrics.isPhone,
       ),
     );

@@ -36,6 +36,19 @@ SanitizedSeatSummary parseSanitizedSeatSummary(Map<String, dynamic> json) {
     userId: json['user_id'] as String,
     displayName: json['display_name'] as String,
     cardCount: (json['card_count'] as num).toInt(),
+    isBot: json['is_bot'] as bool? ?? false,
+  );
+}
+
+/// Parses wire `round_continue` (round-end confirmation gate).
+RoundContinueState parseRoundContinueState(Map<String, dynamic> json) {
+  final deadlineRaw = json['deadline_at'];
+  return RoundContinueState(
+    nextRoundLeadSeat: (json['next_round_lead_seat'] as num).toInt(),
+    confirmedSeatIndices: parseIntList(json['confirmed_seat_indices']),
+    deadlineAt: deadlineRaw is String
+        ? DateTime.parse(deadlineRaw).toUtc()
+        : null,
   );
 }
 
@@ -55,6 +68,8 @@ SanitizedPlayerView parseSanitizedPlayerView(Map<String, dynamic> json) {
   final matchStatusRaw = json['match_status'];
   final activeSuitRaw = json['active_suit'];
   final topRankRaw = json['top_rank'];
+  final roundEndRaw = json['round_end'];
+  final roundContinueRaw = json['round_continue'];
 
   return SanitizedPlayerView(
     tableId: json['table_id'] as String,
@@ -83,6 +98,12 @@ SanitizedPlayerView parseSanitizedPlayerView(Map<String, dynamic> json) {
     uncoveredSixPending: json['uncovered_six_pending'] as bool? ?? false,
     winnerSeatIndex: (json['winner_seat_index'] as num?)?.toInt(),
     loserSeatIndices: parseIntList(json['loser_seat_indices']),
+    roundEnd: roundEndRaw is Map<String, dynamic>
+        ? parseRoundEndedEvent(roundEndRaw)
+        : null,
+    roundContinue: roundContinueRaw is Map<String, dynamic>
+        ? parseRoundContinueState(roundContinueRaw)
+        : null,
   );
 }
 
@@ -112,6 +133,18 @@ MoveReceipt parseMoveReceipt(Map<String, dynamic> json) {
     moveId: json['move_id'] as String,
     idempotentReplay: json['idempotent_replay'] as bool? ?? false,
     stateVersion: (json['state_version'] as num).toInt(),
+    events: parseTurnEventList(json['events']),
+    playerView: parseMultiplayerPlayerView(playerViewRaw),
+  );
+}
+
+/// Parses `POST /game/:matchId/bot-move` response `data`.
+BotMoveResult parseBotMoveResult(Map<String, dynamic> json) {
+  final playerViewRaw = json['player_view'] as Map<String, dynamic>;
+  return BotMoveResult(
+    matchId: json['match_id'] as String,
+    stateVersion: (json['state_version'] as num).toInt(),
+    advanced: json['advanced'] as bool? ?? false,
     events: parseTurnEventList(json['events']),
     playerView: parseMultiplayerPlayerView(playerViewRaw),
   );

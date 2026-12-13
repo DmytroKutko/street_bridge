@@ -3,12 +3,18 @@ import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/theme/pixel_notched_border.dart';
+import 'package:street_bridge/core/widgets/breathing_shape_fill.dart';
 
 /// Visual emphasis variants for Midnight Club pixel-notched buttons.
 enum PixelButtonVariant { primary, secondary, danger, warning, success }
 
 /// Interactive Midnight Club button with stepped pixel-notched frame,
 /// hover/press smoothness, and deterministic `ValueKey` + `Semantics`.
+///
+/// Set [suggested] to flag the button as the recommended next action: its
+/// inner fill slowly breathes towards [AppColors.surfaceButtonHint] via
+/// [BreathingShapeFill] (static under reduce motion) and its semantics value
+/// reads [suggestedSemanticsValue].
 class PixelButton extends StatefulWidget {
   const PixelButton({
     required this.label,
@@ -22,8 +28,13 @@ class PixelButton extends StatefulWidget {
     this.compact = false,
     this.expand = false,
     this.isLoading = false,
+    this.suggested = false,
     super.key,
   });
+
+  /// Semantics `value` exposed while the [suggested] hint is visible, so UI
+  /// tree inspection and smoke tests can detect the hinted action.
+  static const String suggestedSemanticsValue = 'hint';
 
   final String label;
   final VoidCallback? onPressed;
@@ -39,6 +50,10 @@ class PixelButton extends StatefulWidget {
   final bool expand;
   final bool isLoading;
 
+  /// Highlights the button as the suggested next action (ignored while
+  /// disabled).
+  final bool suggested;
+
   @override
   State<PixelButton> createState() => _PixelButtonState();
 }
@@ -48,6 +63,8 @@ class _PixelButtonState extends State<PixelButton> {
   bool _pressed = false;
 
   bool get _enabled => widget.onPressed != null && !widget.isLoading;
+
+  bool get _hintActive => widget.suggested && _enabled;
 
   Color get _borderColor {
     if (!_enabled) return AppColors.textMuted;
@@ -106,6 +123,13 @@ class _PixelButtonState extends State<PixelButton> {
         _enabled && (_hovered || widget.variant == PixelButtonVariant.primary)
         ? _borderColor.withValues(alpha: _hovered ? 0.5 : 0.25)
         : null;
+    final shape = PixelNotchedBorder(
+      borderColor: _borderColor,
+      strokeWidth: stroke,
+      notchSize: notch,
+      glowColor: glowColor,
+      glowBlurSigma: glowColor != null ? 8 : 0,
+    );
 
     Widget content = MouseRegion(
       cursor: _enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -123,62 +147,42 @@ class _PixelButtonState extends State<PixelButton> {
           scale: _pressed ? 0.97 : 1.0,
           duration: const Duration(milliseconds: 90),
           curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
-            height: widget.height,
-            width: widget.expand
-                ? double.infinity
-                : widget.label.isEmpty
-                ? widget.height
-                : null,
-            padding: widget.label.isEmpty
-                ? EdgeInsets.zero
-                : EdgeInsets.symmetric(
-                    horizontal: widget.compact ? AppSpacing.sm : AppSpacing.lg,
-                  ),
-            decoration: ShapeDecoration(
-              color: _fillColor,
-              shape: PixelNotchedBorder(
-                borderColor: _borderColor,
-                strokeWidth: stroke,
-                notchSize: notch,
-                glowColor: glowColor,
-                glowBlurSigma: glowColor != null ? 8 : 0,
-              ),
-            ),
-            child: Center(
-              widthFactor: (widget.expand || widget.label.isEmpty) ? null : 1,
-              child: widget.isLoading
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: _labelColor,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.leading != null) widget.leading!,
-                        if (widget.leading != null && widget.label.isNotEmpty)
-                          const SizedBox(width: AppSpacing.xs),
-                        if (widget.label.isNotEmpty)
-                          Flexible(
-                            child: Text(
-                              widget.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: AppTypography.gameButton(
-                                fontSize: widget.fontSize,
-                                color: _labelColor,
-                              ),
-                            ),
-                          ),
-                      ],
+          child: BreathingShapeFill(
+            active: _hintActive,
+            shape: shape,
+            baseColor: _fillColor,
+            hintColor: AppColors.surfaceButtonHint,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
+              height: widget.height,
+              width: widget.expand
+                  ? double.infinity
+                  : widget.label.isEmpty
+                  ? widget.height
+                  : null,
+              padding: widget.label.isEmpty
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(
+                      horizontal: widget.compact
+                          ? AppSpacing.sm
+                          : AppSpacing.lg,
                     ),
+              decoration: ShapeDecoration(
+                // BreathingShapeFill paints the fill while the hint is shown.
+                color: _hintActive ? null : _fillColor,
+                shape: shape,
+              ),
+              child: Center(
+                widthFactor: (widget.expand || widget.label.isEmpty) ? null : 1,
+                child: _PixelButtonLabel(
+                  label: widget.label,
+                  leading: widget.leading,
+                  isLoading: widget.isLoading,
+                  fontSize: widget.fontSize,
+                  color: _labelColor,
+                ),
+              ),
             ),
           ),
         ),
@@ -191,6 +195,7 @@ class _PixelButtonState extends State<PixelButton> {
         button: true,
         enabled: _enabled,
         label: widget.semanticsLabel ?? widget.label,
+        value: _hintActive ? PixelButton.suggestedSemanticsValue : null,
         onTap: _enabled ? widget.onPressed : null,
         // One node per button: the inner Text/GestureDetector would otherwise
         // repeat the label ("Exit Exit") in the UI tree and for screen readers.
@@ -203,5 +208,58 @@ class _PixelButtonState extends State<PixelButton> {
     }
 
     return content;
+  }
+}
+
+/// Spinner while loading, otherwise optional [leading] icon + single-line
+/// label scaled down to fit.
+class _PixelButtonLabel extends StatelessWidget {
+  const _PixelButtonLabel({
+    required this.label,
+    required this.leading,
+    required this.isLoading,
+    required this.fontSize,
+    required this.color,
+  });
+
+  final String label;
+  final Widget? leading;
+  final bool isLoading;
+  final double fontSize;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(strokeWidth: 2.2, color: color),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?leading,
+        if (leading != null && label.isNotEmpty)
+          const SizedBox(width: AppSpacing.xs),
+        if (label.isNotEmpty)
+          Flexible(
+            // Longer translations shrink to fit instead of being truncated.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: AppTypography.gameButton(
+                  fontSize: fontSize,
+                  color: color,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }

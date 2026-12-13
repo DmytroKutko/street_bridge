@@ -53,6 +53,8 @@ Local defaults:
 
 ### 2. Hosted Supabase Backend (`prod` flavor)
 
+Releases deploy the backend automatically: every push to `main` runs the `backend` job of `.github/workflows/deploy-web.yml` (migrations, Edge Functions, `realtime-token` smoke check) before the web build, so the client never ships ahead of the API. The manual commands below are only a fallback; Edge Function secrets such as `REALTIME_JWT_SECRET` are still set manually with `npx --yes supabase secrets set`.
+
 Link the repository to the hosted Supabase project (credentials stay local in gitignored `supabase/.temp/`):
 
 ```bash

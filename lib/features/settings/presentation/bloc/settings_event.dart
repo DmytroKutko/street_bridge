@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:street_bridge/core/localization/app_language.dart';
 
 /// Events processed by `SettingsBloc`.
 sealed class SettingsEvent extends Equatable {
@@ -11,6 +12,16 @@ sealed class SettingsEvent extends Equatable {
 /// Begins observing persisted settings reactively.
 final class WatchSettingsStarted extends SettingsEvent {
   const WatchSettingsStarted();
+}
+
+/// Persists a new UI language choice (`system` follows the device locale).
+final class AppLanguageChanged extends SettingsEvent {
+  const AppLanguageChanged(this.language);
+
+  final AppLanguage language;
+
+  @override
+  List<Object?> get props => [language];
 }
 
 /// Persists a new Sound Effects (SFX) enabled state.

@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/localization/failure_message.dart';
 import 'package:street_bridge/core/router/app_routes.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
@@ -192,8 +193,7 @@ class _SplashErrorCard extends StatelessWidget {
       UnsupportedPlatformFailure() => 'common.errors.unsupported_platform'.tr(),
       NetworkFailure() => 'common.errors.network'.tr(),
       AuthFailure() => 'common.errors.auth'.tr(),
-      final Failure f when f.message.isNotEmpty => f.message,
-      _ => 'common.errors.generic'.tr(),
+      _ => failureMessage(failure),
     };
   }
 

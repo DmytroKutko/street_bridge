@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:street_bridge/core/localization/failure_message.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
@@ -80,6 +81,8 @@ class _HostLobbyResponsiveBody extends StatelessWidget {
       occupiedUserIds: occupiedUserIds,
       onDigitsChanged: (digits) => bloc.add(SearchDigitsChanged(digits)),
       onSelectPlayer: (uid) => bloc.add(InvitePlayerRequested(uid)),
+      canAddBot: lobby.openInviteSlotCount > 0 && !state.isSubmittingAction,
+      onAddBot: () => bloc.add(const AddBotRequested()),
     );
 
     final mainPanel = ConstrainedBox(
@@ -179,7 +182,7 @@ class _HostLobbyPanel extends StatelessWidget {
           if (state.failure != null) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              state.failure!.message,
+              failureMessage(state.failure),
               style: AppTypography.body(
                 fontSize: 12,
                 color: AppColors.statusError,

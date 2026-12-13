@@ -1,8 +1,10 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/theme/pixel_notched_border.dart';
+import 'package:street_bridge/core/widgets/bot_icon.dart';
 import 'package:street_bridge/core/widgets/player_status_dot.dart';
 
 /// Compact Midnight Club HUD pill showing a player's name, connection dot,
@@ -15,6 +17,7 @@ class PlayerScorePill extends StatelessWidget {
     required this.tableLosses,
     required this.isActiveTurn,
     required this.isConnected,
+    this.isBot = false,
     this.isSelf = false,
     this.compact = false,
     this.turnBadgeLabel,
@@ -27,6 +30,9 @@ class PlayerScorePill extends StatelessWidget {
   final int tableLosses;
   final bool isActiveTurn;
   final bool isConnected;
+
+  /// Server-driven bot seat: shows a robot icon instead of the status dot.
+  final bool isBot;
   final bool isSelf;
   final bool compact;
   final String? turnBadgeLabel;
@@ -36,13 +42,22 @@ class PlayerScorePill extends StatelessWidget {
     final borderColor = isActiveTurn
         ? AppColors.accentNeonCyan
         : AppColors.borderHud;
-    final statsLine = isSelf
-        ? (compact
-              ? '$matchScore/125 • L:$tableLosses'
-              : 'Score: $matchScore / 125 • Table Losses: $tableLosses')
-        : (compact
-              ? '${cardCount}c • ${matchScore}p • L:$tableLosses'
-              : '$cardCount cards • $matchScore/125 • L:$tableLosses');
+    final stats = {
+      'score': '$matchScore',
+      'losses': '$tableLosses',
+      'cards': '$cardCount',
+    };
+    final statsLine = switch ((isSelf, compact)) {
+      (true, true) => 'game.pill_self_compact'.tr(namedArgs: stats),
+      (true, false) => 'game.pill_self_full'.tr(namedArgs: stats),
+      (false, true) => 'game.pill_other_compact'.tr(namedArgs: stats),
+      (false, false) => 'game.pill_other_full'.tr(
+        namedArgs: {
+          ...stats,
+          'cards': 'game.cards_short'.plural(cardCount, name: 'count'),
+        },
+      ),
+    };
 
     return DecoratedBox(
       decoration: ShapeDecoration(
@@ -76,16 +91,26 @@ class PlayerScorePill extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    PlayerStatusDot(
-                      kind: isConnected
-                          ? StatusDotKind.online
-                          : StatusDotKind.warning,
-                      size: compact ? 7 : 8,
-                    ),
+                    if (isBot)
+                      BotIcon(
+                        semanticsLabel: 'lobby.bot_label'.tr(),
+                        size: compact ? 12 : 14,
+                      )
+                    else
+                      PlayerStatusDot(
+                        kind: isConnected
+                            ? StatusDotKind.online
+                            : StatusDotKind.warning,
+                        size: compact ? 7 : 8,
+                      ),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        isSelf && !compact ? '$displayName (You)' : displayName,
+                        isSelf && !compact
+                            ? 'game.you_suffix'.tr(
+                                namedArgs: {'name': displayName},
+                              )
+                            : displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.gameHud(

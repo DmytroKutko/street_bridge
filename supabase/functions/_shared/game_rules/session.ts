@@ -1,22 +1,12 @@
-import {
-  dealRound,
-  dealRoundWithRng,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
-} from "./deck.ts";
-import { applyRoundScoring, applyTableLosses } from "./scoring.ts";
+import { dealRound, MAX_PLAYERS, MIN_PLAYERS } from "./deck.ts";
 import {
   errResult,
   type MatchState,
   okResult,
   type PlayerSeat,
-  type Prng,
-  type RoundEndReason,
   type RoundState,
   type RuleResult,
   type TableSessionState,
-  type TurnEvent,
-  type TurnResolution,
 } from "./types.ts";
 
 function buildZeroScores(
@@ -54,6 +44,12 @@ export function assertActiveTurn(
   if (session.match === null || session.match.status !== "in_progress") {
     return errResult("MATCH_NOT_ACTIVE", "No active match is in progress.");
   }
+  if (session.match.roundContinue) {
+    return errResult(
+      "ROUND_AWAITING_CONTINUE",
+      "The round has ended; waiting for every player to continue.",
+    );
+  }
   if (!session.seats.some((seat) => seat.seatIndex === actorSeatIndex)) {
     return errResult(
       "INVALID_SEAT",
@@ -67,105 +63,6 @@ export function assertActiveTurn(
     );
   }
   return okResult({ match: session.match, round: session.match.round });
-}
-
-/** Tallies round end scores and either finishes the match or deals next round. */
-export function finalizeRound(params: {
-  readonly session: TableSessionState;
-  readonly match: MatchState;
-  readonly endedRound: RoundState;
-  readonly reason: RoundEndReason;
-  readonly finisherSeatIndex: number | null;
-  readonly trailingJackCount: number;
-  readonly nextRoundLeadSeat: number;
-  readonly events: TurnEvent[];
-  readonly rng: Prng;
-}): RuleResult<TurnResolution> {
-  const {
-    session,
-    match,
-    endedRound,
-    reason,
-    finisherSeatIndex,
-    trailingJackCount,
-    nextRoundLeadSeat,
-    events,
-    rng,
-  } = params;
-
-  const scoring = applyRoundScoring({
-    matchScores: match.matchScores,
-    hands: endedRound.hands,
-    finishedBySeatIndex: finisherSeatIndex,
-    trailingJackCount,
-  });
-
-  events.push({
-    type: "round_ended",
-    roundNumber: endedRound.roundNumber,
-    reason,
-    finisherSeatIndex,
-    trailingJackCount,
-    handPenalties: scoring.handPenalties,
-    roundScoreDeltas: scoring.roundScoreDeltas,
-    updatedMatchScores: scoring.updatedMatchScores,
-    resetToZeroSeatIndices: scoring.resetToZeroSeatIndices,
-  });
-
-  if (scoring.matchEnded && scoring.matchEndReason !== null) {
-    const updatedTableLosses = applyTableLosses(
-      session.tableLosses,
-      scoring.loserSeatIndices,
-    );
-    events.push({
-      type: "match_ended",
-      matchNumber: match.matchNumber,
-      reason: scoring.matchEndReason,
-      winnerSeatIndex: scoring.winnerSeatIndex,
-      loserSeatIndices: scoring.loserSeatIndices,
-      finalMatchScores: scoring.updatedMatchScores,
-      updatedTableLosses,
-    });
-    return okResult({
-      session: {
-        ...session,
-        status: "match_finished",
-        tableLosses: updatedTableLosses,
-        match: {
-          ...match,
-          status: "finished",
-          matchScores: scoring.updatedMatchScores,
-          winnerSeatIndex: scoring.winnerSeatIndex,
-          loserSeatIndices: scoring.loserSeatIndices,
-          round: endedRound,
-        },
-      },
-      events,
-    });
-  }
-
-  // Match continues: previous round winner (or triggering actor) leads next.
-  const nextRoundRes = dealRoundWithRng({
-    seats: session.seats,
-    roundNumber: endedRound.roundNumber + 1,
-    startingSeatIndex: nextRoundLeadSeat,
-    rng,
-  });
-  if (!nextRoundRes.ok) {
-    return nextRoundRes;
-  }
-
-  return okResult({
-    session: {
-      ...session,
-      match: {
-        ...match,
-        matchScores: scoring.updatedMatchScores,
-        round: nextRoundRes.value,
-      },
-    },
-    events,
-  });
 }
 
 /** Creates an initial waiting table session for 2 to 4 human players. */
@@ -232,6 +129,8 @@ export function startFirstMatch(
       winnerSeatIndex: null,
       loserSeatIndices: [],
       round: dealt.value,
+      lastRoundEnd: null,
+      roundContinue: null,
     },
   });
 }
@@ -277,6 +176,8 @@ export function startNextMatch(
       winnerSeatIndex: null,
       loserSeatIndices: [],
       round: dealt.value,
+      lastRoundEnd: null,
+      roundContinue: null,
     },
   });
 }

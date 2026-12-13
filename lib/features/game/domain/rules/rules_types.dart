@@ -109,14 +109,20 @@ final class PlayerSeat extends Equatable {
     required this.seatIndex,
     required this.userId,
     required this.displayName,
+    this.isBot = false,
   });
 
   final int seatIndex;
+
+  /// Firebase UID for humans; synthetic `bot:XXXX` id for server bots.
   final String userId;
   final String displayName;
 
+  /// Server-driven bot seat (never disconnects, auto-confirms Continue).
+  final bool isBot;
+
   @override
-  List<Object?> get props => [seatIndex, userId, displayName];
+  List<Object?> get props => [seatIndex, userId, displayName, isBot];
 }
 
 enum RuleErrorCode {
@@ -134,7 +140,9 @@ enum RuleErrorCode {
   unexpectedDeclaredSuit('UNEXPECTED_DECLARED_SUIT'),
   alreadyDrawn('ALREADY_DRAWN'),
   mustDrawBeforePass('MUST_DRAW_BEFORE_PASS'),
-  cannotPassWithUncoveredSix('CANNOT_PASS_WITH_UNCOVERED_SIX');
+  cannotPassWithUncoveredSix('CANNOT_PASS_WITH_UNCOVERED_SIX'),
+  roundAwaitingContinue('ROUND_AWAITING_CONTINUE'),
+  roundNotAwaitingContinue('ROUND_NOT_AWAITING_CONTINUE');
 
   RuleErrorCode(this.wireValue);
 

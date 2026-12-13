@@ -4,13 +4,8 @@ import {
   err,
   ok,
   type Result,
-  ruleErrorToBackendError,
 } from "../../../_shared/errors/result.ts";
-import {
-  buildPersistedPublicState,
-  type MoveReceipt,
-  type PersistedMatchPrivateState,
-} from "../../../_shared/multiplayer/index.ts";
+import type { MoveReceipt } from "../../../_shared/multiplayer/index.ts";
 import type { RealtimeBroadcaster } from "../../../_shared/realtime/broadcaster.ts";
 import {
   type ActiveSeatedPlayer,
@@ -19,13 +14,8 @@ import {
   type GameMoveCommand,
   type MatchAggregate,
 } from "../entities/match.ts";
-import {
-  buildCommandPayload,
-  buildFinishMetadata,
-  buildPostMoveBroadcasts,
-  buildResyncError,
-  executeRulesCommand,
-} from "../entities/move_helpers.ts";
+import { buildResyncError } from "../entities/move_helpers.ts";
+import { commitRulesMove } from "../entities/rules_move_commit.ts";
 import type { GameRepository } from "../repositories/game_repository.ts";
 
 export interface SubmitMoveInput {
@@ -44,10 +34,16 @@ export interface SubmitMoveUseCase {
 export class SubmitMoveUseCaseImpl implements SubmitMoveUseCase {
   readonly #repository: GameRepository;
   readonly #broadcaster: RealtimeBroadcaster;
+  readonly #now: () => Date;
 
-  constructor(repository: GameRepository, broadcaster: RealtimeBroadcaster) {
+  constructor(
+    repository: GameRepository,
+    broadcaster: RealtimeBroadcaster,
+    now: () => Date = () => new Date(),
+  ) {
     this.#repository = repository;
     this.#broadcaster = broadcaster;
+    this.#now = now;
   }
 
   async execute(
@@ -95,104 +91,42 @@ export class SubmitMoveUseCaseImpl implements SubmitMoveUseCase {
       );
     }
 
-    // 3. Execute pure deterministic Street Bridge rules engine.
-    const ruleRes = executeRulesCommand(
-      context.privateState.session,
-      caller.seatIndex,
-      input.command,
-      (context.privateState.rngSeed + match.stateVersion) >>> 0,
-    );
-    if (!ruleRes.ok) {
-      return err(ruleErrorToBackendError(ruleRes.code, ruleRes.message));
-    }
-
-    const { session: nextSession, events } = ruleRes.value;
-    const nextMatch = nextSession.match;
-    if (!nextMatch) {
-      return err(
-        backendError(
-          "INTERNAL_ERROR",
-          "Rules engine returned session without active match.",
-        ),
-      );
-    }
-
-    const nextMatchStatus = nextMatch.status === "finished"
-      ? "finished"
-      : "in_progress";
-    const nextPrivateState: PersistedMatchPrivateState = {
-      ...context.privateState,
-      session: nextSession,
-    };
-
-    const finishPayloadRes = nextMatchStatus === "finished"
-      ? buildFinishMetadata(nextSession, events)
-      : ok(null);
-    if (!finishPayloadRes.ok) return finishPayloadRes;
-    const finishMeta = finishPayloadRes.value;
-
-    const commitRes = await this.#repository.commitMove({
-      matchId: match.matchId,
-      tableId: match.tableId,
-      expectedVersion: input.expectedVersion,
-      moveId: input.moveId,
-      actorUserId: caller.userId,
+    // 3. Run the rules engine and commit atomically (shared with bot moves).
+    const commitRes = await commitRulesMove({
+      repository: this.#repository,
+      broadcaster: this.#broadcaster,
+      now: this.#now(),
+      context,
       actorSeatIndex: caller.seatIndex,
-      commandType: input.command.type,
-      commandPayload: buildCommandPayload(input.command),
-      resultEvents: events,
-      nextPublicState: buildPersistedPublicState(nextSession),
-      nextPrivateState,
-      nextMatchStatus,
-      winnerSeatIndex: nextMatch.winnerSeatIndex,
-      ...(finishMeta
-        ? {
-          updatedTableLosses: finishMeta.updatedTableLosses,
-          historyParticipantIds: finishMeta.historyParticipantIds,
-          historySummary: finishMeta.historySummary,
-        }
-        : {}),
+      actorUserId: caller.userId,
+      viewer: caller,
+      moveId: input.moveId,
+      command: input.command,
     });
     if (!commitRes.ok) return commitRes;
-
-    if (commitRes.value.kind === "duplicate_move") {
+    const outcome = commitRes.value;
+    if (outcome.kind === "duplicate_move") {
       return this.#handleDuplicateMoveRace(
         input.matchId,
         caller.userId,
         input.moveId,
       );
     }
-    if (commitRes.value.kind === "conflict") {
+    if (outcome.kind === "conflict") {
       return this.#handleCommitConflict(
         input.matchId,
         caller.userId,
-        commitRes.value.currentStatus,
+        outcome.currentStatus,
       );
     }
-
-    const nextVersion = commitRes.value.stateVersion;
-    const broadcastRes = buildPostMoveBroadcasts({
-      context,
-      caller,
-      moveId: input.moveId,
-      nextVersion,
-      nextMatchStatus,
-      nextSession,
-      nextPrivateState,
-      events,
-      matchEndedEvent: finishMeta?.matchEndedEvent ?? null,
-    });
-    if (!broadcastRes.ok) return broadcastRes;
-
-    await this.#broadcaster.publishBatch(broadcastRes.value.messages);
 
     return ok({
       matchId: match.matchId,
       moveId: input.moveId,
       idempotentReplay: false,
-      stateVersion: nextVersion,
-      events,
-      playerView: broadcastRes.value.callerView,
+      stateVersion: outcome.stateVersion,
+      events: outcome.events,
+      playerView: outcome.viewerView,
     });
   }
 

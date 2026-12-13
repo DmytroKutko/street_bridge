@@ -7,6 +7,7 @@ import {
   canCommitTurn,
   type Card,
   cardKey,
+  confirmRoundContinue,
   createDeck36,
   createSeededPrng,
   createTableSession,
@@ -318,8 +319,39 @@ Deno.test("test_vectors.json: turnResolution vectors", () => {
           `${vector.name} updatedMatchScores`,
         );
       }
+      if (roundEndEvent?.type === "round_ended") {
+        assertDeepEqual(
+          roundEndEvent.finisherLastMove,
+          vector.expectedFinisherLastMove === null
+            ? null
+            : toCardList(vector.expectedFinisherLastMove ?? []),
+          `${vector.name} finisherLastMove`,
+        );
+        assertDeepEqual(
+          roundEndEvent.finalHands,
+          nextSession.match?.round.hands,
+          `${vector.name} finalHands`,
+        );
+      }
+      // The next round is dealt only after every seat confirms Continue.
+      let gated = nextSession;
+      for (const seat of gated.seats) {
+        const confirmed = confirmRoundContinue(
+          gated,
+          seat.seatIndex,
+          createSeededPrng(7),
+        );
+        assert(confirmed.ok, `${vector.name} continue seat ${seat.seatIndex}`);
+        if (!confirmed.ok) return;
+        gated = confirmed.value.session;
+      }
       assertEqual(
-        nextSession.match?.round.activeSeatIndex,
+        gated.match?.round.roundNumber,
+        2,
+        `${vector.name} round 2 dealt after all continues`,
+      );
+      assertEqual(
+        gated.match?.round.activeSeatIndex,
         vector.expectedNextRoundLeadSeat,
         `${vector.name} next round lead seat`,
       );
@@ -583,8 +615,13 @@ Deno.test("cross-turn Bridge! across two consecutive applyTurn calls ends round 
   }
   assertEqual(
     turn2.value.session.match?.round.roundNumber,
-    2,
-    "dealt Round 2 automatically",
+    1,
+    "next round is not dealt before every seat continues",
+  );
+  assertEqual(
+    turn2.value.session.match?.roundContinue?.nextRoundLeadSeat,
+    1,
+    "Bridge! actor leads the next round",
   );
 });
 

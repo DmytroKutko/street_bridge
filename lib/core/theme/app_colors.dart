@@ -14,6 +14,10 @@ abstract final class AppColors {
   static const Color surfaceButtonHover = Color(0xFF183858);
   static const Color surfaceAvatarBg = Color(0xFF1B3A54);
   static const Color surfaceModalRow = Color(0xFF102338);
+
+  /// Dark-blue fill a hinted `PixelButton`
+  /// breathes towards when it is the suggested next action.
+  static const Color surfaceButtonHint = Color(0xFF1E40AF);
   static const Color overlayScrim = Color(0xB8060B16); // rgba(6, 11, 22, 0.72)
 
   // Borders & neon accents

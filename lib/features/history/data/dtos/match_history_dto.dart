@@ -18,6 +18,7 @@ final class MatchHistoryPlayerSummaryDto {
     required this.tableLossesAfter,
     required this.isWinner,
     required this.isLoser,
+    this.isBot = false,
   });
 
   factory MatchHistoryPlayerSummaryDto.fromJson(Map<String, dynamic> json) =>
@@ -33,6 +34,7 @@ final class MatchHistoryPlayerSummaryDto {
     tableLossesAfter: entity.tableLossesAfter,
     isWinner: entity.isWinner,
     isLoser: entity.isLoser,
+    isBot: entity.isBot,
   );
 
   final int seatIndex;
@@ -42,6 +44,9 @@ final class MatchHistoryPlayerSummaryDto {
   final int tableLossesAfter;
   final bool isWinner;
   final bool isLoser;
+
+  @JsonKey(defaultValue: false)
+  final bool isBot;
 
   Map<String, dynamic> toJson() => _$MatchHistoryPlayerSummaryDtoToJson(this);
 
@@ -53,6 +58,7 @@ final class MatchHistoryPlayerSummaryDto {
     tableLossesAfter: tableLossesAfter,
     isWinner: isWinner,
     isLoser: isLoser,
+    isBot: isBot,
   );
 }
 
@@ -63,6 +69,7 @@ final class MatchHistorySummaryDto {
     required this.matchNumber,
     required this.endReason,
     required this.players,
+    this.withBots = false,
   });
 
   factory MatchHistorySummaryDto.fromJson(Map<String, dynamic> json) =>
@@ -71,6 +78,10 @@ final class MatchHistorySummaryDto {
   final int matchNumber;
   final String endReason;
   final List<MatchHistoryPlayerSummaryDto> players;
+
+  /// Missing on records that predate bots: treated as a human-only match.
+  @JsonKey(defaultValue: false)
+  final bool withBots;
 
   Map<String, dynamic> toJson() => _$MatchHistorySummaryDtoToJson(this);
 }
@@ -100,6 +111,7 @@ final class MatchHistoryDto {
           players: entity.players
               .map(MatchHistoryPlayerSummaryDto.fromEntity)
               .toList(),
+          withBots: entity.withBots,
         ),
         finishedAt: entity.finishedAt.toUtc(),
       );
@@ -123,5 +135,6 @@ final class MatchHistoryDto {
     endReason: summary.endReason,
     players: summary.players.map((player) => player.toEntity()).toList(),
     finishedAt: finishedAt.toUtc(),
+    withBots: summary.withBots,
   );
 }

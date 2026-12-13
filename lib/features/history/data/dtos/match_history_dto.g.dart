@@ -16,6 +16,7 @@ MatchHistoryPlayerSummaryDto _$MatchHistoryPlayerSummaryDtoFromJson(
   tableLossesAfter: (json['table_losses_after'] as num).toInt(),
   isWinner: json['is_winner'] as bool,
   isLoser: json['is_loser'] as bool,
+  isBot: json['is_bot'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$MatchHistoryPlayerSummaryDtoToJson(
@@ -28,6 +29,7 @@ Map<String, dynamic> _$MatchHistoryPlayerSummaryDtoToJson(
   'table_losses_after': instance.tableLossesAfter,
   'is_winner': instance.isWinner,
   'is_loser': instance.isLoser,
+  'is_bot': instance.isBot,
 };
 
 MatchHistorySummaryDto _$MatchHistorySummaryDtoFromJson(
@@ -40,6 +42,7 @@ MatchHistorySummaryDto _$MatchHistorySummaryDtoFromJson(
         (e) => MatchHistoryPlayerSummaryDto.fromJson(e as Map<String, dynamic>),
       )
       .toList(),
+  withBots: json['with_bots'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$MatchHistorySummaryDtoToJson(
@@ -48,6 +51,7 @@ Map<String, dynamic> _$MatchHistorySummaryDtoToJson(
   'match_number': instance.matchNumber,
   'end_reason': instance.endReason,
   'players': instance.players.map((e) => e.toJson()).toList(),
+  'with_bots': instance.withBots,
 };
 
 MatchHistoryDto _$MatchHistoryDtoFromJson(Map<String, dynamic> json) =>

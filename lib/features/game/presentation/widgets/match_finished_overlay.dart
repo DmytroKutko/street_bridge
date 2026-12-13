@@ -7,6 +7,7 @@ import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
 import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
 import 'package:street_bridge/features/game/presentation/widgets/match_standings_row.dart';
+import 'package:street_bridge/features/game/presentation/widgets/round_result_cards.dart';
 
 /// Standings modal shown when a match ends via `±125` rules (`Match #N Finished`).
 class MatchFinishedOverlay extends StatelessWidget {
@@ -48,12 +49,16 @@ class MatchFinishedOverlay extends StatelessWidget {
         children: [
           _MatchCompletePill(matchNumber: matchNum),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            'match_end.title'
-                .tr(namedArgs: {'number': '$matchNum'})
-                .toUpperCase(),
-            style: AppTypography.modalTitle(),
-            textAlign: TextAlign.center,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'match_end.title'
+                  .tr(namedArgs: {'number': '$matchNum'})
+                  .toUpperCase(),
+              style: AppTypography.modalTitle(),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -81,6 +86,12 @@ class MatchFinishedOverlay extends StatelessWidget {
               onKick: onKickPlayer == null
                   ? null
                   : () => onKickPlayer!(sorted[i].userId),
+              cards: view.roundEnd == null
+                  ? null
+                  : RoundResultCards(
+                      summary: view.roundEnd!,
+                      seatIndex: sorted[i].seatIndex,
+                    ),
             ),
             if (i < sorted.length - 1) const SizedBox(height: AppSpacing.xs),
           ],
@@ -121,7 +132,9 @@ class _MatchCompletePill extends StatelessWidget {
           vertical: 3,
         ),
         child: Text(
-          'MATCH #$matchNumber COMPLETE',
+          'match_end.complete_tag'
+              .tr(namedArgs: {'number': '$matchNumber'})
+              .toUpperCase(),
           style: AppTypography.mono(
             fontSize: 11,
             color: AppColors.statusOnline,

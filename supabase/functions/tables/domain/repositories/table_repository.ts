@@ -59,6 +59,14 @@ export interface TableRepository {
     readonly seatIndex: number;
   }): Promise<Result<SeatedPlayer, BackendError>>;
 
+  /** Seats a server bot with a per-table unique 4-digit `botCode`. */
+  addBotToTable(params: {
+    readonly tableId: string;
+    readonly botCode: string;
+    readonly seatIndex: number;
+  }): Promise<Result<SeatedPlayer, BackendError>>;
+
+  /** Marks a human (`userId`) or bot (`bot:XXXX`) seat as left. */
   markPlayerLeft(params: {
     readonly tableId: string;
     readonly userId: string;

@@ -37,11 +37,16 @@ export {
   applyDrawCard,
   applyPassTurn,
   applyTurn,
+  confirmRoundContinue,
   createTableSession,
   sanitizeViewForPlayer,
   startFirstMatch,
   startNextMatch,
+  withBotRoundContinueConfirmations,
+  withRoundContinueDeadline,
 } from "./turn_resolver.ts";
+
+export { BOT_LEVEL, type BotCommand, chooseBotCommand } from "./bot.ts";
 
 export {
   type Card,
@@ -57,7 +62,9 @@ export {
   type Prng,
   type Rank,
   RANKS,
+  type RoundContinueState,
   type RoundEndReason,
+  type RoundEndSummary,
   type RoundState,
   type RuleErrorCode,
   type RuleResult,
