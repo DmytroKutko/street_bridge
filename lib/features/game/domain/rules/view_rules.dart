@@ -43,6 +43,8 @@ final class SanitizedPlayerView extends Equatable {
     required this.uncoveredSixPending,
     required this.winnerSeatIndex,
     required this.loserSeatIndices,
+    this.roundEnd,
+    this.roundContinue,
   });
 
   final String tableId;
@@ -67,6 +69,16 @@ final class SanitizedPlayerView extends Equatable {
   final int? winnerSeatIndex;
   final List<int> loserSeatIndices;
 
+  /// Last round summary with every seat's remaining hand — exposed only while
+  /// awaiting round-end confirmations or after the match finished.
+  final RoundEndedEvent? roundEnd;
+
+  /// Non-null while the match waits for every seat to press Continue.
+  final RoundContinueState? roundContinue;
+
+  /// True while the round results gate is open (no seat holds the turn).
+  bool get isAwaitingRoundContinue => roundContinue != null;
+
   @override
   List<Object?> get props => [
     tableId,
@@ -90,6 +102,8 @@ final class SanitizedPlayerView extends Equatable {
     uncoveredSixPending,
     winnerSeatIndex,
     loserSeatIndices,
+    roundEnd,
+    roundContinue,
   ];
 }
 
@@ -107,6 +121,11 @@ RuleResult<SanitizedPlayerView> sanitizeViewForPlayer(
 
   final match = session.match;
   final round = match?.round;
+  final roundContinue = match?.roundContinue;
+  // Remaining hands of every seat are public only once the round has ended.
+  final revealRoundEnd =
+      match != null &&
+      (roundContinue != null || match.status == MatchStatus.finished);
   final topDiscardCard = round != null && round.discardPile.isNotEmpty
       ? round.discardPile.last
       : null;
@@ -145,13 +164,15 @@ RuleResult<SanitizedPlayerView> sanitizeViewForPlayer(
           ? Map<int, int>.unmodifiable(match.matchScores)
           : const <int, int>{},
       tableLosses: Map<int, int>.unmodifiable(session.tableLosses),
-      activeSeatIndex: round?.activeSeatIndex,
+      activeSeatIndex: roundContinue != null ? null : round?.activeSeatIndex,
       hasDrawnThisTurn: round?.hasDrawnThisTurn ?? false,
       uncoveredSixPending: round?.uncoveredSixPending ?? false,
       winnerSeatIndex: match?.winnerSeatIndex,
       loserSeatIndices: match != null
           ? List<int>.unmodifiable(match.loserSeatIndices)
           : const <int>[],
+      roundEnd: revealRoundEnd ? match.lastRoundEnd : null,
+      roundContinue: roundContinue,
     ),
   );
 }

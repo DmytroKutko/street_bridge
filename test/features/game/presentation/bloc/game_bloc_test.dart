@@ -16,6 +16,7 @@ import 'package:street_bridge/features/game/domain/entities/multiplayer_player_v
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/continue_round_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/draw_card_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/get_match_state_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/get_server_now_use_case.dart';
@@ -43,6 +44,8 @@ class _MockResumeMatch extends Mock implements ResumeMatchUseCase;
 
 class _MockAbortMatch extends Mock implements AbortMatchUseCase;
 
+class _MockContinueRound extends Mock implements ContinueRoundUseCase;
+
 class _MockWatchRealtime extends Mock implements WatchGameRealtimeUseCase;
 
 class _MockWatchPresence extends Mock implements WatchTablePresenceUseCase;
@@ -65,6 +68,8 @@ MultiplayerPlayerView _buildView({
   int activeSeat = 0,
   bool hasDrawn = false,
   List<PlayingCard> hand = const [_spade9, _heart9, _spadeJ, _club7],
+  RoundContinueState? roundContinue,
+  RoundEndedEvent? roundEnd,
 }) {
   return MultiplayerPlayerView(
     matchId: 'match-1',
@@ -111,9 +116,27 @@ MultiplayerPlayerView _buildView({
       uncoveredSixPending: false,
       winnerSeatIndex: null,
       loserSeatIndices: const [],
+      roundContinue: roundContinue,
+      roundEnd: roundEnd,
     ),
   );
 }
+
+const _roundEnd = RoundEndedEvent(
+  roundNumber: 1,
+  reason: RoundEndReason.emptyHand,
+  finisherSeatIndex: 1,
+  trailingJackCount: 0,
+  handPenalties: {0: 0, 1: 0},
+  roundScoreDeltas: {0: 0, 1: 0},
+  updatedMatchScores: {0: 20, 1: 35},
+  resetToZeroSeatIndices: [],
+  finalHands: {
+    0: [_spade9],
+    1: [],
+  },
+  finisherLastMove: [_heart9],
+);
 
 void main() {
   late _MockGetMatchState getMatchState;
@@ -123,6 +146,7 @@ void main() {
   late _MockPauseMatch pauseMatch;
   late _MockResumeMatch resumeMatch;
   late _MockAbortMatch abortMatch;
+  late _MockContinueRound continueRound;
   late _MockWatchRealtime watchRealtime;
   late _MockWatchPresence watchPresence;
   late _MockGetServerNow getServerNow;
@@ -149,6 +173,7 @@ void main() {
       const PauseMatchParams(matchId: 'm', disconnectedUserId: 'u'),
     );
     registerFallbackValue(const ResumeMatchParams(matchId: 'm'));
+    registerFallbackValue(const ContinueRoundParams(matchId: 'm'));
     registerFallbackValue(
       const AbortMatchParams(matchId: 'm', reason: 'user_decision'),
     );
@@ -167,6 +192,7 @@ void main() {
     pauseMatch = _MockPauseMatch();
     resumeMatch = _MockResumeMatch();
     abortMatch = _MockAbortMatch();
+    continueRound = _MockContinueRound();
     watchRealtime = _MockWatchRealtime();
     watchPresence = _MockWatchPresence();
     getServerNow = _MockGetServerNow();
@@ -204,6 +230,7 @@ void main() {
     pauseMatch,
     resumeMatch,
     abortMatch,
+    continueRound,
     watchRealtime,
     watchPresence,
     const ComputeDraftTurnUseCaseImpl(),
@@ -213,6 +240,165 @@ void main() {
     graceDuration: const Duration(milliseconds: 25),
     pauseTickInterval: const Duration(milliseconds: 50),
   );
+
+  group('GameBloc round continue gate', () {
+    final deadline = DateTime.utc(2026, 12, 8, 18, 1);
+    final awaiting = _buildView(
+      version: 3,
+      activeSeat: 1,
+      roundEnd: _roundEnd,
+      roundContinue: RoundContinueState(
+        nextRoundLeadSeat: 1,
+        confirmedSeatIndices: const [],
+        deadlineAt: deadline,
+      ),
+    );
+    final confirmed = _buildView(
+      version: 4,
+      activeSeat: 1,
+      roundEnd: _roundEnd,
+      roundContinue: RoundContinueState(
+        nextRoundLeadSeat: 1,
+        confirmedSeatIndices: const [0],
+        deadlineAt: deadline,
+      ),
+    );
+
+    blocTest<GameBloc, GameState>(
+      'shows the server summary with a 60 s countdown and waits after Continue',
+      build: () {
+        when(() => continueRound(any()))
+            .thenAnswer((_) async => Right(confirmed));
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: awaiting,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const RoundContinueRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        // A second tap while waiting is ignored (already confirmed).
+        bloc.add(const RoundContinueRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await bloc.close();
+      },
+      verify: (bloc) {
+        verify(
+          () => continueRound(const ContinueRoundParams(matchId: 'match-1')),
+        ).called(1);
+        expect(bloc.state.roundSummary, _roundEnd);
+        expect(bloc.state.hasConfirmedRoundContinue, isTrue);
+        expect(bloc.state.isConfirmingRoundContinue, isFalse);
+        expect(bloc.state.roundContinueRemainingSeconds, 60);
+        expect(bloc.state.isMyTurn, isFalse);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'hides the summary only once the server dealt the next round',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: awaiting,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        realtimeController.add(
+          Right(
+            PlayerStateSyncedRealtimeEvent(
+              stateVersion: 5,
+              playerView: _buildView(version: 5),
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await bloc.close();
+      },
+      verify: (bloc) {
+        expect(bloc.state.roundSummary, isNull);
+        expect(bloc.state.isAwaitingRoundContinue, isFalse);
+        expect(bloc.state.isMyTurn, isTrue);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'keeps the final round cards when match_ended arrives over realtime',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: _buildView(version: 7, activeSeat: 1),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        realtimeController
+          ..add(
+            const Right(
+              TurnResolvedRealtimeEvent(
+                stateVersion: 8,
+                actorSeatIndex: 1,
+                events: [_roundEnd],
+              ),
+            ),
+          )
+          ..add(
+            const Right(
+              MatchEndedRealtimeEvent(
+                stateVersion: 8,
+                matchNumber: 1,
+                reason: MatchEndReason.scoreOverLimit,
+                winnerSeatIndex: 1,
+                loserSeatIndices: [0],
+                finalMatchScores: {0: 130, 1: 35},
+                updatedTableLosses: {0: 1, 1: 1},
+              ),
+            ),
+          );
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await bloc.close();
+      },
+      verify: (bloc) {
+        expect(bloc.state.status, GameStatus.finished);
+        expect(bloc.state.playerView?.view.roundEnd, _roundEnd);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'auto-sends Continue when the AFK countdown reaches zero',
+      build: () {
+        fakeNow = deadline.add(const Duration(milliseconds: 10));
+        when(() => continueRound(any()))
+            .thenAnswer((_) async => Right(_buildView(version: 4)));
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(
+          GameStarted(
+            tableId: 'table-1',
+            matchId: 'match-1',
+            initialPlayerView: awaiting,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        await bloc.close();
+      },
+      verify: (bloc) {
+        verify(() => continueRound(any())).called(1);
+        expect(bloc.state.roundSummary, isNull);
+        expect(bloc.state.playerView?.view.roundNumber, 1);
+      },
+    );
+  });
 
   group('GameBloc', () {
     blocTest<GameBloc, GameState>(

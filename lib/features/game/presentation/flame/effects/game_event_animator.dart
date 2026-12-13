@@ -64,7 +64,10 @@ void dispatchTurnEventAnimations({
           bridgeCelebrated = true;
           director.playBridgeCelebration(metrics.discardPos);
         }
-      case TurnPassedEvent() || MatchEndedEvent():
+      case TurnPassedEvent() ||
+          MatchEndedEvent() ||
+          RoundContinueUpdatedEvent() ||
+          RoundStartedEvent():
         break;
     }
   }

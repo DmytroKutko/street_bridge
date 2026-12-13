@@ -104,7 +104,13 @@ class GameTableOverlays extends StatelessWidget {
           RoundSummaryBanner(
             summary: gameState.roundSummary!,
             players: mpView.view.players,
-            onDismiss: () => gameBloc.add(const RoundSummaryDismissed()),
+            confirmedSeatIndices:
+                mpView.view.roundContinue?.confirmedSeatIndices ??
+                const <int>[],
+            hasConfirmed: gameState.hasConfirmedRoundContinue,
+            isConfirming: gameState.isConfirmingRoundContinue,
+            remainingSeconds: gameState.roundContinueRemainingSeconds,
+            onContinue: () => gameBloc.add(const RoundContinueRequested()),
           ),
         if (gameState.pendingSuitPicker)
           JackSuitPickerModal(

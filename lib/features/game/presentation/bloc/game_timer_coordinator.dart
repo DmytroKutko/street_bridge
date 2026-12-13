@@ -17,6 +17,7 @@ final class GameTimerCoordinator {
 
   final Map<String, Timer> _graceTimers = <String, Timer>{};
   Timer? _pauseTimer;
+  Timer? _roundContinueTimer;
   bool autoAbortTriggered = false;
 
   void startGraceTimer(String userId, void Function() onExpired) {
@@ -45,6 +46,22 @@ final class GameTimerCoordinator {
     }
   }
 
+  /// Runs the 1-second round results countdown while the gate is open.
+  void syncRoundContinueTimer({
+    required bool isAwaiting,
+    required void Function() onTick,
+  }) {
+    if (isAwaiting) {
+      _roundContinueTimer ??= Timer.periodic(
+        pauseTickInterval,
+        (_) => onTick(),
+      );
+    } else {
+      _roundContinueTimer?.cancel();
+      _roundContinueTimer = null;
+    }
+  }
+
   void cancelAll() {
     for (final timer in _graceTimers.values) {
       timer.cancel();
@@ -52,6 +69,8 @@ final class GameTimerCoordinator {
     _graceTimers.clear();
     _pauseTimer?.cancel();
     _pauseTimer = null;
+    _roundContinueTimer?.cancel();
+    _roundContinueTimer = null;
     autoAbortTriggered = false;
   }
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 
 /// Relative table position of an opponent seat clockwise from the local viewer.
@@ -66,6 +67,7 @@ final class TableLayoutMetrics {
     required this.handMaxSpreadWidth,
     required this.useStackedActionBar,
     required this.actionBarBottomOffset,
+    required this.actionClusterButtonSize,
     required this.opponentCardSize,
     required this.opponentTopAnchor,
     required this.opponentLeftAnchor,
@@ -178,11 +180,30 @@ final class TableLayoutMetrics {
       discardPos.y + discardCardH * 0.5 + 18,
     );
 
+    // Landscape Tablet & Desktop dock one 2×2 TurnActionBar cluster at the
+    // bottom-right (TurnActionBar: right inset `lg`, column gap `xs`); the
+    // hand keeps clear of it by shrinking and, only when needed, sliding left.
+    final actionClusterButtonSize = useStackedActionBar
+        ? Vector2.zero()
+        : Vector2((w * 0.12).clamp(196.0, 220.0), w >= 1600 ? 64.0 : 58.0);
+    final handRightLimit = useStackedActionBar
+        ? w
+        : w -
+              AppSpacing.lg -
+              actionClusterButtonSize.x * 2 -
+              AppSpacing.xs -
+              AppSpacing.md;
     final handMaxSpread = isPhone
         ? w * 0.92
         : isPortrait
         ? w * 0.84
-        : math.min<double>(w * 0.54, 680);
+        : math.min<double>(
+            math.min<double>(w * 0.54, 680),
+            handRightLimit - AppSpacing.lg,
+          );
+    final handCenterX = useStackedActionBar
+        ? w * 0.5
+        : math.min<double>(w * 0.5, handRightLimit - handMaxSpread * 0.5);
 
     // Card flight anchors aligned directly to the illustrated characters' hands.
     final opponentTopAnchor = Vector2(
@@ -230,12 +251,13 @@ final class TableLayoutMetrics {
       discardPos: discardPos,
       discardCardSize: Vector2(discardCardW, discardCardH),
       suitPillPos: suitPillPos,
-      handCenter: Vector2(w * 0.5, handCenterY),
+      handCenter: Vector2(handCenterX, handCenterY),
       handCardSize: Vector2(handCardW, handCardH),
       handSelectedLift: handSelectedLift,
       handMaxSpreadWidth: handMaxSpread,
       useStackedActionBar: useStackedActionBar,
       actionBarBottomOffset: actionBarBottomOffset,
+      actionClusterButtonSize: actionClusterButtonSize,
       opponentCardSize: Vector2(oppCardW, oppCardH),
       opponentTopAnchor: opponentTopAnchor,
       opponentLeftAnchor: opponentLeftAnchor,
@@ -278,6 +300,10 @@ final class TableLayoutMetrics {
   final double handMaxSpreadWidth;
   final bool useStackedActionBar;
   final double actionBarBottomOffset;
+
+  /// Per-button size of the Landscape/Desktop 2×2 TurnActionBar cluster
+  /// (zero when [useStackedActionBar]); the hand is laid out to avoid it.
+  final Vector2 actionClusterButtonSize;
   final Vector2 opponentCardSize;
   final Vector2 opponentTopAnchor;
   final Vector2 opponentLeftAnchor;

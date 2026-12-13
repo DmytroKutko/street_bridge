@@ -126,9 +126,14 @@ final class GameRetryRequested extends GameEvent {
   const GameRetryRequested();
 }
 
-/// Dismisses the non-blocking round summary banner.
-final class RoundSummaryDismissed extends GameEvent {
-  const RoundSummaryDismissed();
+/// Confirms the round results (Continue) for the local seat on the server.
+final class RoundContinueRequested extends GameEvent {
+  const RoundContinueRequested();
+}
+
+/// One-second tick of the server-synced round results AFK countdown.
+final class RoundContinueTicked extends GameEvent {
+  const RoundContinueTicked();
 }
 
 /// Clears transient toast message after display.

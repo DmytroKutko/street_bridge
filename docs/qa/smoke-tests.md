@@ -45,6 +45,12 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-20 | Password manager autofill offer (manual) | B, A |
 | SMK-21 | Google / Apple sign-in (requires owner console setup) | B, A |
 | SMK-22 | Web build on GitHub Pages loads (release check) | Web (manual) |
+| SMK-23 | Round end gate: results, Continue, waiting list, next round | A, B (C optional) |
+| SMK-24 | Round end AFK: auto-continue after 60 s | A, B |
+| SMK-25 | Round results cards: last move vs Bridge / Deck Exhausted | A, B |
+| SMK-26 | Match finished standings show cards | A, B |
+| SMK-27 | Draw / Pass breathing hint (incl. uncoverable 6, reduce motion) | A or B |
+| SMK-28 | Wide-layout 2×2 action cluster and phone no-regression | A, B |
 
 ---
 
@@ -256,13 +262,13 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 
 **Steps**
 1. On A, tap `lobby_start_game_button`.
-2. Run the Draw/Pass loop on both devices concurrently (an in-page loop on A, a shell loop on B). Each iteration taps whichever enabled control is present (`round_summary_continue_button`, `game_draw_card_button`, `game_pass_turn_button`) until `match_play_again_button` / `match_leave_table_button` appears.
+2. Run the Draw/Pass loop on both devices concurrently (an in-page loop on A, a shell loop on B). Each iteration taps whichever enabled control is present (`round_summary_continue_button`, `game_draw_card_button`, `game_pass_turn_button`; Continue is a server confirmation, so both devices must tap it before the next round is dealt) until `match_play_again_button` / `match_leave_table_button` appears.
 3. On both devices, read the Match Finished overlay.
 4. On A, tap `match_play_again_button`.
 
 **Expected Result**
-* Step 2: drawing only (no plays) exhausts the deck; each round ends with `Deck Exhausted` and large penalty totals, so a player crosses `+125` within a few rounds. The match can also end after a single round (e.g. one player above `+125` while the other lands exactly on `+125` and resets to `0`), so a round summary may never appear.
-* Step 3: both devices show `Match #N Finished` with each player's final score and `L:` losses; the player above `+125` has `L: 1`.
+* Step 2: drawing only (no plays) exhausts the deck; each round ends with `Deck Exhausted` and large penalty totals, so a player crosses `+125` within a few rounds. The match can also end after a single round (e.g. one player above `+125` while the other lands exactly on `+125` and resets to `0`), so a round summary may never appear. Each round summary stays until both players confirmed Continue (or the `60 s` AFK timeout, SMK-24).
+* Step 3: both devices show `Match #N Finished` with each player's final score, `L:` losses and cards line (see SMK-26); the player above `+125` has `L: 1`.
 * A (host) sees `match_play_again_button` (enabled) and `match_close_table_button`; B (guest) sees `Waiting for host to start next match...` and `match_leave_table_button`.
 * Step 4: a new match starts on both devices with fresh hands and scores reset to `0`; table losses keep their values.
 
@@ -488,3 +494,118 @@ Manual Web (Chrome) check run once after each release merge `release/vX.Y.Z → 
 * Step 2: the splash → Main Menu loads, a `Guest_<code>` profile is created, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)` from `pubspec.yaml` on `main`.
 * Step 3: the hash route reloads straight into the Main Menu (no 404, no blank screen).
 * Step 4: no uncaught errors in the console.
+
+---
+
+## SMK-23 — Round end gate: results, Continue, waiting list, next round
+
+Needs a round that ends without ending the match (a deck-exhaustion round with low penalties, a `Bridge!`, or an empty-hand finish). Cards cannot be played through the UI tree, so an empty-hand or Bridge end is a manual / seeded setup; a Draw-only loop reaches `Deck Exhausted` (SMK-11). With the optional third player C (`Medium_Tablet`) seated, repeat the waiting-list checks with 3 players.
+
+**Preconditions**
+* A hosts a started 2-player match (SMK-11 step 1); scores are well below `±125`.
+
+**Steps**
+1. Play (Draw/Pass loop on both devices, or the manual setup) until the round ends; on both devices wait for the round summary modal.
+2. On both devices, read the modal: end reason, score deltas, `round_result_hand_<seat>` per player, `round_summary_continue_button`.
+3. Tap outside the modal on A.
+4. On A, tap `round_summary_continue_button`.
+5. On A, read `round_summary_continue_button`, `round_summary_waiting_label`, `round_summary_countdown`.
+6. On B (still not confirmed), read the modal and the table behind it.
+7. On B, tap `round_summary_continue_button`.
+8. On both devices, read the table.
+
+**Expected Result**
+* Step 2: both devices show every player's remaining cards in the modal and no new hand is dealt yet; the table has no active turn (no `game_draw_card_button` / `game_pass_turn_button`).
+* Step 3: the modal stays open (not dismissible by tapping outside).
+* Step 5: the button reads `Waiting…` and is disabled; the label reads `Waiting for: Guest_<codeB>`; the countdown reads `Next round starts in {N}s` and counts down from about `60`.
+* Step 6: B's button is still enabled and its waiting list is `Waiting for: Guest_<codeB>` only; sending a gameplay action is impossible (no turn controls).
+* Steps 7–8: the modal hides on both devices only after the server deals; both receive new 5-card hands, the previous round winner leads, scores keep the round deltas. With 3 players, the waiting list shrinks as each player confirms (`Waiting for: <names>`), and the round starts only after the last one.
+
+---
+
+## SMK-24 — Round end AFK: auto-continue after 60 s
+
+**Preconditions**
+* A round just ended and the round summary modal is open on both devices (SMK-23 step 1).
+
+**Steps**
+1. On A, tap `round_summary_continue_button`. Do **not** touch B.
+2. On A, watch `round_summary_countdown` until it reaches `0` (about `60 s` after the round ended).
+3. Read both devices.
+
+**Expected Result**
+* Step 2: the countdown is derived from the server deadline (identical on both devices within a second or two); at `0` the clients send Continue themselves (retry every `3 s` while still waiting).
+* Step 3: B is auto-confirmed without any tap: the modal hides on both devices and the next round is dealt (new hands, leader = previous round winner). Reopening `GET /state` (relaunch) shows the same dealt round — no stuck gate.
+
+---
+
+## SMK-25 — Round results cards: last move vs Bridge / Deck Exhaustion
+
+**Preconditions**
+* A started 2-player match. Reaching an empty-hand end or a Bridge needs manual play (or a seeded setup); the `Deck Exhausted` end is reachable by the Draw loop.
+
+**Steps**
+1. End a round by **Deck Exhausted** (Draw loop); read the modal on both devices.
+2. *(Manual)* End a round by **Empty Hand** (a player plays their last card); read the modal.
+3. *(Manual)* End a round by **Bridge!** (4 cards of one rank in a row); read the modal.
+4. In each modal read `round_result_hand_<seat>` and `round_result_last_move_<seat>`.
+
+**Expected Result**
+* Step 1 and 3: every player's row lists their remaining hand cards (`No cards left` if empty); no `LAST MOVE` label appears and no `round_result_last_move_<seat>` node exists.
+* Step 2: the finisher's row shows `LAST MOVE` with the final move's cards in play order and `round_result_last_move_<seat>`; other players show their remaining hands; a finisher with Jacks shows the `-20` per Jack bonus.
+* The cards shown match the penalty points in every row; both devices show identical lines.
+
+---
+
+## SMK-26 — Match finished standings show cards
+
+**Preconditions**
+* SMK-11 state with a match about to finish (or run SMK-11 and read the overlay).
+
+**Steps**
+1. Finish a match (SMK-11 step 2).
+2. On both devices, read the Match Finished overlay.
+3. Read `round_result_hand_<seat>` / `round_result_last_move_<seat>` in the standings rows.
+
+**Expected Result**
+* Step 2: `Match #N Finished` appears directly after the deciding round, with no Continue gate and no round summary modal.
+* Step 3: each standings row shows the cards line of the deciding round (remaining hand, or `LAST MOVE` for the empty-hand finisher; `No cards left` when empty), identical on both devices.
+
+---
+
+## SMK-27 — Draw / Pass breathing hint (incl. uncoverable 6, reduce motion)
+
+**Preconditions**
+* A started match; the tester reads the active player's hand from the table (Flame canvas, manual). The hint appears only when the active player has **no legal complete turn** (no playable card, or only a `6` that cannot be covered).
+
+**Steps**
+1. On the active device with no playable card, read `game_draw_card_button` (before drawing); watch it for ~5 s.
+2. Tap `game_draw_card_button`; if the drawn card is still unplayable, read `game_pass_turn_button` and watch it for ~5 s.
+3. *(Manual)* With a hand whose only playable card is a `6` that no card in hand can cover, read `game_draw_card_button`.
+4. With a playable card in hand, read `game_draw_card_button`.
+5. Enable the OS reduce-motion setting (Android: Remove animations; Chrome: `prefers-reduced-motion`), relaunch, and repeat step 1.
+
+**Expected Result**
+* Steps 1–2: the control shows a slow (about `2.4 s` cycle) breathing dark-blue inner fill (`#1E40AF`) and exposes Semantics value `hint`.
+* Step 3: a `6` that cannot be covered is not a legal turn, so the Draw hint is shown.
+* Step 4: no hint (no breathing, no `hint` value) while a legal turn exists.
+* Step 5: the dark-blue fill is shown but static (no animation).
+
+---
+
+## SMK-28 — Wide-layout 2×2 action cluster and phone no-regression
+
+**Preconditions**
+* A in Chrome at a wide window (≥ 1024 px, then ≥ 1600 px), B on the phone AVD in portrait; a started match with it being the tested device's turn.
+
+**Steps**
+1. On A, read the positions of `game_clear_draft_button`, `game_draw_card_button`, `game_pass_turn_button`, `game_play_turn_button`.
+2. On A, widen the window to ≥ 1600 px and read the button size.
+3. On A, check that the hand does not overlap the cluster; make the turn change to the other player and back.
+4. On B (phone portrait), read the same four controls.
+
+**Expected Result**
+* Step 1: the four buttons form one 2×2 cluster docked at the bottom-right: `[Clear | Draw]` above `[Pass | Play]` (each ≈ `196–220 × 58 px`); the cluster is visible but with disabled slots when not on turn, so `Pass` / `Play` do not shift.
+* Step 2: buttons are `64 px` tall.
+* Step 3: the fanned hand stays clear of the cluster.
+* Step 4: the phone layout is unchanged (single action bar as before, only the hint of SMK-27 added).

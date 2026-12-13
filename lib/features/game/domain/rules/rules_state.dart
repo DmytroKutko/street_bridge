@@ -130,6 +130,8 @@ final class MatchState extends Equatable {
     required this.winnerSeatIndex,
     required this.loserSeatIndices,
     required this.round,
+    this.lastRoundEnd,
+    this.roundContinue,
   });
 
   final int matchNumber;
@@ -139,6 +141,12 @@ final class MatchState extends Equatable {
   final List<int> loserSeatIndices;
   final RoundState round;
 
+  /// Summary of the most recently ended round (kept for match results).
+  final RoundEndedEvent? lastRoundEnd;
+
+  /// Non-null while the match waits for round-end confirmations.
+  final RoundContinueState? roundContinue;
+
   MatchState copyWith({
     int? matchNumber,
     MatchStatus? status,
@@ -146,6 +154,8 @@ final class MatchState extends Equatable {
     Object? winnerSeatIndex = _sentinel,
     List<int>? loserSeatIndices,
     RoundState? round,
+    Object? lastRoundEnd = _sentinel,
+    Object? roundContinue = _sentinel,
   }) {
     return MatchState(
       matchNumber: matchNumber ?? this.matchNumber,
@@ -156,6 +166,12 @@ final class MatchState extends Equatable {
           : winnerSeatIndex as int?,
       loserSeatIndices: loserSeatIndices ?? this.loserSeatIndices,
       round: round ?? this.round,
+      lastRoundEnd: identical(lastRoundEnd, _sentinel)
+          ? this.lastRoundEnd
+          : lastRoundEnd as RoundEndedEvent?,
+      roundContinue: identical(roundContinue, _sentinel)
+          ? this.roundContinue
+          : roundContinue as RoundContinueState?,
     );
   }
 
@@ -167,6 +183,44 @@ final class MatchState extends Equatable {
     winnerSeatIndex,
     loserSeatIndices,
     round,
+    lastRoundEnd,
+    roundContinue,
+  ];
+}
+
+/// Gate between rounds: the next round is dealt only after every seat
+/// confirms the results (or the backend AFK deadline auto-confirms them).
+final class RoundContinueState extends Equatable {
+  const RoundContinueState({
+    required this.nextRoundLeadSeat,
+    required this.confirmedSeatIndices,
+    this.deadlineAt,
+  });
+
+  final int nextRoundLeadSeat;
+  final List<int> confirmedSeatIndices;
+
+  /// Server AFK deadline (UTC); `null` in local/bot play.
+  final DateTime? deadlineAt;
+
+  RoundContinueState copyWith({
+    List<int>? confirmedSeatIndices,
+    Object? deadlineAt = _sentinel,
+  }) {
+    return RoundContinueState(
+      nextRoundLeadSeat: nextRoundLeadSeat,
+      confirmedSeatIndices: confirmedSeatIndices ?? this.confirmedSeatIndices,
+      deadlineAt: identical(deadlineAt, _sentinel)
+          ? this.deadlineAt
+          : deadlineAt as DateTime?,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    nextRoundLeadSeat,
+    confirmedSeatIndices,
+    deadlineAt,
   ];
 }
 

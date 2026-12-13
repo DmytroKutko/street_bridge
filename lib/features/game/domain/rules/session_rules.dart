@@ -34,6 +34,12 @@ RuleResult<({MatchState match, RoundState round})> assertActiveTurn(
       'No active match is in progress.',
     );
   }
+  if (match.roundContinue != null) {
+    return const RuleErr(
+      RuleErrorCode.roundAwaitingContinue,
+      'The round has ended; waiting for every player to continue.',
+    );
+  }
   if (!session.seats.any((seat) => seat.seatIndex == actorSeatIndex)) {
     return RuleErr(
       RuleErrorCode.invalidSeat,

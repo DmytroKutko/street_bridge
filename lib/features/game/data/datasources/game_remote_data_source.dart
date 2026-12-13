@@ -40,6 +40,9 @@ abstract interface class GameRemoteDataSource {
 
   Future<ResumeMatchResult> resumeMatch(String matchId);
 
+  /// `POST /game/:matchId/round/continue` — seat-based, idempotent.
+  Future<MultiplayerPlayerView> continueRound(String matchId);
+
   Future<AbortMatchOutcome> abortMatch({
     required String matchId,
     required String reason,
@@ -139,6 +142,14 @@ final class GameRemoteDataSourceImpl implements GameRemoteDataSource {
   Future<ResumeMatchResult> resumeMatch(String matchId) async {
     final response = await _edgeClient.post('/game/$matchId/resume');
     return parseResumeMatchResult(response.data);
+  }
+
+  @override
+  Future<MultiplayerPlayerView> continueRound(String matchId) async {
+    final response = await _edgeClient.post('/game/$matchId/round/continue');
+    return parseMultiplayerPlayerView(
+      response.data['player_view'] as Map<String, dynamic>,
+    );
   }
 
   @override

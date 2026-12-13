@@ -36,6 +36,7 @@ PlayTurnCommand {
 1. **`getSelectableNextCards(tableState, hand, draftCards)`** → returns the set of cards in `hand` that can legally be appended next to `draftCards` (powers instant 0 ms client highlighting and order badges `1, 2, 3...`).
 2. **`canCommitTurn(tableState, hand, draftCards, declaredSuit)`** → returns `true` iff `draftCards` forms a complete legal turn (rejects empty drafts, uncovered trailing `6`, or trailing `J` without `declaredSuit`).
 3. **`applyTurn(matchState, playerId, command)`** → validates full sequence, updates discard pile & `consecutiveSameRankCount`, applies draw/skip effects, performs deck reshuffles, checks round/match end conditions (`empty hand`, `Bridge!` 4-of-a-kind, total deck exhaustion, `±125` scoring), and returns the next immutable state + structured domain events.
+4. **`confirmRoundContinue(session, seatIndex, rng, {autoConfirmAll})`** → the round-end confirmation gate (idempotent per seat; with `autoConfirmAll` every silent seat is confirmed). Emits `round_continue_updated`, and once every seated player confirmed deals the next round (`round_started`). Fails with `ROUND_NOT_AWAITING_CONTINUE` when no gate is open.
 
 ---
 
@@ -56,6 +57,8 @@ Every implementation and test suite MUST enforce these invariants:
    * Finishing a round on `n` Jacks subtracts `20 × n` from the finisher's match score.
    * Exact `+125` resets cumulative match score to `0`; `score > 125` ends the match (player(s) `> 125` get `+1` in `tableLosses`); `score < -125` ends the match as an instant win (winner gets `0`, all opponents get `+1` in `tableLosses`).
    * Model **three distinct state scopes**: `TableSessionState` (endless session holding persistent `tableLosses` per player until someone leaves) → `MatchState` (per-match `matchScores` resetting to `0` after each completed match) → `RoundState` (deck, discard pile, `consecutiveSameRankCount`, hands, active turn).
+
+8. **Round-End Continue Gate (No Automatic Deal):** When a round ends but the match does not, `applyTurn` / `applyDrawCard` / `applyPassTurn` MUST NOT deal the next round. They set `MatchState.roundContinue = { nextRoundLeadSeat, confirmedSeatIndices: [], deadlineAt }` and keep `lastRoundEnd` plus the ended round's state (remaining hands). While the gate is open every gameplay action fails with `ROUND_AWAITING_CONTINUE` and the sanitized view reports `activeSeatIndex = null`; only `confirmRoundContinue` (in BOTH Dart and TS) can deal the next round. `round_ended` carries `final_hands` and `finisher_last_move` (play order, only for `empty_hand`; `null` for `bridge` / `deck_exhausted`). The sanitized view exposes `round_end` only while the gate is open or after the match finished, plus `round_continue`. `test_vectors.json` covers `expectedFinisherLastMove`. `match_finished` has no gate.
 
 ---
 

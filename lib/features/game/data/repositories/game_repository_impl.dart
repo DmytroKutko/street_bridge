@@ -106,6 +106,14 @@ final class GameRepositoryImpl implements GameRepository {
   }
 
   @override
+  Future<Either<Failure, MultiplayerPlayerView>> continueRound(String matchId) {
+    return _guard(
+      'continueRound',
+      () => _remoteDataSource.continueRound(matchId),
+    );
+  }
+
+  @override
   Future<Either<Failure, AbortMatchOutcome>> abortMatch({
     required String matchId,
     required String reason,

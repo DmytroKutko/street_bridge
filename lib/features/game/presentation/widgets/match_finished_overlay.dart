@@ -7,6 +7,7 @@ import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
 import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
 import 'package:street_bridge/features/game/presentation/widgets/match_standings_row.dart';
+import 'package:street_bridge/features/game/presentation/widgets/round_result_cards.dart';
 
 /// Standings modal shown when a match ends via `±125` rules (`Match #N Finished`).
 class MatchFinishedOverlay extends StatelessWidget {
@@ -81,6 +82,12 @@ class MatchFinishedOverlay extends StatelessWidget {
               onKick: onKickPlayer == null
                   ? null
                   : () => onKickPlayer!(sorted[i].userId),
+              cards: view.roundEnd == null
+                  ? null
+                  : RoundResultCards(
+                      summary: view.roundEnd!,
+                      seatIndex: sorted[i].seatIndex,
+                    ),
             ),
             if (i < sorted.length - 1) const SizedBox(height: AppSpacing.xs),
           ],

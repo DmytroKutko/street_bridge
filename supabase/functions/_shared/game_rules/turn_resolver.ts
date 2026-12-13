@@ -1,10 +1,7 @@
 import { drawCardsWithReshuffle } from "./deck.ts";
 import { validateTurnSequence } from "./sequence_validator.ts";
-import {
-  advanceSeatClockwise,
-  assertActiveTurn,
-  finalizeRound,
-} from "./session.ts";
+import { finalizeRound } from "./round_end.ts";
+import { advanceSeatClockwise, assertActiveTurn } from "./session.ts";
 import {
   type Card,
   cardKey,
@@ -19,6 +16,10 @@ import {
   type TurnResolution,
 } from "./types.ts";
 
+export {
+  confirmRoundContinue,
+  withRoundContinueDeadline,
+} from "./round_end.ts";
 export {
   createTableSession,
   startFirstMatch,
@@ -104,9 +105,9 @@ export function applyTurn(
       reason: "bridge",
       finisherSeatIndex: actorEmptied ? actorSeatIndex : null,
       trailingJackCount: actorEmptied ? trailingJackCount : 0,
+      finisherLastMove: null,
       nextRoundLeadSeat: actorSeatIndex,
       events,
-      rng,
     });
   }
 
@@ -156,9 +157,9 @@ export function applyTurn(
       reason: isEmptyHand ? "empty_hand" : "deck_exhausted",
       finisherSeatIndex: isEmptyHand ? actorSeatIndex : null,
       trailingJackCount: isEmptyHand ? trailingJackCount : 0,
+      finisherLastMove: isEmptyHand ? command.cards : null,
       nextRoundLeadSeat: actorSeatIndex,
       events,
-      rng,
     });
   }
 
@@ -223,9 +224,9 @@ export function applyDrawCard(
       reason: "deck_exhausted",
       finisherSeatIndex: null,
       trailingJackCount: 0,
+      finisherLastMove: null,
       nextRoundLeadSeat: actorSeatIndex,
       events,
-      rng,
     });
   }
 

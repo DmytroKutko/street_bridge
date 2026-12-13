@@ -134,7 +134,9 @@ enum RuleErrorCode {
   unexpectedDeclaredSuit('UNEXPECTED_DECLARED_SUIT'),
   alreadyDrawn('ALREADY_DRAWN'),
   mustDrawBeforePass('MUST_DRAW_BEFORE_PASS'),
-  cannotPassWithUncoveredSix('CANNOT_PASS_WITH_UNCOVERED_SIX');
+  cannotPassWithUncoveredSix('CANNOT_PASS_WITH_UNCOVERED_SIX'),
+  roundAwaitingContinue('ROUND_AWAITING_CONTINUE'),
+  roundNotAwaitingContinue('ROUND_NOT_AWAITING_CONTINUE');
 
   RuleErrorCode(this.wireValue);
 

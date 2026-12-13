@@ -20,8 +20,10 @@ import {
   serializeMoveReceipt,
   serializeMultiplayerPlayerView,
   serializeTableLobby,
+  serializeTurnEvent,
 } from "../../_shared/multiplayer/index.ts";
 import type { AbortMatchUseCase } from "../domain/usecases/abort_match_use_case.ts";
+import type { ContinueRoundUseCase } from "../domain/usecases/continue_round_use_case.ts";
 import type { GetMatchStateUseCase } from "../domain/usecases/get_match_state_use_case.ts";
 import type { PauseMatchUseCase } from "../domain/usecases/pause_match_use_case.ts";
 import type { ResumeMatchUseCase } from "../domain/usecases/resume_match_use_case.ts";
@@ -43,9 +45,10 @@ export interface GameAppDependencies {
   readonly pauseMatchUseCase: PauseMatchUseCase;
   readonly resumeMatchUseCase: ResumeMatchUseCase;
   readonly abortMatchUseCase: AbortMatchUseCase;
+  readonly continueRoundUseCase: ContinueRoundUseCase;
 }
 
-/** Builds the authenticated Hono app wiring all 7 `/functions/v1/game` routes. */
+/** Builds the authenticated Hono app wiring all 8 `/functions/v1/game` routes. */
 export function createGameApp(
   deps: GameAppDependencies,
 ): Hono<{ Variables: AuthVariables }> {
@@ -62,6 +65,26 @@ export function createGameApp(
     if (!res.ok) return errorJson(res.error);
 
     return okJson({
+      player_view: serializeMultiplayerPlayerView(res.value.playerView),
+    });
+  });
+
+  // Seat-based, idempotent round-end confirmation (no body, no move_id).
+  app.post("/:matchId/round/continue", async (c) => {
+    const matchIdRes = validateMatchId(c.req.param("matchId"));
+    if (!matchIdRes.ok) return errorJson(matchIdRes.error);
+
+    const res = await deps.continueRoundUseCase.execute({
+      matchId: matchIdRes.value,
+      callerUserId: c.get("authUser").uid,
+      mode: "confirm",
+    });
+    if (!res.ok) return errorJson(res.error);
+
+    return okJson({
+      match_id: res.value.matchId,
+      state_version: res.value.stateVersion,
+      events: res.value.events.map(serializeTurnEvent),
       player_view: serializeMultiplayerPlayerView(res.value.playerView),
     });
   });

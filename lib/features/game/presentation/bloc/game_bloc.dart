@@ -16,6 +16,7 @@ import 'package:street_bridge/features/game/domain/entities/multiplayer_player_v
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/continue_round_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/draw_card_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/get_match_state_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/get_server_now_use_case.dart';
@@ -33,6 +34,7 @@ import 'package:street_bridge/features/game/presentation/bloc/game_timer_coordin
 import 'package:uuid/uuid.dart';
 
 part 'game_bloc_lifecycle.dart';
+part 'game_bloc_round_continue.dart';
 
 /// Coordinates authoritative multiplayer gameplay, 0ms local draft rules hints,
 /// 15s disconnect grace, server-synced 120s pause countdowns, and SFX triggers.
@@ -46,6 +48,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._pauseMatch,
     this._resumeMatch,
     this._abortMatch,
+    this._continueRound,
     this._watchGameRealtime,
     this._watchTablePresence,
     this._computeDraftTurn,
@@ -69,6 +72,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._pauseMatch,
     this._resumeMatch,
     this._abortMatch,
+    this._continueRound,
     this._watchGameRealtime,
     this._watchTablePresence,
     this._computeDraftTurn,
@@ -93,6 +97,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
   final PauseMatchUseCase _pauseMatch;
   final ResumeMatchUseCase _resumeMatch;
   final AbortMatchUseCase _abortMatch;
+  final ContinueRoundUseCase _continueRound;
   final WatchGameRealtimeUseCase _watchGameRealtime;
   final WatchTablePresenceUseCase _watchTablePresence;
   final ComputeDraftTurnUseCase _computeDraftTurn;
@@ -101,6 +106,9 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
   final AudioService _audioService;
   final GameTimerCoordinator _timers;
   int _lastAppliedEventVersion = 0;
+
+  /// Last automatic Continue sent after the round results AFK deadline.
+  DateTime? _lastAutoContinueAt;
 
   /// Last `GameStarted` request, replayed by `GameRetryRequested`.
   GameStarted? _lastStart;
@@ -134,9 +142,11 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
       if (last == null) return;
       add(GameStarted(tableId: last.tableId, matchId: last.matchId));
     });
-    on<RoundSummaryDismissed>(
-      (_, emit) => emit(state.copyWith(roundSummary: null)),
+    on<RoundContinueRequested>(
+      _onRoundContinueRequested,
+      transformer: droppable(),
     );
+    on<RoundContinueTicked>(_onRoundContinueTicked, transformer: droppable());
     on<ToastCleared>((_, emit) => emit(state.copyWith(toastMessage: null)));
   }
 
