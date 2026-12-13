@@ -77,7 +77,9 @@ Because Edge Functions are **stateless**, multiplayer game mutations MUST enforc
 3. **Hidden Information & Anti-Cheat Split:**
    * Store full private state (`draw_deck` order, all players' hands) in an RLS-locked private table (`match_private_states`) with **zero client `SELECT` policies** — accessible only by Edge Functions via the server admin client.
    * Deliver only **sanitized per-player views** (caller's own `hand` + opponents' `cardCount`) via HTTP response and private **Supabase Realtime Broadcast** channels.
-4. **Cold-Start & Timeout Hygiene:**
+4. **Server Bots Without Long-Running Functions:**
+   * Bot seats (`table_players.is_bot`, domain id `bot:XXXX`) are played by the server, but never in a loop or sleep inside an Edge Function. Human clients send a paced tick (`POST /game/:matchId/bot-move { expected_version }`); each tick commits at most one bot command through the same `commit_match_move` row lock and `state_version` OCC, so duplicate ticks collapse into one commit and a paused match simply stops ticking. See `docs/mvp-backend-spec.md` §5.4.
+5. **Cold-Start & Timeout Hygiene:**
    * Avoid heavy Node polyfills or large transitive NPM trees.
    * Keep Edge Function execution fast (`< 300 ms`); never hold open long-polling loops — push state updates via **Supabase Realtime Broadcast** and **Presence**.
 
