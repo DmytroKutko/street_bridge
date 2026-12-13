@@ -123,6 +123,7 @@ This document is the authoritative functional and architectural specification fo
   * **Seated Players List:**
     * Seat `0`: Host (`Guest_XXXX (Host)`).
     * Seats `1..3`: Seated guests (`Guest_XXXX`) each with a destructive **`Kick`** icon/button (`POST /tables/:tableId/kick`).
+    * **Bot rows** (`lobby_bot_row_<seatIndex>`): a server-side bot (`Bot_XXXX`, synthetic `bot:XXXX` id) shows a robot icon (`lib/core/widgets/bot_icon.dart`) next to its name and a destructive **`Remove`** button for the host (same `lobby_kick_player_<seatIndex>` id and `POST /tables/:tableId/kick`, the backend accepts `bot:XXXX`).
   * **Pending Invites Rows:** Shows invited `Guest_XXXX` (`Pending...`) with a **`Cancel`** button (`DELETE /tables/:tableId/invites/:inviteId`).
   * **Progressive `Add Player` Buttons (max 3 opponent slots total = seated guests + pending invites + visible `Add Player` buttons):**
     * Initially displays **1 `Add Player` button**.
@@ -130,16 +131,18 @@ This document is the authoritative functional and architectural specification fo
     * Once 2nd opponent is invited or seated, a **3rd (final) `Add Player` button** appears below it.
     * Once all 3 opponent slots are occupied (4 players total), no `Add Player` button is shown.
   * **Player Picker Dropdown (opened on tapping `Add Player`):**
+    * **`Add Bot`** button (robot icon, `lobby_add_bot_button`) above the search input: enabled only while an opponent slot is open (`openInviteSlotCount > 0`) and no action is in flight. Dispatches `AddBotRequested` → `POST /tables/:tableId/bots`, seats the bot in the next open slot and closes the picker.
+    * **One-time bots notice:** the first bot ever added on the device opens the dialog `bots_notice_dialog` — title `Playing with bots`, body `Matches with bots don't count toward rating but are saved in history.`, button `Got it` (`bots_notice_ok_button`, dispatches `BotsNoticeDismissed`). Shown once per device (`lobby_bots_notice_shown` in `ReactivePreferences`, claimed atomically by `ClaimBotsNoticeUseCase`).
     * Top numeric search input (`keyboardType: TextInputType.number`, max 4 digits): filters `Guest_XXXX` players immediately from the **1st digit** typed (host does not need to type `Guest_`). Calls `GET /profiles/search?digits=...` (with `restartable()` debounce `150 ms`) and merges results with live `presence:players`.
     * Each row shows `Guest_XXXX` + status dot + label:
       * 🟢 **`#22C55E` Online** — enabled; tapping sends `POST /tables/:tableId/invites`.
       * 🔴 **`#F43F5E` Busy (In Table)** — disabled (`onTap: null`, muted row styling).
       * ⚫ **`#64748B` Offline** — disabled (`onTap: null`, muted row styling).
   * **Footer Actions:**
-    * **`Start Game`** — enabled ONLY when `seatedPlayers.length >= 2` (2 to 4 players). Calls `POST /tables/:tableId/start`.
+    * **`Start Game`** — enabled ONLY when `seatedPlayers.length >= 2` (2 to 4 players; bots count, so a solo host with 1–3 bots can start). Calls `POST /tables/:tableId/start`.
     * **`Close Table`** — calls `POST /tables/:tableId/close`, returning everyone to `/menu` (guests see the toast `"Table was closed by the host."`; the `"Host disconnected — table closed"` toast is reserved for a host who dropped).
 * **Guest View — Waiting in Lobby Modal:**
-  * Displays current seated players (`Guest_XXXX`, Host badge on seat 0) and status message `"Waiting for host to start the game..."`.
+  * Displays current seated players (`Guest_XXXX`, Host badge on seat 0; bot rows `lobby_bot_row_<seatIndex>` show the robot icon and a read-only `BOT` badge, never `Remove`) and status message `"Waiting for host to start the game..."`.
   * Displays **`Leave Table`** button (`POST /tables/:tableId/leave`) to return to `/menu` (`online`).
   * Also shown automatically after a mid-match abort caused by *another* guest leaving/disconnecting (remaining guests stay seated in Lobby while host decides whether to invite a replacement or start).
 
@@ -156,7 +159,8 @@ This document is the authoritative functional and architectural specification fo
     * **Unplayable cards:** `#060B16` `45%` scrim.
   * Smooth Flame Effects (`MoveEffect`, `RotateEffect`, `ScaleEffect`, `OpacityEffect`) driven by `TurnEvent`s (`cards_played`, `card_drawn`, `penalty_applied`, `deck_reshuffled`, `round_ended`).
 * **Flutter HUD Overlay Owns:**
-  * **Opponent & Self Score Pills:** `Guest_XXXX`, current `matchScore` (e.g., `45 / 125`), cumulative `tableLosses` badge (e.g., `L: 2`), active turn neon cyan ring, and connection indicator dot.
+  * **Opponent & Self Score Pills:** `Guest_XXXX`, current `matchScore` (e.g., `45 / 125`), cumulative `tableLosses` badge (e.g., `L: 2`), active turn neon cyan ring, and connection indicator dot. A bot seat (`isBot`) shows a robot icon instead of the dot and is always treated as connected: bots never join Realtime Presence, so presence deltas never start a grace window or pause for them.
+  * **Bot turns (client-paced):** the server plays bots, but Edge Functions cannot schedule work, so while a bot holds the turn (`GameBloc` `BotTurnTicked`, only when in progress and no round-summary gate) the host client calls `POST /game/:matchId/bot-move { expected_version }` after `1 s` and every other human after a `3 s` fallback; a non-advancing tick is retried no faster than every `3 s`. The server is idempotent per `expected_version` and plays exactly one bot command per call, so consecutive bot moves are ~`1 s` apart; the reply is applied like a move receipt (events animated once, never replayed after the Realtime `turn_resolved`).
   * **Top-Right Compact Controls:** Sound toggle icon + **`Leave Table`** (or **`Close Table`** for host) with confirmation dialog.
   * **Bottom Turn Action Bar (visible on local player's turn):**
     * **`Play Turn`** — enabled strictly when local `canCommitTurn(round, draftCards)` is `true` (never allows committing an uncovered `6`). If final card is a Jack (`J`), opens the **Jack Suit Picker Modal** first; otherwise submits `POST /game/:matchId/play-turn` with a freshly generated `move_id` UUID and `expected_version`.
@@ -167,7 +171,7 @@ This document is the authoritative functional and architectural specification fo
     * **Draw / Pass hint:** when it is the local player's turn and there is no legal complete turn (`hasAnyLegalTurn` in `domain/rules/legal_turn_finder.dart`; a `6` that cannot be covered is not a legal turn), `Draw` (before drawing) or `Pass Turn` (after drawing) shows a slow (`2.4 s`) breathing dark-blue inner fill (`AppColors.surfaceButtonHint #1E40AF`); the fill is static when the OS reduce-motion setting is on. `Semantics` value is `hint` while active.
     * **Wide layouts (Web / Desktop / tablet landscape):** the four buttons form one **2×2 cluster docked bottom-right** — `[Clear | Draw]` over `[Pass | Play]` (≈`196–220 × 58 px`, `64 px` tall at width `>= 1600`); empty slots keep `Pass` / `Play` positions stable and the hand is kept clear of the cluster. Phone / portrait layout is unchanged.
   * **Jack Suit Picker Modal:** 4 pixel-notched suit buttons (`♠ Spades`, `♥ Hearts`, `♦ Diamonds`, `♣ Clubs`) triggered upon committing a sequence ending in `J`.
-  * **Round Summary Modal (`RoundSummaryBanner`, blocking, not dismissible by tapping outside):** Shows round end reason (`Empty Hand`, `Bridge!`, `Deck Exhausted`), Jack finish bonus (`-20`), exact `+125 → 0` reset highlight, and updated round deltas. Every player row has a **cards line**: the cards left in that hand, or, for the player who emptied their hand, a `LAST MOVE` label followed by their final move in play order; `No cards left` when empty (Bridge / Deck Exhausted have no last move). Flow: **`Continue`** (`round_summary_continue_button`) dispatches `RoundContinueRequested` → `POST /game/:matchId/round/continue`; afterwards the button reads `Waiting…` (disabled), `Waiting for: <names>` (`round_summary_waiting_label`) lists players who have not confirmed, and a countdown `Next round starts in {N}s` (`round_summary_countdown`) runs from the server `deadline_at` (server-time synced, `60s`). When it reaches `0` the client sends Continue itself (retry every `3s` while still waiting; absorbs clock skew), and the backend auto-confirms silent seats at the deadline. New hands appear only after the server deals (`round_started` / `player_state_synced`); the modal then hides automatically.
+  * **Round Summary Modal (`RoundSummaryBanner`, blocking, not dismissible by tapping outside):** Shows round end reason (`Empty Hand`, `Bridge!`, `Deck Exhausted`), Jack finish bonus (`-20`), exact `+125 → 0` reset highlight, and updated round deltas. Every player row has a **cards line**: the cards left in that hand, or, for the player who emptied their hand, a `LAST MOVE` label followed by their final move in play order; `No cards left` when empty (Bridge / Deck Exhausted have no last move). Flow: **`Continue`** (`round_summary_continue_button`) dispatches `RoundContinueRequested` → `POST /game/:matchId/round/continue`; afterwards the button reads `Waiting…` (disabled), `Waiting for: <names>` (`round_summary_waiting_label`) lists players who have not confirmed, and a countdown `Next round starts in {N}s` (`round_summary_countdown`) runs from the server `deadline_at` (server-time synced, `60s`). When it reaches `0` the client sends Continue itself (retry every `3s` while still waiting; absorbs clock skew), and the backend auto-confirms silent seats at the deadline. Bot seats auto-confirm at once, so the waiting list and the countdown only involve humans (a solo host with bots confirms alone). New hands appear only after the server deals (`round_started` / `player_state_synced`); the modal then hides automatically.
   * **Short Unstable Network Banner (`< 15s`):** Non-blocking amber `#F59E0B` top strip (`"Connection unstable — reconnecting..."`) while client attempts silent auto-reconnect.
 
 #### State C: Paused Match Overlay (`matchStatus == 'paused'`)
@@ -190,7 +194,7 @@ This document is the authoritative functional and architectural specification fo
   * Scoreboard table: each seated player's `displayName`, final `matchScore`, updated cumulative `tableLosses` (`L: X`), and the same cards line as the round summary (remaining hand, or `LAST MOVE` for an empty-hand finish) taken from `view.round_end`.
   * **Host Controls:**
     * **`Play Again`** (primary, enabled when `seatedPlayers.length >= 2`) → calls `POST /tables/:tableId/play-again`.
-    * Optional inline **`Kick`** icon next to guest rows if host wants to remove someone before restarting.
+    * Optional inline **`Kick`** icon next to guest rows if host wants to remove someone before restarting; bot rows show a robot icon and **`Remove`** (same `lobby_kick_player_<seatIndex>` id). **`Play Again`** keeps the bots seated.
     * **`Close Table`** → calls `POST /tables/:tableId/close`.
   * **Guest Controls:**
     * Status label: `"Waiting for host to start next match..."`
@@ -199,6 +203,7 @@ This document is the authoritative functional and architectural specification fo
 ### 2.7 Match History Screen (`/history`)
 * Displays only **completed matches (`±125`)** queried from `public.match_history` and cached locally in Drift.
 * Each card row shows: date/time, match number, players' `Guest_XXXX`, final `matchScores`, and `tableLosses` snapshot.
+* **Bots:** a match with at least one bot (`withBots`) shows a **`With bots`** badge (`history_with_bots_badge`) under the result badge and a robot icon before each bot name (`MatchHistoryPlayerSummary.isBot`). Bot matches are saved in history but skip the rating; bots have no history of their own.
 * Wrapped in `Skeletonizer` while loading; displays clean empty state when no completed matches exist yet.
 
 ---
@@ -221,14 +226,14 @@ lib/
 │   ├── storage/            # Drift AppDatabase, ReactivePreferences (+ PreferenceKey registry), SecureStorage
 │   ├── theme/              # AppColors, AppTypography, AppSpacing, PixelNotchedBorder, AppTheme
 │   ├── usecases/           # UseCase, SyncUseCase, StreamUseCase, NoParams
-│   └── widgets/            # PixelButton, PixelPanel, PixelModal, PlayerStatusDot, GuestAvatarPill
+│   └── widgets/            # PixelButton, PixelPanel, PixelModal, PlayerStatusDot, GuestAvatarPill, BotIcon
 └── features/
     ├── auth/               # Anonymous guest default + registered accounts (AccountRepository), guest history import, biometric unlock (BiometricRepository), POST /profiles/ensure + local profile cache
     ├── settings/           # Sound Effects (SFX) toggle + AppThemeMode preference
     ├── menu/               # Main Menu, presence:players tracking, contextual Reconnect, incoming invite listener
-    ├── lobby/              # Private table creation, progressive Add Player 1->2->3, digit search, Kick, Start
+    ├── lobby/              # Private table creation, progressive Add Player 1->2->3, digit search, Add Bot / Remove, one-time bots notice, Kick, Start
     ├── game/               # Pure Dart rules parity (domain/rules/), GameBloc, Flame canvas, Pause/Reconnect/Abort
-    └── history/            # Completed (±125) Match History (Supabase + Drift cache)
+    └── history/            # Completed (±125) Match History (Supabase + Drift cache), With bots badge
 ```
 
 ---
@@ -249,17 +254,17 @@ Every client domain entity mirrors [`docs/mvp-backend-spec.md`](mvp-backend-spec
 | `menu` | `PlayerPresence` | `userId`, `guestCode`, `displayName`, `availability` (`online \| inTable \| offline`) |
 | `menu` | `CurrentSessionContext` | `profile`, `activeTable?`, `activeMatch?`, `pendingInvites`, getter `hasReconnectableMatch` |
 | `lobby` | `TableLobby` | `tableId`, `hostUserId`, `status`, `maxPlayers`, `players`, `pendingInvites`, `activeMatchId?`, getters `canStartMatch` (`players.length >= 2`), `openInviteSlotCount`, `visibleAddPlayerCount` (`1..3` progressive logic) |
-| `lobby` | `SeatedPlayer` | `seatIndex`, `userId`, `displayName`, `isHost`, `tableLosses`, `isConnected`, `joinedAt` |
+| `lobby` | `SeatedPlayer` | `seatIndex`, `userId`, `displayName`, `isHost`, `tableLosses`, `isConnected`, `joinedAt`, `isBot` (`bot:XXXX` seat, default `false`) |
 | `lobby` | `TableInvite` | `inviteId`, `tableId`, `inviterUserId`, `inviterDisplayName`, `inviteeUserId`, `inviteeDisplayName`, `status`, `createdAt`, `expiresAt` |
 | `lobby` | `PlayerSearchResult` | `userId`, `guestCode`, `displayName`, `availability` (computed from `inTable` + live `PlayerPresence`) |
 | `game` | `PlayingCard` | `suit` (`CardSuit`), `rank` (`CardRank`: `six`..`ace`), value equality |
 | `game` | `PlayTurnCommand` | `cards` (`List<PlayingCard>`), `declaredSuit?` (`CardSuit`) |
 | `game` | `MatchPauseState` | `disconnectedUserIds`, `disconnectedDisplayNames`, `pausedAt`, `pauseExpiresAt`, `graceWindowSeconds`, `timeoutSeconds` |
-| `game` | `SanitizedPlayerView` | Mirrors backend `SanitizedPlayerView` (`viewerSeatIndex`, `hand`, `players`, `drawDeckCount`, `topDiscardCard`, `activeSuit`, `topRank`, `consecutiveSameRankCount`, `matchScores`, `tableLosses`, `activeSeatIndex`, `hasDrawnThisTurn`, `uncoveredSixPending`, `winnerSeatIndex`, `loserSeatIndices`) |
+| `game` | `SanitizedPlayerView` | Mirrors backend `SanitizedPlayerView` (`viewerSeatIndex`, `hand`, `players`, `drawDeckCount`, `topDiscardCard`, `activeSuit`, `topRank`, `consecutiveSameRankCount`, `matchScores`, `tableLosses`, `activeSeatIndex`, `hasDrawnThisTurn`, `uncoveredSixPending`, `winnerSeatIndex`, `loserSeatIndices`); each `SanitizedSeatSummary` (`seatIndex`, `userId`, `displayName`, `cardCount`) carries `isBot` (default `false`) |
 | `game` | `MultiplayerPlayerView` | `matchId`, `tableId`, `stateVersion`, `matchStatus`, `pauseState?`, `handChannelTopic`, `view` |
 | `game` | `DraftTurnState` | `selectedCards` (`List<PlayingCard>`), `selectableNextCards` (`Set<PlayingCard>`), `canCommit`, `requiresSuitSelection` |
 | `game` | `sealed class TurnEvent` | `CardsPlayedEvent`, `CardDrawnEvent`, `TurnPassedEvent`, `PenaltyAppliedEvent`, `DeckReshuffledEvent`, `RoundEndedEvent`, `MatchEndedEvent` |
-| `history` | `MatchHistoryRecord` | `id`, `tableId`, `matchId`, `matchNumber`, `endReason`, `players`, `finishedAt` |
+| `history` | `MatchHistoryRecord` | `id`, `tableId`, `matchId`, `matchNumber`, `endReason`, `players` (`MatchHistoryPlayerSummary`, each with `isBot`), `finishedAt`, `withBots` (default `false`) |
 
 ---
 
@@ -272,8 +277,8 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 | `AuthBloc` | `status`, `profile?` (cached while loading, authoritative once authenticated), `failure?`, account / biometric-lock slices | `BootstrapSessionRequested` (`droppable`) plus account events (register, sign in, social, import, nickname, log out, biometric unlock; all `droppable`) | `EnsureGuestSessionUseCase`, `GetCachedGuestProfileUseCase`, `PrepareAccountUpgradeUseCase`, `RegisterWithEmailUseCase`, `SignInWithEmailUseCase`, `SignInWithSocialUseCase`, `ImportGuestHistoryUseCase`, `DiscardGuestImportUseCase`, `CompleteRegistrationUseCase`, `CheckNicknameAvailabilityUseCase`, `SendPasswordResetUseCase`, `ResendEmailVerificationUseCase`, `GetAccountInfoUseCase`, `SignOutUseCase`, `DisconnectGuestSessionUseCase`, `IsBiometricUnlockRequiredUseCase`, `UnlockWithBiometricsUseCase`, `GetBiometricAvailabilityUseCase`, `ShouldOfferBiometricUnlockUseCase`, `MarkBiometricOfferShownUseCase`, `SetBiometricUnlockUseCase`, `WatchBiometricUnlockUseCase` |
 | `SettingsBloc` | `sfxEnabled`, `themeMode`, `appLanguage` | `WatchSettingsStarted` (`emit.forEach`), `ToggleSfxRequested` (`sequential`), `AppLanguageChanged` (`sequential`) | `WatchSettingsUseCase`, `SetSfxEnabledUseCase`, `SetAppLanguageUseCase` |
 | `MenuBloc` | `status`, `connectionPhase`, `activeMatch?`, `incomingInvite?`, `failure?` | `MenuStarted` (`emit.forEach` presence + `user:<uid>`), `CreateTableRequested` (`droppable`), `ReturnToTableRequested` (`droppable`), `ReconnectMatchRequested` (`droppable`), `LeavePausedMatchRequested` (`droppable`), `RespondInviteRequested` (`droppable`) | `GetCurrentSessionUseCase`, `WatchIncomingInvitesUseCase`, `WatchGlobalPresenceUseCase`, `CreateTableUseCase`, `RespondInviteUseCase`, `ResumeMatchUseCase`, `LeaveTableUseCase` |
-| `LobbyBloc` | `status`, `lobby?`, `searchDigits`, `searchResults`, `isPickerOpen`, `failure?` | `LobbySubscribed` (`emit.forEach` `table:<id>`), `SearchDigitsChanged` (`restartable` + 150ms debounce), `InvitePlayerRequested` (`droppable`), `CancelInviteRequested` (`droppable`), `KickPlayerRequested` (`droppable`), `StartMatchRequested` (`droppable`), `LeaveTableRequested` (`droppable`), `CloseTableRequested` (`droppable`) | `WatchTableLobbyUseCase`, `SearchPlayersUseCase`, `InvitePlayerUseCase`, `CancelInviteUseCase`, `KickPlayerUseCase`, `StartMatchUseCase`, `LeaveTableUseCase`, `CloseTableUseCase` |
-| `GameBloc` | `status`, `playerView?`, `draftTurn`, `pendingSuitPicker`, `latestEvents`, `connectionPhase`, `pauseRemainingSeconds`, `isSubmittingMove`, `isConfirmingRoundContinue`, `roundContinueRemainingSeconds`, `inputRejection?` (`GameInputRejection`), `failure?` (getters `isAwaitingRoundContinue`, `hasConfirmedRoundContinue`) | `GameSubscribed` (`emit.forEach` `table:<id>` + `hand:<id>:<secret>`), `CardTapped` (`sequential`, local rules validation), `ClearDraftTapped`, `CommitTurnRequested` (`concurrent` + explicit `isSubmittingMove` / turn / suit-picker check instead of silent `droppable`), `JackSuitSelected` (`concurrent`, same check), `DrawCardRequested` (`concurrent`, same check), `PassTurnRequested` (`concurrent`, same check), `InputRejectionCleared` (when the hint expires), `RoundContinueRequested` (`droppable` → `ContinueRoundUseCase`), `RoundContinueTicked` (`droppable` 1 s ticker from server `deadline_at`; sends Continue at `0`), `PresenceDropElapsed` (`droppable`, after 15s grace → `PauseMatchUseCase`), `ReconnectRecovered` (`droppable` → `ResumeMatchUseCase`), `AbortMatchRequested` (`droppable`), `PlayAgainRequested` (`droppable`), `RemoteEventReceived` (`sequential`) | `GetMatchStateUseCase`, `WatchMatchEventsUseCase`, `WatchPrivateHandUseCase`, `PlayTurnUseCase`, `DrawCardUseCase`, `PassTurnUseCase`, `ContinueRoundUseCase`, `PauseMatchUseCase`, `ResumeMatchUseCase`, `AbortMatchUseCase`, `PlayAgainUseCase`, `ComputeDraftTurnUseCase` (`SyncUseCase` over `domain/rules/`) |
+| `LobbyBloc` | `status`, `lobby?`, `searchDigits`, `searchResults`, `isPickerOpen`, `showBotsNotice`, `failure?` | `LobbySubscribed` (`emit.forEach` `table:<id>`), `SearchDigitsChanged` (`restartable` + 150ms debounce), `InvitePlayerRequested` (`droppable`), `CancelInviteRequested` (`droppable`), `KickPlayerRequested` (`droppable`), `AddBotRequested` (`droppable`; also claims the one-time notice and sets `showBotsNotice`), `BotsNoticeDismissed`, `StartMatchRequested` (`droppable`), `LeaveTableRequested` (`droppable`), `CloseTableRequested` (`droppable`) | `WatchTableLobbyUseCase`, `SearchPlayersUseCase`, `InvitePlayerUseCase`, `CancelInviteUseCase`, `KickPlayerUseCase`, `AddBotUseCase`, `ClaimBotsNoticeUseCase`, `StartMatchUseCase`, `LeaveTableUseCase`, `CloseTableUseCase` |
+| `GameBloc` | `status`, `playerView?`, `draftTurn`, `pendingSuitPicker`, `latestEvents`, `connectionPhase`, `pauseRemainingSeconds`, `isSubmittingMove`, `isConfirmingRoundContinue`, `roundContinueRemainingSeconds`, `inputRejection?` (`GameInputRejection`), `failure?` (getters `isAwaitingRoundContinue`, `hasConfirmedRoundContinue`) | `GameSubscribed` (`emit.forEach` `table:<id>` + `hand:<id>:<secret>`), `CardTapped` (`sequential`, local rules validation), `ClearDraftTapped`, `CommitTurnRequested` (`concurrent` + explicit `isSubmittingMove` / turn / suit-picker check instead of silent `droppable`), `JackSuitSelected` (`concurrent`, same check), `DrawCardRequested` (`concurrent`, same check), `PassTurnRequested` (`concurrent`, same check), `InputRejectionCleared` (when the hint expires), `RoundContinueRequested` (`droppable` → `ContinueRoundUseCase`), `RoundContinueTicked` (`droppable` 1 s ticker from server `deadline_at`; sends Continue at `0`), `BotTurnTicked` (`sequential`; host `1 s` / others `3 s` after a bot takes the turn → `AdvanceBotTurnUseCase`), `PresenceDropElapsed` (`droppable`, after 15s grace → `PauseMatchUseCase`), `ReconnectRecovered` (`droppable` → `ResumeMatchUseCase`), `AbortMatchRequested` (`droppable`), `PlayAgainRequested` (`droppable`), `RemoteEventReceived` (`sequential`) | `GetMatchStateUseCase`, `WatchMatchEventsUseCase`, `WatchPrivateHandUseCase`, `PlayTurnUseCase`, `DrawCardUseCase`, `PassTurnUseCase`, `ContinueRoundUseCase`, `AdvanceBotTurnUseCase`, `PauseMatchUseCase`, `ResumeMatchUseCase`, `AbortMatchUseCase`, `PlayAgainUseCase`, `ComputeDraftTurnUseCase` (`SyncUseCase` over `domain/rules/`) |
 | `HistoryBloc` | `status`, `records`, `failure?` | `HistoryLoaded` (`restartable`), `HistoryRefreshed` (`restartable`) | `GetMatchHistoryUseCase` |
 
 ---
@@ -285,10 +290,11 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 * `PreferenceKeys.themeMode` (`'settings_theme_mode'`, `AppThemeMode`, default `AppThemeMode.system`)
 * `PreferenceKeys.appLanguage` (`'settings_app_language'`, `AppLanguage`, default `AppLanguage.system`)
 
+* `PreferenceKeys.lobbyBotsNoticeShown` (`'lobby_bots_notice_shown'`, `bool`, default `false`) — set once the first-bot "Playing with bots" notice was claimed
 * Biometric unlock toggle and the once-per-device offer flag are persisted in `ReactivePreferences` via `BiometricRepository` (names in `preference_keys.dart`).
 
 ### 6.2 Drift Relational Schema (`lib/core/storage/app_database.dart`)
-* **`cached_match_history`:** stores completed `±125` `MatchHistoryRecord` rows (`id TEXT PK`, `table_id TEXT`, `match_id TEXT`, `match_number INT`, `end_reason TEXT`, `players_json TEXT`, `finished_at DATETIME`) for offline-first history viewing.
+* **`cached_match_history`:** stores completed `±125` `MatchHistoryRecord` rows (`id TEXT PK`, `table_id TEXT`, `match_id TEXT`, `match_number INT`, `end_reason TEXT`, `players_json TEXT`, `finished_at DATETIME`; `withBots` and each player's `isBot` live inside the JSON payloads) for offline-first history viewing.
 
 ---
 
@@ -354,7 +360,11 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Lobby Modal | `lobby_add_player_slot_<1..3>` | Progressive `Add Player` buttons |
 | Lobby Picker | `lobby_search_digits_input` | Numeric digit-search input |
 | Lobby Picker | `lobby_player_row_<guestCode>` | Search result row (with Online/Busy/Offline dot) |
-| Lobby Modal | `lobby_kick_player_<seatIndex>` | Host `Kick` button for seated guest |
+| Lobby Modal | `lobby_kick_player_<seatIndex>` | Host `Kick` button for a seated guest, or `Remove` for a bot (also in Match Finished standings) |
+| Lobby Modal | `lobby_bot_row_<seatIndex>` | Bot row (`Bot_XXXX`, robot icon; `BOT` badge for guests) |
+| Lobby Picker | `lobby_add_bot_button` | Host `Add Bot` button (enabled only with an open slot) |
+| Bots Notice | `bots_notice_dialog` | One-time "Playing with bots" dialog |
+| Bots Notice | `bots_notice_ok_button` | `Got it` dismiss button |
 | Lobby Modal | `lobby_cancel_invite_<inviteId>` | Host `Cancel` pending invite button |
 | Lobby Modal | `lobby_start_game_button` | Host `Start Game` button |
 | Lobby Modal | `lobby_close_table_button` | Host `Close Table` button |
@@ -380,6 +390,7 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Match Finished | `match_close_table_button` | Host `Close Table` button |
 | Match Finished | `match_leave_table_button` | Guest `Leave Table` button |
 | Match History | `history_back_button` | Back to Main Menu |
+| Match History | `history_with_bots_badge` | `With bots` badge on a match card that included a bot |
 | Match History | `history_refresh_button` | Refresh history list |
 | Match History | `history_retry_button` | Retry after load error |
 
@@ -394,8 +405,8 @@ All user-facing copy lives in `assets/translations/en.json` and `assets/translat
 * `common.errors.*` (`codes.<code>` for backend error codes, `rules.<code>` for game-rule codes with the `RULE_` prefix stripped, plus `generic` for unknown codes; aliases cover `NETWORK_ERROR`, `UNSUPPORTED_PLATFORM`, `NICKNAME_*`, `INVITE_EXPIRED`)
 * `account.*` (sign-in / register forms, nickname rules, import and biometric dialogs, errors)
 * `invite.*` (`title`, `body`, `accept`, `decline`, `cancelled`, `expired`, `kicked_toast`)
-* `lobby.*` (`title`, `waiting_for_host`, `add_player`, `search_placeholder`, `start_game`, `close_table`, `leave_table`, `kick`, `pending`, `host_badge`, `min_players_hint`)
+* `lobby.*` (`title`, `waiting_for_host`, `add_player`, `search_placeholder`, `start_game`, `close_table`, `leave_table`, `kick`, `pending`, `host_badge`, `min_players_hint`, `add_bot`, `remove_bot`, `bot_label`, `bots_notice.{title,body,ok}`)
 * `game.*` (`play_turn`, `clear`, `draw`, `pass_turn`, `choose_suit`, `your_turn`, `waiting_turn`, `bridge_banner`, `jack_bonus`, `reset_125`, `round_summary`, `input_ignored.{move_in_flight,not_your_turn,suit_picker_open}`)
 * `pause.*` (`title`, `waiting_for_player`, `end_game_now`, `host_closed_toast`, `returned_to_lobby_toast`)
 * `match_end.*` (`title`, `winner`, `loser`, `play_again`, `close_table`, `waiting_host_rematch`, `losses_label`)
-* `history.*` (`title`, `empty_state`, `score_over_limit`, `instant_negative_win`)
+* `history.*` (`title`, `empty_state`, `score_over_limit`, `instant_negative_win`, `with_bots`)

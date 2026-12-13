@@ -53,6 +53,9 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-28 | Wide-layout 2×2 action cluster and phone no-regression | A, B |
 | SMK-29 | Realtime token outage and move feedback | A, B |
 | SMK-30 | Ukrainian locale: language picker, persistence and localized UI | A, B |
+| SMK-31 | Solo host with 3 bots: notice, paced bot moves, round end | A |
+| SMK-32 | Mixed table (2 humans + 1 bot): BOT badge, Play Again, Remove bot | A, B |
+| SMK-33 | History "With bots" badge after a finished bot match (manual / optional) | A |
 
 ---
 
@@ -673,3 +676,84 @@ Checks the English / Ukrainian language setting, its persistence, and that no sc
 * Step 9: no text is clipped, truncated with an ellipsis, wrapped mid-word, or overflowing in any of the listed screens; long headings shrink to one line and long button labels shrink to fit; the HUD, the match standings (`ХОСТ` chip, points label), the player score pills ("ви" suffix, stats line), the Jack suit picker, the round result and the pause overlay (disconnected tag, 2-minute auto-abort hint) are fully Ukrainian.
 * Step 10: the message is Ukrainian (from `common.errors.codes.<code>`), never the raw English backend message.
 * Step 11: on the wide layout the label shows the number with the correct Ukrainian plural form (e.g. `21 КАРТА`, `22 КАРТИ`, `25 КАРТ`); on the phone only the number is shown.
+
+---
+
+## SMK-31 — Solo host with 3 bots: notice, paced bot moves, round end
+
+Bots (`Bot_XXXX`, synthetic `bot:XXXX` ids) are seated by the host through the Add Player picker and played by the server; every human client nudges `POST /game/:matchId/bot-move` while a bot holds the turn (host after `1 s`, other humans after a `3 s` fallback). Cards cannot be played through the UI tree, so the host only drives the Draw/Pass loop.
+
+**Preconditions**
+* A is on the Main Menu, not seated; the one-time bots notice has not been shown on A yet (A's site data was cleared in SMK-01 and no bot was added since; otherwise clear A's `localStorage` / IndexedDB again, or skip the notice assertions of steps 3 and 5).
+* B is not needed (leave it on the Main Menu).
+
+**Steps**
+1. On A, tap `menu_create_table_button`; read `lobby_start_game_button`.
+2. On A, tap `lobby_add_player_slot_1`; read `lobby_add_bot_button`.
+3. On A, tap `lobby_add_bot_button`; read the screen.
+4. On A, tap `bots_notice_ok_button`; read the lobby.
+5. On A, tap `lobby_add_player_slot_2`, then `lobby_add_bot_button`; repeat once more for the third bot (`lobby_add_player_slot_3`). Read the lobby.
+6. On A, tap `lobby_start_game_button`.
+7. On A, watch the table while a bot holds the turn (the opponent pill with the active turn ring) and timestamp consecutive bot moves (e.g. card-count badge or discard pile changes); then take A's own turns with the Draw/Pass loop (`game_draw_card_button`, `game_pass_turn_button`).
+8. On A, read the opponent pills.
+9. Keep looping until `round_summary_continue_button` appears; read the modal and the table behind it. Stop after **120** turns or **10 min** without a round end and mark this step `Failed`.
+10. On A, tap `round_summary_continue_button`; read `round_summary_waiting_label` and `round_summary_countdown`.
+11. On A, read the table after the next round is dealt.
+
+**Expected Result**
+* Step 1: A opens the host lobby; `lobby_start_game_button` is disabled (1 player).
+* Step 2: the picker shows `lobby_add_bot_button` (robot icon, label `Add Bot`) enabled, next to the digit search input.
+* Step 3: the picker closes; seat 1 shows `lobby_bot_row_1` with the name `Bot_<XXXX>`, a robot icon and `lobby_kick_player_1` labelled `Remove`; `lobby_start_game_button` becomes enabled (host + 1 bot); the dialog `bots_notice_dialog` appears: `Playing with bots` / `Matches with bots don't count toward rating but are saved in history.`
+* Step 4: the dialog closes; adding the next bots (step 5) **never** shows the dialog again.
+* Step 5: seats 1–3 show `lobby_bot_row_1..3` (each `Remove`, distinct `Bot_<XXXX>` names); no `lobby_add_player_slot_*` remains and `lobby_add_bot_button` is not offered (all slots taken).
+* Step 6: a 4-player match starts (host + 3 bots) with fresh hands; no invites or other devices are involved.
+* Step 7: bots move on their own, about `1 s` apart (never all in the same instant); on A's turn the turn controls enable, and the HUD never shows a paused / disconnected state for any bot.
+* Step 8: the three opponent pills show a robot icon instead of the status dot, no disconnected / warning state, and the active turn ring follows the bot that is moving.
+* Step 9: the round summary modal appears; every bot's remaining cards (or `LAST MOVE`) are listed (`round_result_hand_<seat>` / `round_result_last_move_<seat>`); no new hand is dealt yet.
+* Step 10: the button reads `Waiting…` and disabled only briefly: bots auto-confirm, so `round_summary_waiting_label` never lists a bot (it is absent or lists nobody) and the next round is dealt right after A's Continue, without waiting for the `60 s` countdown.
+* Step 11: new 5-card hands are dealt, scores keep the round deltas, and bots keep moving about `1 s` apart.
+
+---
+
+## SMK-32 — Mixed table (2 humans + 1 bot): BOT badge, Play Again, Remove bot
+
+**Preconditions**
+* A hosts a waiting table with B seated in seat 1 (SMK-04 state) and the bots notice already claimed on A (SMK-31); otherwise the dialog appears once on A and is dismissed with `bots_notice_ok_button`.
+
+**Steps**
+1. On A, tap `lobby_add_player_slot_2`, then `lobby_add_bot_button`; read both lobbies.
+2. On A, tap `lobby_start_game_button`.
+3. Run the Draw/Pass loop on A and B concurrently (as in SMK-11) and, whenever the bot holds the turn, read both devices; keep going until `match_play_again_button` / `match_leave_table_button` appears. A round summary may appear on the way: tap `round_summary_continue_button` on both devices.
+4. Optionally, while the bot holds the turn, send B to the background for under `15 s` and bring it back; read A.
+5. On both devices, read the Match Finished overlay, in particular the bot's row.
+6. On A, tap `match_play_again_button`; read both devices.
+7. Finish this second match the same way as in step 3.
+8. On A, tap `lobby_kick_player_<botSeat>` (`Remove`) in the standings; read both devices; read `match_play_again_button` on A.
+
+**Expected Result**
+* Step 1: on A and on B the lobby shows `lobby_bot_row_2` with `Bot_<XXXX>` and a robot icon; A sees `Remove` (`lobby_kick_player_2`), B sees a read-only `BOT` badge and **no** `Remove` button.
+* Step 2: a 3-player match (A, B, bot) starts on both devices.
+* Step 3: the bot moves by itself about `1 s` apart on both A and B (A, the host, nudges after `1 s`; B only as a `3 s` fallback, so a bot move never takes much longer than a few seconds); both devices show the bot's robot icon in the opponent pill and no disconnected state; the round summary lists only humans in `round_summary_waiting_label` and the next round starts once A and B confirmed.
+* Step 4 (if run): no pause is triggered by the bot; only B's absence counts (SMK-07 behaviour for B).
+* Step 5: the standings show the bot with a robot icon and, on A, `lobby_kick_player_<botSeat>` labelled `Remove`; B sees no `Remove`. Cards lines are shown as in SMK-26.
+* Step 6: a new match starts with the same bot still seated (fresh hands, scores `0`, table losses kept).
+* Step 7: the second match finishes as expected.
+* Step 8: the bot disappears from both devices' standings / lobby seats; with host + B left `match_play_again_button` stays enabled (`>= 2` players).
+
+---
+
+## SMK-33 — History "With bots" badge after a finished bot match (manual / optional)
+
+Reaching `±125` against bots through Draw/Pass only can take many rounds; run this case on a table that already finished a match with a bot (SMK-32), or mark it `Skipped (manual)` if no bot match reached `±125`.
+
+**Preconditions**
+* At least one match with a bot finished (Match Finished shown in SMK-31 or SMK-32) and the host closed the table.
+
+**Steps**
+1. On A, tap `menu_history_button`.
+2. Read the card of the bot match and, below it, the cards of earlier human-only matches (SMK-11).
+3. On B (if it played SMK-32), repeat steps 1–2.
+
+**Expected Result**
+* Step 2: the bot match card shows `history_with_bots_badge` (`With bots`) under the result badge and a robot icon before each `Bot_<XXXX>` name; the human-only match cards show no such badge or icon.
+* Step 3: B sees the same badge and robot icon for the match it played with the bot; bots have no history of their own (they never appear as a viewer).
