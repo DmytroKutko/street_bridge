@@ -461,6 +461,25 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i351.AccountRepository>(),
       ),
     );
+    gh.factory<_i139.GameBloc>(
+      () => _i139.GameBloc(
+        gh<_i289.GetMatchStateUseCase>(),
+        gh<_i668.PlayTurnUseCase>(),
+        gh<_i584.DrawCardUseCase>(),
+        gh<_i815.PassTurnUseCase>(),
+        gh<_i331.PauseMatchUseCase>(),
+        gh<_i564.ResumeMatchUseCase>(),
+        gh<_i423.AbortMatchUseCase>(),
+        gh<_i299.ContinueRoundUseCase>(),
+        gh<_i559.WatchGameRealtimeUseCase>(),
+        gh<_i91.WatchTablePresenceUseCase>(),
+        gh<_i458.ComputeDraftTurnUseCase>(),
+        gh<_i760.GetServerNowUseCase>(),
+        gh<_i808.ConnectivityService>(),
+        gh<_i42.AudioService>(),
+        gh<_i207.Talker>(),
+      ),
+    );
     gh.lazySingleton<_i361.InvitePlayerUseCase>(
       () => _i361.InvitePlayerUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
@@ -486,24 +505,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i192.SettingsBloc(
         gh<_i631.WatchSettingsUseCase>(),
         gh<_i705.SetSfxEnabledUseCase>(),
-      ),
-    );
-    gh.factory<_i139.GameBloc>(
-      () => _i139.GameBloc(
-        gh<_i289.GetMatchStateUseCase>(),
-        gh<_i668.PlayTurnUseCase>(),
-        gh<_i584.DrawCardUseCase>(),
-        gh<_i815.PassTurnUseCase>(),
-        gh<_i331.PauseMatchUseCase>(),
-        gh<_i564.ResumeMatchUseCase>(),
-        gh<_i423.AbortMatchUseCase>(),
-        gh<_i299.ContinueRoundUseCase>(),
-        gh<_i559.WatchGameRealtimeUseCase>(),
-        gh<_i91.WatchTablePresenceUseCase>(),
-        gh<_i458.ComputeDraftTurnUseCase>(),
-        gh<_i760.GetServerNowUseCase>(),
-        gh<_i808.ConnectivityService>(),
-        gh<_i42.AudioService>(),
       ),
     );
     gh.factory<_i208.HistoryBloc>(

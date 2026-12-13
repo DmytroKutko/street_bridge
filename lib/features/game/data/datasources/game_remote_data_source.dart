@@ -51,6 +51,9 @@ abstract interface class GameRemoteDataSource {
   Future<void> joinHandChannel(String topic);
   Future<void> leaveHandChannel();
 
+  /// Drops `table:` (and its hand channel) once the server says we are gone.
+  Future<void> leaveTableChannel();
+
   Stream<RealtimeEventMessage> watchTableEvents(String tableId);
   Stream<RealtimeEventMessage> watchHandEvents();
   Stream<TablePresenceSnapshot> watchTablePresence(String tableId);
@@ -170,6 +173,9 @@ final class GameRemoteDataSourceImpl implements GameRemoteDataSource {
 
   @override
   Future<void> leaveHandChannel() => _realtimeService.leaveHandChannel();
+
+  @override
+  Future<void> leaveTableChannel() => _realtimeService.leaveTableChannel();
 
   @override
   Stream<RealtimeEventMessage> watchTableEvents(String tableId) =>

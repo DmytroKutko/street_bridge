@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
+import 'package:street_bridge/core/network/realtime_auth_gate.dart';
 import 'package:street_bridge/core/network/realtime_auth_refresher.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/realtime_token_provider.dart';
@@ -7,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 part 'supabase_realtime_channel_helpers.dart';
+part 'supabase_realtime_subscriptions.dart';
 
 /// Supabase Realtime implementation of [RealtimeConnectionService] using
 /// private channels authorized by `realtime.messages` RLS.
@@ -15,19 +18,44 @@ final class SupabaseRealtimeConnectionService
   /// The client must be created with `accessToken: tokenProvider.getToken`.
   SupabaseRealtimeConnectionService(
     this._client,
-    this._talker, [
-    this._tokenProvider,
-  ]) : _authRefresher = RealtimeAuthRefresher(
+    this._talker,
+    this._tokenProvider, {
+    this.tableSlowRetryDelay = const Duration(seconds: 30),
+    this.maxTableSlowRetries = 10,
+    @visibleForTesting RealtimeDelay? delay,
+  }) : _delay = delay ?? Future<void>.delayed,
+       _authRefresher = RealtimeAuthRefresher(
          // `setAuth(null)` re-reads the client's custom `accessToken` callback
          // (the cached Realtime token, renewed before it expires).
          () => _client?.realtime.setAuth(null) ?? Future<void>.value(),
          _talker,
+       ),
+       _authGate = RealtimeAuthGate(
+         _tokenProvider,
+         (token) => _client?.realtime.setAuth(token) ?? Future<void>.value(),
+         _talker,
+         delay: delay,
        );
 
   final SupabaseClient? _client;
   final Talker _talker;
-  final RealtimeTokenProvider? _tokenProvider;
+  final RealtimeTokenProvider _tokenProvider;
+  final RealtimeDelay _delay;
   final RealtimeAuthRefresher _authRefresher;
+  final RealtimeAuthGate _authGate;
+
+  /// Pause between rounds of `table:` token refreshes once a round of
+  /// [RealtimeAuthGate.maxUnauthorizedRetries] attempts was still denied.
+  final Duration tableSlowRetryDelay;
+
+  /// Slow `table:` retry rounds before the channel is given up until the next
+  /// join or resume; the game's resync decides about removal meanwhile.
+  final int maxTableSlowRetries;
+
+  static const String _presenceScope = 'presence:players';
+  static const String _userScope = 'user';
+  static const String _tableScope = 'table';
+  static const String _handScope = 'hand';
 
   static const List<String> _userEvents = [
     'invite_received',
@@ -64,6 +92,11 @@ final class SupabaseRealtimeConnectionService
   /// Set when the table channel dropped (or we suspended) so the next
   /// successful subscribe tells the game to resync.
   bool _tableNeedsResync = false;
+
+  /// Bumped on every table/hand leave so stale joins and recoveries stop.
+  int _tableGeneration = 0;
+  int _handGeneration = 0;
+  int _tableSlowRetries = 0;
 
   /// What to restore in [resumeAfterSuspend]; `null` when not suspended.
   _SuspendedSession? _suspended;
@@ -120,44 +153,17 @@ final class SupabaseRealtimeConnectionService
     required String displayName,
     String availability = 'online',
   }) async {
-    final client = _client;
-    if (client == null) return;
+    if (_client == null) return;
 
     await disconnectGlobalSession();
-    await _authRefresher.refreshNow();
     _authRefresher.start();
     _userId = userId;
     _guestCode = guestCode;
     _displayName = displayName;
     _availability = availability;
-
-    final presenceChannel = client.channel(
-      'presence:players',
-      opts: RealtimeChannelConfig(key: userId, private: true),
-    );
-    _presenceChannel = presenceChannel;
-
-    presenceChannel
-      ..onPresenceSync((_) => _syncGlobalPresence(presenceChannel))
-      ..onPresenceJoin((_) => _syncGlobalPresence(presenceChannel))
-      ..onPresenceLeave((_) => _syncGlobalPresence(presenceChannel))
-      ..subscribe((status, [error]) {
-        _logChannelStatus('presence:players', status, error);
-        final connected = status == RealtimeSubscribeStatus.subscribed;
-        _isConnected = connected;
-        if (!_connectedCtrl.isClosed) _connectedCtrl.add(connected);
-        if (connected) unawaited(_trackGlobalPresence());
-      });
-
-    final userChannel = client.channel(
-      'user:$userId',
-      opts: const RealtimeChannelConfig(private: true),
-    );
-    _userChannel = userChannel;
-    _bindBroadcastEvents(userChannel, _userEvents, _userEventsCtrl);
-    userChannel.subscribe(
-      (status, [error]) => _logChannelStatus('user', status, error),
-    );
+    // Joins wait for a Realtime token in the background: callers (and the
+    // lifecycle queue) must not block on a slow or failing token endpoint.
+    unawaited(_joinGlobalChannels());
   }
 
   @override
@@ -190,15 +196,19 @@ final class SupabaseRealtimeConnectionService
 
   @override
   Future<void> disconnectGlobalSession() async {
+    // Pending token waits and Unauthorized recoveries belong to this session.
+    _authGate.cancel();
     _authRefresher.stop();
     // The next session may belong to a different Firebase user.
-    _tokenProvider?.invalidate();
+    _tokenProvider.invalidate();
     await leaveHandChannel();
     await leaveTableChannel();
-    await _removeChannel(_presenceChannel, untrack: true);
-    await _removeChannel(_userChannel);
+    final presenceChannel = _presenceChannel;
+    final userChannel = _userChannel;
     _presenceChannel = null;
     _userChannel = null;
+    await _removeChannel(presenceChannel, untrack: true);
+    await _removeChannel(userChannel);
     _isConnected = false;
     _globalPresence = const {};
   }
@@ -210,9 +220,9 @@ final class SupabaseRealtimeConnectionService
     required String displayName,
     required int seatIndex,
   }) async {
-    final client = _client;
-    if (client == null) return;
-    if (_activeTableId == tableId && _tableChannel != null) return;
+    if (_client == null) return;
+    // Already joined or still waiting for a token / recovering this table.
+    if (_activeTableId == tableId && _tableJoin != null) return;
     await leaveTableChannel();
     _activeTableId = tableId;
     _tableJoin = (
@@ -221,59 +231,21 @@ final class SupabaseRealtimeConnectionService
       displayName: displayName,
       seatIndex: seatIndex,
     );
-    await _authRefresher.refreshNow();
-
-    final channel = client.channel(
-      'table:$tableId',
-      opts: RealtimeChannelConfig(key: userId, private: true),
-    );
-    _tableChannel = channel;
-    _bindBroadcastEvents(channel, _tableEvents, _tableEventsCtrl);
-
-    channel
-      ..onPresenceSync((_) => _emitTablePresence(channel))
-      ..onPresenceJoin(
-        (p) =>
-            _emitTablePresence(channel, joined: _uids(p.newPresences, p.key)),
-      )
-      ..onPresenceLeave(
-        (p) => _emitTablePresence(channel, left: _uids(p.leftPresences, p.key)),
-      )
-      ..subscribe((status, [error]) {
-        _logChannelStatus('table', status, error);
-        // Callbacks of a channel we already replaced or left are stale.
-        if (!identical(channel, _tableChannel)) return;
-        if (status == RealtimeSubscribeStatus.subscribed) {
-          unawaited(
-            channel.track(<String, dynamic>{
-              'user_id': userId,
-              'display_name': displayName,
-              'seat_index': seatIndex,
-              'joined_at': DateTime.now().toUtc().toIso8601String(),
-            }),
-          );
-          if (_tableNeedsResync) {
-            _tableNeedsResync = false;
-            _emitSyntheticTableEvent(kTableChannelRejoinedEvent);
-          }
-        } else if (_isAccessDenied(error)) {
-          // RLS refused the topic: we are no longer seated. Stop the
-          // client's endless rejoin attempts and let the game resync.
-          _emitSyntheticTableEvent(kTableChannelAccessDeniedEvent);
-          unawaited(leaveTableChannel());
-        } else {
-          _tableNeedsResync = true;
-        }
-      });
+    // Subscribe once a token is applied, without blocking the caller: the
+    // lobby starts listening to table events right after this returns.
+    unawaited(_subscribeTableWhenAuthorized(_tableGeneration));
   }
 
   @override
   Future<void> leaveTableChannel() async {
     final channel = _tableChannel;
+    _tableGeneration++;
     _tableChannel = null;
     _activeTableId = null;
     _tableJoin = null;
     _tableNeedsResync = false;
+    _tableSlowRetries = 0;
+    _authGate.resetUnauthorizedRetries(_tableScope);
     // A hand channel only exists for a match at this table.
     await leaveHandChannel();
     await _removeChannel(channel, untrack: true);
@@ -281,34 +253,20 @@ final class SupabaseRealtimeConnectionService
 
   @override
   Future<void> joinHandChannel(String topic) async {
-    final client = _client;
-    if (client == null || topic.isEmpty) return;
-    if (_activeHandTopic == topic && _handChannel != null) return;
+    if (_client == null || topic.isEmpty) return;
+    if (_activeHandTopic == topic) return;
     await leaveHandChannel();
     _activeHandTopic = topic;
-    await _authRefresher.refreshNow();
-
-    final channel = client.channel(
-      topic,
-      opts: const RealtimeChannelConfig(private: true),
-    );
-    _handChannel = channel;
-    _bindBroadcastEvents(channel, const [
-      'player_state_synced',
-    ], _handEventsCtrl);
-    channel.subscribe((status, [error]) {
-      _logChannelStatus('hand', status, error);
-      if (identical(channel, _handChannel) && _isAccessDenied(error)) {
-        unawaited(leaveHandChannel());
-      }
-    });
+    unawaited(_subscribeHandWhenAuthorized(_handGeneration));
   }
 
   @override
   Future<void> leaveHandChannel() async {
     final channel = _handChannel;
+    _handGeneration++;
     _handChannel = null;
     _activeHandTopic = null;
+    _authGate.resetUnauthorizedRetries(_handScope);
     await _removeChannel(channel);
   }
 

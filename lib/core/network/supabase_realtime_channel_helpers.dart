@@ -102,7 +102,14 @@ extension _RealtimeChannelHelpers on SupabaseRealtimeConnectionService {
     );
   }
 
-  /// Realtime answers an RLS refusal with an `Unauthorized` channel error.
-  bool _isAccessDenied(Object? error) =>
-      error != null && error.toString().contains('Unauthorized');
+  /// Realtime answers an RLS refusal with an `Unauthorized` channel error;
+  /// a rejected socket JWT surfaces as `InvalidJWTToken` / `Token has expired`.
+  /// All of them are cured by a fresh token, or mean we lost access.
+  bool _isAccessDenied(Object? error) {
+    if (error == null) return false;
+    final text = error.toString();
+    return text.contains('Unauthorized') ||
+        text.contains('InvalidJWTToken') ||
+        text.contains('Token has expired');
+  }
 }

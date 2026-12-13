@@ -30,7 +30,9 @@ final class GameRepositoryImpl implements GameRepository {
   @override
   Future<Either<Failure, MultiplayerPlayerView>> getMatchState(String matchId) {
     return _guard('getMatchState', () async {
-      final view = await _remoteDataSource.getMatchState(matchId);
+      final view = await _leaveChannelsIfForbidden(
+        () => _remoteDataSource.getMatchState(matchId),
+      );
       await _safeJoinHandChannel(view.handChannelTopic);
       return view;
     });
@@ -99,7 +101,9 @@ final class GameRepositoryImpl implements GameRepository {
   @override
   Future<Either<Failure, ResumeMatchResult>> resumeMatch(String matchId) {
     return _guard('resumeMatch', () async {
-      final result = await _remoteDataSource.resumeMatch(matchId);
+      final result = await _leaveChannelsIfForbidden(
+        () => _remoteDataSource.resumeMatch(matchId),
+      );
       await _safeJoinHandChannel(result.playerView.handChannelTopic);
       return result;
     });
@@ -230,6 +234,26 @@ final class GameRepositoryImpl implements GameRepository {
         '[GameRepository] Failed to parse current_player_view resync: $error',
       );
       return null;
+    }
+  }
+
+  /// `FORBIDDEN` on a resync means the server no longer seats us: stop the
+  /// table/hand channels from retrying a topic RLS will keep refusing.
+  Future<T> _leaveChannelsIfForbidden<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on AppException catch (error) {
+      if (error.code == 'FORBIDDEN') {
+        _talker.warning('[GameRepository] resync FORBIDDEN: leaving table');
+        try {
+          await _remoteDataSource.leaveTableChannel();
+        } on Object catch (leaveError) {
+          _talker.debug(
+            '[GameRepository] leaveTableChannel skipped: $leaveError',
+          );
+        }
+      }
+      rethrow;
     }
   }
 

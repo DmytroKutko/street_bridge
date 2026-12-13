@@ -98,4 +98,24 @@ void main() {
       expect(await provider.getToken(), 'new-user-token');
     },
   );
+
+  test(
+    'a failed renewal falls back to the cached token only while it is valid',
+    () async {
+      when(() => edgeClient.post('/profiles/realtime-token')).thenAnswer(
+        (_) async => _tokenResponse('token-1', '2026-12-12T11:00:00.000Z'),
+      );
+      expect(await provider.getToken(), 'token-1');
+
+      when(() => edgeClient.post('/profiles/realtime-token'))
+          .thenThrow(const NetworkException('offline'));
+      // Inside the renewal window but not expired: still usable.
+      now = DateTime.utc(2026, 12, 12, 10, 55);
+      expect(await provider.getToken(), 'token-1');
+
+      // Expired: `null`, never a dead token that RLS would refuse.
+      now = DateTime.utc(2026, 12, 12, 11, 1);
+      expect(await provider.getToken(), isNull);
+    },
+  );
 }
