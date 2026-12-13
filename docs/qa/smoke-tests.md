@@ -44,6 +44,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-19 | Log out from Options → brand-new guest | B |
 | SMK-20 | Password manager autofill offer (manual) | B, A |
 | SMK-21 | Google / Apple sign-in (requires owner console setup) | B, A |
+| SMK-22 | Web build on GitHub Pages loads (release check) | Web (manual) |
 
 ---
 
@@ -94,15 +95,16 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 * B on the Main Menu, signed in as an anonymous guest.
 
 **Steps**
-1. On B, tap `menu_options_button`.
-2. Read the toggled state of `options_sfx_toggle` (label `Sound Effects On` / `Off`).
+1. On B, read `menu_app_version`, then tap `menu_options_button`.
+2. Read `options_app_version` and the toggled state of `options_sfx_toggle` (label `Sound Effects On` / `Off`).
 3. Tap `options_sfx_toggle`.
 4. Tap `options_close_button`.
 5. Force-stop and relaunch the app on B; open `menu_options_button` again.
 6. Tap `options_sfx_toggle` to restore the original value, then `options_close_button`.
 
 **Expected Result**
-* The Options modal opens with `options_sfx_toggle`, an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), and `options_close_button`.
+* The Options modal opens with `options_sfx_toggle`, an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), `options_app_version`, and `options_close_button`.
+* `menu_app_version` reads `v<X.Y.Z> (<N>)` matching `pubspec.yaml` of the installed build; `options_app_version` reads `Version v<X.Y.Z> (<N>)` with the same values.
 * Step 3 flips the toggle state and label.
 * After the relaunch (step 5) the toggle keeps the value set in step 3.
 * Step 6 restores the original value and the modal closes back to the Main Menu.
@@ -465,3 +467,24 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 **Expected Result**
 * Yes links the provider to the guest UID (history stays); if the provider account already exists the app signs into it and merges the guest history once. No performs a plain sign-in.
 * A new provider account without nickname lands on `/account/nickname`; `nickname_sign_out_button` returns to a new guest.
+
+---
+
+## SMK-22 — Web build on GitHub Pages loads (release check)
+
+Manual Web (Chrome) check run once after each release merge `develop → main`; it does not use devices A/B or the local dev stack.
+
+**Preconditions**
+* The Pages deploy workflow triggered by the `main` merge has finished successfully.
+* The prod Supabase backend has the current migrations and Edge Functions deployed, and the Firebase authorized domain `dmytrokutko.github.io` is configured.
+
+**Steps**
+1. Open `https://dmytrokutko.github.io/street_bridge/` in Chrome (fresh profile or cleared site data).
+2. Wait for the splash to finish and the Main Menu to load; read `menu_guest_pill` and `menu_app_version`.
+3. Navigate to `https://dmytrokutko.github.io/street_bridge/#/menu` directly (reload the page).
+4. Open the browser DevTools console.
+
+**Expected Result**
+* Step 2: the splash → Main Menu loads, a `Guest_<code>` profile is created, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)` from `pubspec.yaml` on `main`.
+* Step 3: the hash route reloads straight into the Main Menu (no 404, no blank screen).
+* Step 4: no uncaught errors in the console.

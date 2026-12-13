@@ -4,7 +4,8 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/menu/domain/repositories/menu_repository.dart';
 
-/// Reads the semantic app version string displayed in the Main Menu footer.
+/// Reads the app version label (`v1.0.1 (15)`) shown in the Main Menu footer
+/// and the Options modal.
 abstract interface class GetAppVersionUseCase
     implements UseCase<String, NoParams>;
 

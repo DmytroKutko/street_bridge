@@ -72,7 +72,8 @@
     "biometric_enable_reason": "Confirm to enable quick unlock",
     "logout": "Log out",
     "logout_title": "Log out?",
-    "logout_body": "You'll continue as a new guest. Sign in again anytime to return to your account."
+    "logout_body": "You'll continue as a new guest. Sign in again anytime to return to your account.",
+    "version": "Version {version}"
   },
   "invite": {
     "title": "Table Invitation",

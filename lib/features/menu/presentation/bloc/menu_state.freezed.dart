@@ -260,7 +260,7 @@ return $default(_that.status,_that.displayName,_that.isRegistered,_that.connecti
 
 
 class _MenuState extends MenuState {
-  const _MenuState({this.status = MenuStatus.initial, this.displayName = 'Guest_----', this.isRegistered = false, this.connectionStatus = MenuConnectionStatus.reconnecting, this.appVersion = 'v1.0.0', this.activeTable, this.activeMatch, this.incomingInvite, this.navigateToTableId, this.isOptionsOpen = false, this.toastMessage, this.failure}): super._();
+  const _MenuState({this.status = MenuStatus.initial, this.displayName = 'Guest_----', this.isRegistered = false, this.connectionStatus = MenuConnectionStatus.reconnecting, this.appVersion = '', this.activeTable, this.activeMatch, this.incomingInvite, this.navigateToTableId, this.isOptionsOpen = false, this.toastMessage, this.failure}): super._();
   
 
 @override@JsonKey() final  MenuStatus status;
