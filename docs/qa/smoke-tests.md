@@ -52,6 +52,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-27 | Draw / Pass breathing hint (incl. uncoverable 6, reduce motion) | A or B |
 | SMK-28 | Wide-layout 2×2 action cluster and phone no-regression | A, B |
 | SMK-29 | Realtime token outage and move feedback | A, B |
+| SMK-30 | Ukrainian locale: language picker, persistence and localized UI | A, B |
 
 ---
 
@@ -103,14 +104,14 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 
 **Steps**
 1. On B, read `menu_app_version`, then tap `menu_options_button`.
-2. Read `options_app_version` and the toggled state of `options_sfx_toggle` (label `Sound Effects On` / `Off`).
+2. Read `options_app_version`, the `options_language_selector` row, and the toggled state of `options_sfx_toggle` (label `Sound Effects On` / `Off`).
 3. Tap `options_sfx_toggle`.
 4. Tap `options_close_button`.
 5. Force-stop and relaunch the app on B; open `menu_options_button` again.
 6. Tap `options_sfx_toggle` to restore the original value, then `options_close_button`.
 
 **Expected Result**
-* The Options modal opens with `options_sfx_toggle`, an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), `options_app_version`, and `options_close_button`.
+* The Options modal opens with `options_sfx_toggle`, the Language row (`options_language_selector`, covered by SMK-30), an Account section containing `options_account_sign_in_button` (guest; no biometric switch, no `options_logout_button`), `options_app_version`, and `options_close_button`.
 * `menu_app_version` reads `v<X.Y.Z> (<N>)` matching `pubspec.yaml` of the installed build; `options_app_version` reads `Version v<X.Y.Z> (<N>)` with the same values.
 * Step 3 flips the toggle state and label.
 * After the relaunch (step 5) the toggle keeps the value set in step 3.
@@ -636,3 +637,39 @@ Checks that private Realtime channels wait for a Realtime token instead of loopi
 * Step 4: neither log contains an `Unauthorized` line for `presence:players` or `user` for the whole outage and recovery.
 * Step 6: the off-turn tap shows `game_input_hint` reading `Wait for your turn` and logs `[Game] card tap ignored: notYourTurn`; the card tap during the draw shows `Sending your move…` and logs `[Game] card tap ignored: moveInFlight`. Exactly **one** card was drawn: B's hand and A's badge for B grow by one. If the draw reply arrived before the card tap (the card simply gets selected, no `ignored` line), the step is inconclusive; repeat it on B's next turn.
 * Step 7 (if run): the selection stays (lifted card with its order badge) and is not reset by the late move reply; `game_play_turn_button` plays exactly that card and the discard pile updates on both devices.
+
+---
+
+## SMK-30 — Ukrainian locale: language picker, persistence and localized UI
+
+Checks the English / Ukrainian language setting, its persistence, and that no screen shows untranslated, clipped, mid-word-wrapped, or glyph-less text. The picker offers only concrete languages (no "System" entry), each with its flag and its name in its own language (`English`, `Українська`). Until the player picks one, the app follows the device: Ukrainian devices start in Ukrainian, every other device language starts in English. Android / iOS open the picker as a bottom sheet; Web / desktop open a dropdown.
+
+**Preconditions**
+* B (Android phone AVD) uses Ukrainian for the app (Settings → System → Languages → App languages, or `adb shell cmd locale set-app-locales io.github.dkutko.streetbridge --locales uk-UA`), app data cleared so no language was picked yet, and signed in as an anonymous guest on the Main Menu after a fresh launch.
+* A (Chrome) may use the same browser language (`uk`) or stay English; it is needed for steps 7–10.
+
+**Steps**
+1. Launch B and read the Main Menu texts (`menu_create_table_button`, `menu_options_button`, `menu_guest_pill`).
+2. Tap `menu_options_button`; read the Options title and the Language row (`options_language_selector` label).
+3. Tap `options_language_selector`; read the bottom sheet (`options_language_sheet`) options `options_language_option_en` and `options_language_option_uk` and their `selected` state.
+4. Tap `options_language_option_en`; read the Options title, `options_sfx_toggle` label, the `options_language_selector` label, and (behind the modal) the Main Menu button texts, without closing the modal or restarting the app.
+5. Open the selector again and tap `options_language_option_uk`; read the same texts again.
+6. Tap `options_close_button`, force-stop and relaunch B, open `menu_options_button` again, and read the `options_language_selector` label. Then pick English, relaunch, and confirm B starts in English although the app language is Ukrainian; switch back to Ukrainian afterwards.
+7. On A (Chrome), open Options and click `options_language_selector`; read the dropdown options, pick `Українська`, and read the Options texts.
+8. Read the Ukrainian letters `і`, `ї`, `є`, `ґ` wherever they occur (e.g. Options and Lobby texts) in the visible UI (screenshot).
+9. With Ukrainian on both, run SMK-04 up to the lobby (A hosts, invites B, B accepts) and then SMK-06 to a started match; visit the Main Menu, Options, lobby modal (host footer `Закрити стіл` / `Почати гру`), game table HUD with action buttons (`game_clear_draft_button`, `game_draw_card_button`, `game_pass_turn_button`, `game_play_turn_button`), a round result, and the pause overlay (send B to the background past the pause grace period, then bring it back), and check each for clipped, truncated, or mid-word-wrapped text.
+10. As host A (lobby open), trigger a backend error such as inviting a player who is already at the table (or any lobby error), and read the snackbar / toast text on A while its language is Ukrainian.
+11. On a tablet or Web (A, wide window) with Ukrainian, read the draw deck label on the Flame table at different deck sizes (e.g. 21, 22, and 25 cards left). On B (phone) read the same label.
+
+**Expected Result**
+* Step 1: with Ukrainian as the device / app language and no language picked yet, all texts are Ukrainian (e.g. `Створити стіл`); with any other device language the app would start in English.
+* Step 2: the title reads `НАЛАШТУВАННЯ` on a single line; the Language row sits between `options_sfx_toggle` and the Account section and shows the Ukrainian flag with `Українська`.
+* Step 3: a bottom sheet titled `Мова` lists the UK flag + `English` and the Ukrainian flag + `Українська`; only `options_language_option_uk` is `selected` (check mark); the last option is not covered by the gesture bar.
+* Step 4: the sheet closes and all texts switch to English immediately, with no restart and no flicker back; the selector shows the UK flag + `English`.
+* Step 5: all texts switch back to Ukrainian immediately.
+* Step 6: after relaunch the first frame is already Ukrainian (no English flash); an explicit English choice overrides the device language and persists across relaunches.
+* Step 7: Web shows an anchored dropdown (not a bottom sheet) with the same two flagged options; picking `Українська` switches the UI immediately.
+* Step 8: the letters render in Science Gothic with no tofu (empty box) glyphs and no fallback-font look.
+* Step 9: no text is clipped, truncated with an ellipsis, wrapped mid-word, or overflowing in any of the listed screens; long headings shrink to one line and long button labels shrink to fit; the HUD, the match standings (`ХОСТ` chip, points label), the player score pills ("ви" suffix, stats line), the Jack suit picker, the round result and the pause overlay (disconnected tag, 2-minute auto-abort hint) are fully Ukrainian.
+* Step 10: the message is Ukrainian (from `common.errors.codes.<code>`), never the raw English backend message.
+* Step 11: on the wide layout the label shows the number with the correct Ukrainian plural form (e.g. `21 КАРТА`, `22 КАРТИ`, `25 КАРТ`); on the phone only the number is shown.

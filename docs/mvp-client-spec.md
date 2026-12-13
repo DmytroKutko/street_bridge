@@ -42,7 +42,7 @@ This document is the authoritative functional and architectural specification fo
 ### 1.3 Screen Wake & Audio Lifecycle
 * Enable `wakelock_plus` while on `/table/:tableId` during an active/paused match; release on dispose or navigation to `/menu`.
 * Preload short SFX assets (`card_deal`, `card_play`, `card_draw`, `turn_bell`, `bridge_fanfare`, `invalid_move`, `invite_ping`, `match_win`, `match_lose`) via `FlameAudio.audioCache.loadAll(...)`.
-* **No background music in MVP.** Only a single **Sound Effects (SFX)** toggle exists in Options, persisted in `ReactivePreferences`.
+* **No background music in MVP.** **Sound Effects (SFX)** is the only audio setting in Options, persisted in `ReactivePreferences` (Options also holds the separate **Language** selector, see §2.4).
 
 ---
 
@@ -92,6 +92,7 @@ This document is the authoritative functional and architectural specification fo
 ### 2.4 Options Modal (Flutter Overlay)
 * Dark scrim (`rgba(6, 11, 22, 0.72)`) + pixel-notched Midnight Navy dialog (`#0E1D31`).
 * **Sound:** **`Sound Effects`** toggle (`On` / `Off`) bound to `SettingsBloc` → `ReactivePreferences` (`sfxEnabled`). *(No music volume slider or music toggle in MVP.)*
+* **Language:** row between the Sound Effects row and the Account section showing the active language as flag + native name + chevron (identifier `options_language_selector`). Tapping it opens the picker with the concrete languages only (`English`, `Українська`, each with its flag; no "System" entry; options `options_language_option_en` / `options_language_option_uk`, semantics `selected` on the active one): a bottom sheet (`options_language_sheet`, scrollable list) on Android / iOS phones and tablets, an anchored dropdown on Web / desktop. Until the player picks a language the app follows the device (Ukrainian devices → Ukrainian, anything else → English) and the row shows that concrete language. Language names are never translated. The choice is persisted in `ReactivePreferences` (`appLanguage`) and applied live at the root app (no restart; `LocaleRebuildScope` re-translates the whole tree while keeping state); `bootstrap` passes it as the start locale so the first frame is already in the chosen language.
 * **Account section (Stage 10.0):**
   * **Guest:** **`Sign in / Register`** button → `/account`.
   * **Registered:** nickname + email (`Email not verified · Resend` while unverified), **biometric switch** (only on supported devices, Android/iOS), **`Log out`** (confirmation dialog) → new anonymous `Guest_XXXX`.
@@ -244,7 +245,7 @@ Every client domain entity mirrors [`docs/mvp-backend-spec.md`](mvp-backend-spec
 | `auth` | `AccountAuthOutcome` | Result of register / sign-in (profile + pending guest import, if any) |
 | `auth` | `NicknameAvailability` | `available`, `reason?` (`invalid \| taken`); rules in `nickname_rules.dart` |
 | `auth` | `SocialProvider` | `google \| apple` |
-| `settings` | `AppSettings` | `sfxEnabled` (`bool`, default `true`), `themeMode` (`AppThemeMode`, default `system`) |
+| `settings` | `AppSettings` | `sfxEnabled` (`bool`, default `true`), `themeMode` (`AppThemeMode`, default `system`), `appLanguage` (`AppLanguage` = `system \| en \| uk`, default `system`) |
 | `menu` | `PlayerPresence` | `userId`, `guestCode`, `displayName`, `availability` (`online \| inTable \| offline`) |
 | `menu` | `CurrentSessionContext` | `profile`, `activeTable?`, `activeMatch?`, `pendingInvites`, getter `hasReconnectableMatch` |
 | `lobby` | `TableLobby` | `tableId`, `hostUserId`, `status`, `maxPlayers`, `players`, `pendingInvites`, `activeMatchId?`, getters `canStartMatch` (`players.length >= 2`), `openInviteSlotCount`, `visibleAddPlayerCount` (`1..3` progressive logic) |
@@ -269,7 +270,7 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 | BLoC | State Slice | Key Events & Transformers | Consumed UseCases |
 | --- | --- | --- | --- |
 | `AuthBloc` | `status`, `profile?` (cached while loading, authoritative once authenticated), `failure?`, account / biometric-lock slices | `BootstrapSessionRequested` (`droppable`) plus account events (register, sign in, social, import, nickname, log out, biometric unlock; all `droppable`) | `EnsureGuestSessionUseCase`, `GetCachedGuestProfileUseCase`, `PrepareAccountUpgradeUseCase`, `RegisterWithEmailUseCase`, `SignInWithEmailUseCase`, `SignInWithSocialUseCase`, `ImportGuestHistoryUseCase`, `DiscardGuestImportUseCase`, `CompleteRegistrationUseCase`, `CheckNicknameAvailabilityUseCase`, `SendPasswordResetUseCase`, `ResendEmailVerificationUseCase`, `GetAccountInfoUseCase`, `SignOutUseCase`, `DisconnectGuestSessionUseCase`, `IsBiometricUnlockRequiredUseCase`, `UnlockWithBiometricsUseCase`, `GetBiometricAvailabilityUseCase`, `ShouldOfferBiometricUnlockUseCase`, `MarkBiometricOfferShownUseCase`, `SetBiometricUnlockUseCase`, `WatchBiometricUnlockUseCase` |
-| `SettingsBloc` | `sfxEnabled`, `themeMode` | `WatchSettingsStarted` (`emit.forEach`), `ToggleSfxRequested` (`sequential`) | `WatchSettingsUseCase`, `SetSfxEnabledUseCase` |
+| `SettingsBloc` | `sfxEnabled`, `themeMode`, `appLanguage` | `WatchSettingsStarted` (`emit.forEach`), `ToggleSfxRequested` (`sequential`), `AppLanguageChanged` (`sequential`) | `WatchSettingsUseCase`, `SetSfxEnabledUseCase`, `SetAppLanguageUseCase` |
 | `MenuBloc` | `status`, `connectionPhase`, `activeMatch?`, `incomingInvite?`, `failure?` | `MenuStarted` (`emit.forEach` presence + `user:<uid>`), `CreateTableRequested` (`droppable`), `ReturnToTableRequested` (`droppable`), `ReconnectMatchRequested` (`droppable`), `LeavePausedMatchRequested` (`droppable`), `RespondInviteRequested` (`droppable`) | `GetCurrentSessionUseCase`, `WatchIncomingInvitesUseCase`, `WatchGlobalPresenceUseCase`, `CreateTableUseCase`, `RespondInviteUseCase`, `ResumeMatchUseCase`, `LeaveTableUseCase` |
 | `LobbyBloc` | `status`, `lobby?`, `searchDigits`, `searchResults`, `isPickerOpen`, `failure?` | `LobbySubscribed` (`emit.forEach` `table:<id>`), `SearchDigitsChanged` (`restartable` + 150ms debounce), `InvitePlayerRequested` (`droppable`), `CancelInviteRequested` (`droppable`), `KickPlayerRequested` (`droppable`), `StartMatchRequested` (`droppable`), `LeaveTableRequested` (`droppable`), `CloseTableRequested` (`droppable`) | `WatchTableLobbyUseCase`, `SearchPlayersUseCase`, `InvitePlayerUseCase`, `CancelInviteUseCase`, `KickPlayerUseCase`, `StartMatchUseCase`, `LeaveTableUseCase`, `CloseTableUseCase` |
 | `GameBloc` | `status`, `playerView?`, `draftTurn`, `pendingSuitPicker`, `latestEvents`, `connectionPhase`, `pauseRemainingSeconds`, `isSubmittingMove`, `isConfirmingRoundContinue`, `roundContinueRemainingSeconds`, `inputRejection?` (`GameInputRejection`), `failure?` (getters `isAwaitingRoundContinue`, `hasConfirmedRoundContinue`) | `GameSubscribed` (`emit.forEach` `table:<id>` + `hand:<id>:<secret>`), `CardTapped` (`sequential`, local rules validation), `ClearDraftTapped`, `CommitTurnRequested` (`concurrent` + explicit `isSubmittingMove` / turn / suit-picker check instead of silent `droppable`), `JackSuitSelected` (`concurrent`, same check), `DrawCardRequested` (`concurrent`, same check), `PassTurnRequested` (`concurrent`, same check), `InputRejectionCleared` (when the hint expires), `RoundContinueRequested` (`droppable` → `ContinueRoundUseCase`), `RoundContinueTicked` (`droppable` 1 s ticker from server `deadline_at`; sends Continue at `0`), `PresenceDropElapsed` (`droppable`, after 15s grace → `PauseMatchUseCase`), `ReconnectRecovered` (`droppable` → `ResumeMatchUseCase`), `AbortMatchRequested` (`droppable`), `PlayAgainRequested` (`droppable`), `RemoteEventReceived` (`sequential`) | `GetMatchStateUseCase`, `WatchMatchEventsUseCase`, `WatchPrivateHandUseCase`, `PlayTurnUseCase`, `DrawCardUseCase`, `PassTurnUseCase`, `ContinueRoundUseCase`, `PauseMatchUseCase`, `ResumeMatchUseCase`, `AbortMatchUseCase`, `PlayAgainUseCase`, `ComputeDraftTurnUseCase` (`SyncUseCase` over `domain/rules/`) |
@@ -282,6 +283,7 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 ### 6.1 `ReactivePreferences` Key Registry (`lib/core/storage/preference_keys.dart`)
 * `PreferenceKeys.sfxEnabled` (`'settings_sfx_enabled'`, `bool`, default `true`)
 * `PreferenceKeys.themeMode` (`'settings_theme_mode'`, `AppThemeMode`, default `AppThemeMode.system`)
+* `PreferenceKeys.appLanguage` (`'settings_app_language'`, `AppLanguage`, default `AppLanguage.system`)
 
 * Biometric unlock toggle and the once-per-device offer flag are persisted in `ReactivePreferences` via `BiometricRepository` (names in `preference_keys.dart`).
 
@@ -316,6 +318,10 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_online_status` | Bottom-left connection status label |
 | Main Menu | `menu_app_version` | Bottom-right app version label (`v1.0.1 (15)`) |
 | Options Modal | `options_sfx_toggle` | Single `Sound Effects` switch |
+| Options Modal | `options_language_selector` | Language row button (flag + active language) opening the picker |
+| Options Modal | `options_language_sheet` | Language bottom sheet (Android / iOS) |
+| Options Modal | `options_language_option_en` | `English` picker option (semantics `selected` when active) |
+| Options Modal | `options_language_option_uk` | `Українська` picker option (semantics `selected` when active)
 | Options Modal | `options_close_button` | Dismiss Options modal |
 | Options Modal | `options_app_version` | Read-only app version line (`Version v1.0.1 (15)`) |
 | Options Modal | `options_account_sign_in_button` | Guest `Sign in / Register` button |
@@ -379,12 +385,13 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 
 ---
 
-## 9. Localization Key Namespaces (`assets/translations/en.json`)
+## 9. Localization Key Namespaces (`assets/translations/en.json`, `assets/translations/uk.json`)
 
-All user-facing copy lives in `assets/translations/en.json` under dot-separated `snake_case` namespaces:
+All user-facing copy lives in `assets/translations/en.json` and `assets/translations/uk.json` under dot-separated `snake_case` namespaces. Both files keep strictly identical key sets, `{placeholder}` sets per key, and non-empty values; `test/core/localization/translations_parity_test.dart` (part of `./scripts/verify.sh`) enforces this. Supported locales are `[en, uk]` (`lib/core/localization/app_locales.dart`), fallback `en`, `saveLocale: false` (the language is stored via `AppLanguage` in `ReactivePreferences`, not by `easy_localization`). Count strings use `plural` with `ignorePluralRules: false` (English `one` / `other`; Ukrainian `one` / `few` / `many` / `other`), e.g. `game.cards_short`, `account.import.body`, `account.toasts.imported`, `account.guest_matches_hint`. The backend stays English: the client maps canonical error codes to keys with `failureMessageKey(Failure)` (`lib/core/error/failure_message_key.dart`) and translates them with `failureMessage(Failure)` (`lib/core/localization/failure_message.dart`); UI never shows the raw backend `message`.
 * `common.*` (`actions.close`, `actions.cancel`, `actions.retry`, `actions.leave`, `status.online`, `status.reconnecting`, `status.offline`, `status.busy`)
 * `main_menu.*` (`create_table`, `options`, `exit`, `reconnect`, `leave_match`, `paused_banner`)
-* `options.*` (`title`, `sound_effects`, account / biometric / logout copy)
+* `options.*` (`title`, `sound_effects`, `language` (row and picker title; language names are never translated), account / biometric / logout copy)
+* `common.errors.*` (`codes.<code>` for backend error codes, `rules.<code>` for game-rule codes with the `RULE_` prefix stripped, plus `generic` for unknown codes; aliases cover `NETWORK_ERROR`, `UNSUPPORTED_PLATFORM`, `NICKNAME_*`, `INVITE_EXPIRED`)
 * `account.*` (sign-in / register forms, nickname rules, import and biometric dialogs, errors)
 * `invite.*` (`title`, `body`, `accept`, `decline`, `cancelled`, `expired`, `kicked_toast`)
 * `lobby.*` (`title`, `waiting_for_host`, `add_player`, `search_placeholder`, `start_game`, `close_table`, `leave_table`, `kick`, `pending`, `host_badge`, `min_players_hint`)
