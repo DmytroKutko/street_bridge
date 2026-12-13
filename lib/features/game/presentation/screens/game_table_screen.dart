@@ -168,22 +168,6 @@ class _GameTableScreenState extends State<GameTableScreen> {
           .showSnackBar(SnackBar(content: Text(state.toastMessage!)));
       context.read<GameBloc>().add(const ToastCleared());
     }
-
-    final rejection = state.inputRejection;
-    if (rejection != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            duration: const Duration(milliseconds: 1500),
-            content: Semantics(
-              identifier: 'game_input_hint',
-              child: Text(inputRejectionKey(rejection).tr()),
-            ),
-          ),
-        );
-      context.read<GameBloc>().add(const InputRejectionCleared());
-    }
   }
 
   @override
