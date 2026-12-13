@@ -18,7 +18,7 @@ This document is the authoritative engineering specification for the **Street Br
 * **Fat-Function Clean Architecture (`supabase/functions/`):**
   * `health/` — liveness + auth verification probe (implemented).
   * `profiles/` — anonymous `Guest_XXXX` provisioning, registered-account nicknames, guest history merge, and live digit search.
-  * `tables/` — private invite-only lobby, invites, host kick, start match, play again, leave, and close.
+  * `tables/` — private invite-only lobby, invites, server bots (`Bot_XXXX`), host kick / bot removal, start match, play again, leave, and close.
   * `game/` — authoritative gameplay commands, anti-cheat player views, pause/reconnect, and abort.
   * Each domain Fat Function uses **Hono** (`jsr:@hono/hono`), **Zod** (`npm:zod`), and strict `index.ts → domain/ → data/` separation with `Result<T, E>`.
 * **Concurrency & Anti-Cheat Invariants:**
@@ -129,6 +129,17 @@ In addition, the migration defines a `service_role`-only transactional RPC (`pub
 
 ---
 
+### 2.5 Stage 10.5 Migration — Server Bots (`20261213150000_server_bots.sql`)
+
+Bots are server-driven seats with **no Firebase profile and no history of their own**.
+
+* **`table_players`:** `user_id` becomes nullable; new `is_bot boolean not null default false` and `bot_code text` (`^[0-9]{4}$`). Check `table_players_bot_identity_check`: a bot row has `user_id is null` and a `bot_code`, a human row has a `user_id` and no `bot_code` (the FK to `profiles` therefore only applies to humans). Partial unique index `table_players_active_bot_code_uidx (table_id, bot_code) where left_at is null and is_bot` keeps `Bot_XXXX` unique per table.
+* **Domain identity:** Edge Functions address a bot by the synthetic id **`bot:XXXX`** (never a Firebase UID — those contain no `:`) with display name **`Bot_XXXX`** (`_shared/multiplayer/bots.ts`). Session seats carry `PlayerSeat.isBot`; lobby seats and sanitized seat summaries expose `is_bot`.
+* **`match_moves`:** `actor_user_id` becomes nullable and `actor_is_bot boolean` is added (check `actor_is_bot = (actor_user_id is null)`). `commit_match_move` keeps its signature; `p_actor_user_id = null` records a bot move.
+* **`match_history`:** `participant_user_ids` lists **humans only** (check widened to `1..4`, so a solo host + bots match has one participant; `GET /profiles/history` and `/history-count` therefore never count bots). Generated column `with_bots boolean` (`summary ->> 'with_bots'`) marks bot matches; the summary also carries `players[].is_bot`.
+* **Casual only:** bot matches never affect a future rating; ranked play can reject tables that have an active `is_bot` seat and filter history by `with_bots`.
+* **RLS:** unchanged — bot rows are read through the existing participant policies and are only written by the service role.
+
 ## 3. Canonical Domain Entities (TypeScript Contracts)
 
 All HTTP JSON responses use **snake_case** on the wire (matching Postgres & Dart `@JsonSerializable(fieldRename: FieldRename.snake)`), while pure TypeScript `domain/entities/` use **camelCase**. Every entity below documents its canonical TypeScript domain model and wire JSON shape.
@@ -179,8 +190,9 @@ export interface SeatedPlayer {
   readonly displayName: string;  // wire: display_name
   readonly isHost: boolean;      // wire: is_host
   readonly tableLosses: number;  // wire: table_losses
-  readonly isConnected: boolean; // wire: is_connected (derived from disconnected_user_ids)
+  readonly isConnected: boolean; // wire: is_connected (derived from disconnected_user_ids; always true for bots)
   readonly joinedAt: string;     // wire: joined_at
+  readonly isBot: boolean;       // wire: is_bot (bot seats: user_id "bot:XXXX", display_name "Bot_XXXX")
 }
 
 export interface TableInvite {
@@ -301,6 +313,7 @@ export interface MatchHistoryPlayerSummary {
   readonly tableLossesAfter: number;
   readonly isWinner: boolean;
   readonly isLoser: boolean;
+  readonly isBot: boolean;        // wire: is_bot
 }
 
 /** Recorded ONLY when a match finishes via ±125 rules (never on abort). */
@@ -310,10 +323,13 @@ export interface MatchHistoryRecord {
   readonly matchId: string;
   readonly matchNumber: number;
   readonly endReason: "score_over_limit" | "instant_negative_win";
+  readonly withBots: boolean;     // wire: summary.with_bots (also the generated `with_bots` column)
   readonly players: readonly MatchHistoryPlayerSummary[];
   readonly finishedAt: string;
 }
 ```
+
+Sanitized seat summaries in `player_view.view.players[]` also carry `is_bot`.
 
 ### 3.4 Standard API Response & Error Envelopes
 
@@ -411,9 +427,10 @@ All endpoints below require headers:
 | `POST /:tableId/invites` | `{ invitee_user_id: string }` | `{ invite: TableInvite, lobby: TableLobby }` (`201`) | **Host only.** Requires `tables.status == 'waiting'`. Rejects self-invite (`400`), invitee `inTable` (`409 ALREADY_IN_TABLE`), seated count `>= 4` (`409 TABLE_FULL`), or duplicate pending invite (`409 INVITE_ALREADY_PENDING`). Marks expired invites first. Inserts `table_invites` (`expires_at = now() + 5m`). Broadcasts `invite_received` to `user:<inviteeUid>` and `table_updated` to `table:<tableId>`. |
 | `DELETE /:tableId/invites/:inviteId` | — | `{ lobby: TableLobby }` (`200`) | **Host only.** Sets pending invite `status = 'cancelled'`, `responded_at = now()`. Broadcasts `invite_cancelled` to `user:<inviteeUid>` and `table_updated` to `table:<tableId>`. |
 | `POST /invites/:inviteId/respond` | `{ action: "accept" \| "decline" }` | `{ status: "accepted" \| "declined", lobby?: TableLobby }` (`200`) | **Invitee only.** Checks `status == 'pending'` and `expires_at > now()` (else updates to `'expired'` and returns `410 INVITE_EXPIRED`). On `decline`: updates invite to `'declined'`, broadcasts `invite_declined` + `table_updated` to `table:<tableId>`. On `accept`: verifies `tables.status == 'waiting'`, caller not in another table (`409 ALREADY_IN_TABLE`), and free seat exists in `1..3` (`409 TABLE_FULL`); inserts `table_players` at lowest free `seat_index`, marks invite `'accepted'`, broadcasts `player_joined` + `table_updated` to `table:<tableId>`. |
-| `POST /:tableId/kick` | `{ target_user_id: string }` | `{ lobby: TableLobby }` (`200`) | **Host only.** Allowed when `tables.status in ('waiting', 'match_finished')`. Cannot kick self (`400 CANNOT_KICK_HOST`). Sets target's `table_players.left_at = now()`. Broadcasts `player_kicked` to both `table:<tableId>` and `user:<targetUid>`, plus `table_updated` to `table:<tableId>`. Kicked guest immediately returns to Main Menu (🟢 Online). |
+| `POST /:tableId/bots` | `{}` | `{ lobby: TableLobby }` (`200`) | **Host only** (`403 FORBIDDEN`). Allowed when `tables.status in ('waiting', 'match_finished')` (`409 TABLE_NOT_WAITING`). Fails `409 TABLE_FULL` when seated players + pending invites already equal `max_players`. Seats one "Normal" bot (`is_bot = true`, random 4-digit `bot_code` unique per table) at the lowest free `seat_index` in `1..3` and broadcasts `table_updated`. Bots count as seats, so the host may start solo with 1–3 bots. |
+| `POST /:tableId/kick` | `{ target_user_id: string }` | `{ lobby: TableLobby }` (`200`) | **Host only.** Allowed when `tables.status in ('waiting', 'match_finished')`. Cannot kick self (`400 CANNOT_KICK_HOST`). Sets target's `table_players.left_at = now()`. Broadcasts `player_kicked` to both `table:<tableId>` and `user:<targetUid>`, plus `table_updated` to `table:<tableId>`. Kicked guest immediately returns to Main Menu (🟢 Online). **Removing a bot** uses the same route with `target_user_id = "bot:XXXX"` (no `user:` broadcast). |
 | `POST /:tableId/start` | `{}` | `{ lobby: TableLobby, player_view: MultiplayerPlayerView }` (`201`) | **Host only.** Requires `tables.status == 'waiting'` and `seatedPlayers.length >= 2` (`409 NOT_ENOUGH_PLAYERS`). Auto-cancels any remaining `pending` invites (broadcasting `invite_cancelled` to each). Computes `nextMatchNumber = (max(match_number) ?? 0) + 1` and preserves current seated `table_losses` (supporting restarts after an `aborted` match). Calls `createTableSession()` + `startFirstMatch()` from `_shared/game_rules/` using `crypto.getRandomValues` seed. Generates random UUID per seated player for `playerChannelSecrets`. Inserts `matches` (`state_version = 1`) + `match_private_states`, sets `tables.status = 'playing'`. Broadcasts `match_started` on `table:<tableId>` and `player_state_synced` on each player's `hand:<matchId>:<secret>`. |
-| `POST /:tableId/play-again` | `{}` | `{ lobby: TableLobby, player_view: MultiplayerPlayerView }` (`201`) | **Host only.** Requires `tables.status == 'match_finished'` and `seatedPlayers.length >= 2`. Rebuilds active `seats` and preserves cumulative `table_losses` strictly from currently seated `table_players` (`left_at is null`), resets `matchScores` to `0`, increments `match_number`, runs `createTableSession()` + `startFirstMatch()` (with previous winner leading if still seated), rotates fresh `playerChannelSecrets`, sets `tables.status = 'playing'`, broadcasts `match_started` + per-player `player_state_synced`. |
+| `POST /:tableId/play-again` | `{}` | `{ lobby: TableLobby, player_view: MultiplayerPlayerView }` (`201`) | **Host only.** Requires `tables.status == 'match_finished'` and `seatedPlayers.length >= 2` (bots count and stay seated, so Play Again keeps them). Rebuilds active `seats` and preserves cumulative `table_losses` strictly from currently seated `table_players` (`left_at is null`), resets `matchScores` to `0`, increments `match_number`, runs `createTableSession()` + `startFirstMatch()` (with previous winner leading if still seated), rotates fresh `playerChannelSecrets`, sets `tables.status = 'playing'`, broadcasts `match_started` + per-player `player_state_synced`. |
 | `POST /:tableId/leave` | `{}` | `{ outcome: "left_lobby" \| "aborted_to_lobby" \| "table_closed" }` (`200`) | **Any seated player.** Behavior by role & status: <br>• **Host leaves (any status):** aborts active/paused match if any (not written to `match_history`), cancels pending invites, sets `tables.status = 'closed'`, marks ALL `table_players.left_at = now()`, broadcasts `table_closed` (`reason: 'host_left'`) to `table:<tableId>`. <br>• **Guest leaves during `waiting` or `match_finished`:** sets ONLY caller's `left_at = now()`, broadcasts `player_left` + `table_updated` to `table:<tableId>`. <br>• **Guest leaves during `playing` (`in_progress` or `paused`):** sets `matches.status = 'aborted'` (`aborted_reason = 'player_left'`, NOT written to `match_history`), sets ONLY caller's `left_at = now()`, transitions `tables.status = 'waiting'`, **keeps host and all other remaining guests seated**, broadcasts `match_aborted` + `table_updated` to `table:<tableId>`. |
 | `POST /:tableId/close` | `{}` | `{ table_id: string, status: "closed" }` (`200`) | **Host only.** Aborts active/paused match if any (`aborted_reason = 'host_closed'`, not saved to `match_history`), cancels pending invites, marks ALL `table_players.left_at = now()`, sets `tables.status = 'closed'`, broadcasts `table_closed` (`reason: 'host_closed'`) to `table:<tableId>`. |
 
@@ -425,12 +442,20 @@ All endpoints below require headers:
 | `POST /:matchId/play-turn` | `{ move_id: uuid, expected_version: int >= 1, cards: Card[] (min 1), declared_suit?: Suit }` | `MoveReceipt` (`200`) | **Active seated participant.** Checks idempotency (`match_moves.id == move_id` → returns `idempotentReplay: true`). Rejects if `status == 'paused'` (`409 MATCH_PAUSED`), `status != 'in_progress'` (`409`), or `state_version != expected_version` (`409 VERSION_CONFLICT` + `current_player_view`). Executes `applyTurn()` from `_shared/game_rules/`. Persists updated `matches` (`state_version + 1` with `WHERE state_version = expected_version`), `match_private_states`, and `match_moves`. If match ended (`±125`), updates `table_players.table_losses`, sets `tables.status = 'match_finished'`, and inserts a completed `public.match_history` record. Broadcasts `turn_resolved` (and `match_ended` if finished) on `table:<tableId>`, plus `player_state_synced` on every seated player's `hand:<matchId>:<secret>`. |
 | `POST /:matchId/draw-card` | `{ move_id: uuid, expected_version: int >= 1 }` | `MoveReceipt` (`200`) | Same idempotency, pause, optimistic-lock, persist, history-on-finish, and broadcast pipeline as `play-turn`, calling `applyDrawCard()`. |
 | `POST /:matchId/pass-turn` | `{ move_id: uuid, expected_version: int >= 1 }` | `MoveReceipt` (`200`) | Same idempotency, pause, optimistic-lock, persist, and broadcast pipeline as `play-turn`, calling `applyPassTurn()`. |
-| `POST /:matchId/round/continue` | none (no body) | `{ match_id, state_version, events: TurnEvent[], player_view: MultiplayerPlayerView }` (`200`) | **Active seated participant** (`403 FORBIDDEN` otherwise, `404` unknown match). **Seat-based and idempotent:** confirms the caller's seat on the round-end gate (`MatchState.roundContinue`) via `confirmRoundContinue()`. `events` is empty when nothing changed (repeat confirm, or the round is already dealt). While `status == 'paused'` → `409 MATCH_PAUSED` + `current_player_view`. Commits through the same `commit_match_move` RPC (`FOR UPDATE` + `state_version` check) with `command_type = 'round_continue'`: every confirmation bumps `state_version` and is logged in `match_moves`; concurrent confirmations retry internally (up to 4 reloads) instead of surfacing `VERSION_CONFLICT`. Emits `round_continue_updated` on every confirmation change and `round_started` once all seated players confirmed and the next round is dealt (plus `player_state_synced` on every seat's hand topic). **AFK timeout:** `ROUND_CONTINUE_TIMEOUT_SECONDS = 60`; the backend stamps `roundContinue.deadlineAt` in the commit that ends the round. The trigger is lazy (no `pg_cron`): once `now >= deadline`, the next `POST round/continue` from any seat, or any `GET /:matchId/state`, auto-confirms every silent seat (`auto_confirmed_seat_indices`) and deals. A disconnect during the results screen follows the unchanged pause flow; if the pause outlasts the deadline, the round is dealt right after resume. |
-| `POST /:matchId/pause` | `{ disconnected_user_id: string }` | `{ match_id: string, status: "paused", pause_state: MatchPauseState }` (`200`) | **Idempotent; callable by any seated participant** when Presence reports another seated player missing past the 15s grace window. Verifies `disconnected_user_id` is an active seated player of this match and `matches.status in ('in_progress', 'paused')`. Appends `disconnected_user_id` to `disconnected_user_ids` (deduped) via `set_match_player_connection` (row-locked). If transitioning from `in_progress`, sets `status = 'paused'`, `paused_at = now()`, `pause_expires_at = now() + interval '120 seconds'`; an existing pause keeps its original deadline. Broadcasts `match_paused` on `table:<tableId>`. |
+| `POST /:matchId/bot-move` | `{ expected_version: int >= 1 }` | `{ match_id, advanced: boolean, state_version, events: TurnEvent[], player_view: MultiplayerPlayerView }` (`200`) | **Active seated human** (`403 FORBIDDEN` otherwise, `404` unknown match). **Client-paced bot tick.** When the match is `in_progress`, `state_version == expected_version`, no round-continue gate is open and the active seat is a bot, the server picks one command with `chooseBotCommand()` (`_shared/game_rules/bot.ts`, seeded by `rngSeed` + `state_version`) and commits it through `commit_match_move` (`actor_user_id = null`) as its **own `state_version`** with the usual `turn_resolved` / `match_ended` / per-human `player_state_synced` broadcasts. Otherwise — and when a concurrent tick wins the OCC race — it returns `advanced: false` with the current view (never `409`). See §5.4. |
+| `POST /:matchId/round/continue` | none (no body) | `{ match_id, state_version, events: TurnEvent[], player_view: MultiplayerPlayerView }` (`200`) | **Active seated participant** (`403 FORBIDDEN` otherwise, `404` unknown match). **Seat-based and idempotent:** confirms the caller's seat on the round-end gate (`MatchState.roundContinue`) via `confirmRoundContinue()`. `events` is empty when nothing changed (repeat confirm, or the round is already dealt). While `status == 'paused'` → `409 MATCH_PAUSED` + `current_player_view`. Commits through the same `commit_match_move` RPC (`FOR UPDATE` + `state_version` check) with `command_type = 'round_continue'`: every confirmation bumps `state_version` and is logged in `match_moves`; concurrent confirmations retry internally (up to 4 reloads) instead of surfacing `VERSION_CONFLICT`. Emits `round_continue_updated` on every confirmation change and `round_started` once all seated players confirmed and the next round is dealt (plus `player_state_synced` on every seat's hand topic). **AFK timeout:** `ROUND_CONTINUE_TIMEOUT_SECONDS = 60`; the backend stamps `roundContinue.deadlineAt` in the commit that ends the round. The trigger is lazy (no `pg_cron`): once `now >= deadline`, the next `POST round/continue` from any seat, or any `GET /:matchId/state`, auto-confirms every silent seat (`auto_confirmed_seat_indices`) and deals. A disconnect during the results screen follows the unchanged pause flow; if the pause outlasts the deadline, the round is dealt right after resume. **Bots** are confirmed in the same commit that opens the gate (`withBotRoundContinueConfirmations`), so the round is dealt as soon as every human confirmed. |
+| `POST /:matchId/pause` | `{ disconnected_user_id: string }` | `{ match_id: string, status: "paused", pause_state: MatchPauseState }` (`200`) | **Idempotent; callable by any seated participant** when Presence reports another seated player missing past the 15s grace window. Verifies `disconnected_user_id` is an active seated **human** player of this match (bots never join Presence and cannot be paused: `400 VALIDATION_ERROR`) and `matches.status in ('in_progress', 'paused')`. Appends `disconnected_user_id` to `disconnected_user_ids` (deduped) via `set_match_player_connection` (row-locked). If transitioning from `in_progress`, sets `status = 'paused'`, `paused_at = now()`, `pause_expires_at = now() + interval '120 seconds'`; an existing pause keeps its original deadline. Broadcasts `match_paused` on `table:<tableId>`. |
 | `POST /:matchId/resume` | `{}` | `{ resumed: boolean, player_view: MultiplayerPlayerView }` (`200`) | **Callable by a seated participant** upon network recovery or tapping Main Menu **Reconnect**. If match is already `aborted` or `finished`, returns `409 MATCH_NOT_PAUSED` (client follows table status). Removes caller's `user_id` from `disconnected_user_ids` via `set_match_player_connection` (row-locked, so a concurrent pause of another player is never lost). If `disconnected_user_ids` becomes empty, restores `matches.status = 'in_progress'`, clears `paused_at` & `pause_expires_at`, broadcasts `match_resumed` on `table:<tableId>`. Always returns caller's fresh `player_view` + `hand_channel_topic`. |
 | `POST /:matchId/abort` | `{ reason: "user_decision" \| "disconnect_timeout" }` | `{ outcome: "aborted_to_lobby" \| "table_closed", lobby?: TableLobby }` (`200`) | **Callable by any remaining connected seated player (host OR guest)** while `matches.status == 'paused'`. Caller must NOT be in `disconnected_user_ids`. If `reason == 'disconnect_timeout'`, enforces `now() >= pause_expires_at` (`409 PAUSE_TIMEOUT_NOT_REACHED`). Marks `matches.status = 'aborted'` (NEVER inserted into `match_history`); all writes of either case commit atomically via `abort_paused_match`. <br>• **Case 1 — Host is disconnected (`host_user_id` in `disconnected_user_ids`):** sets `aborted_reason = 'host_disconnected'`, closes table (`tables.status = 'closed'`), marks ALL `table_players.left_at = now()`, broadcasts `table_closed` (`reason: 'host_disconnected'`) to `table:<tableId>`. <br>• **Case 2 — Only guest(s) disconnected:** sets `aborted_reason = reason == 'disconnect_timeout' ? 'disconnect_timeout' : 'guest_disconnected'`, marks ONLY `disconnected_user_ids` as `left_at = now()` in `table_players`, transitions `tables.status = 'waiting'`, **keeps host and all remaining connected guests seated in Lobby**, broadcasts `match_aborted` + `table_updated` on `table:<tableId>`. |
 
 ---
+
+### 5.4 Server Bot Turns (Stage 10.5)
+
+* **Decision:** `chooseBotCommand(session, seatIndex, rng)` in `_shared/game_rules/bot.ts` (pure, deterministic, single "Normal" level). It enumerates legal turns with the sequence validator and prefers, in order: emptying the hand (ideally on Jacks), «Bridge!» when its own leftover is cheap, dumping the highest penalty, playing more cards, and penalising the neighbour; Jacks are kept as wild cards (it draws first) unless they finish or nothing else fits. With no legal turn it draws once, then passes. It only uses public state plus its own hand. The Dart client has no bot: it never decides bot moves.
+* **Trigger (client-paced tick):** whenever a human client's snapshot shows an in-progress, unpaused match, no Continue gate, and a bot as the active seat, it calls `POST /game/:matchId/bot-move` with its `state_version` — the **host after ~1 s**, every other human after ~3 s as a fallback (and again every ~3 s while the same version stays due). Each call commits at most one bot command with its own `state_version` and `turn_resolved`, so bot moves reach everyone paced ~1 s apart and animate exactly like human moves.
+* **Why not chain bot moves inside the committing request:** that either commits all bot moves within milliseconds (clients would have to queue and hide state) or keeps an Edge Function sleeping between moves (long requests, timeouts, double work on retries). The tick keeps every request short (< 300 ms), reuses the `commit_match_move` row lock + `state_version` OCC (concurrent ticks from several clients collapse into one commit), and stops by itself when the humans are gone: a paused match is never ticked, so bots never "disconnect" and pause/abort remain human-only.
+* **Continue gate:** bot seats are pre-confirmed when the gate opens; the 60 s AFK timeout only waits for humans.
 
 ## 6. WebSocket Protocol (Supabase Realtime)
 
@@ -513,7 +538,7 @@ Every Broadcast message has the envelope `{ event, payload }` where `payload` al
 | `invite_declined` | `{ table_id, invite_id, invitee_user_id, invitee_display_name, sent_at }` | Remove pending slot for host and show subtle notice |
 | `table_closed` | `{ table_id, reason: "host_closed" \| "host_left" \| "host_disconnected", sent_at }` | Unsubscribe from table/hand channels, navigate ALL players to `/menu`, update presence to `online`, show reason toast |
 | `match_started` | `{ table_id, match_id, match_number, state_version, started_at, sent_at }` | Transition from Lobby overlay to active Flame Game Table; call `GET /game/:matchId/state` to obtain `hand_channel_topic` and subscribe to `hand:<matchId>:<secret>` |
-| `turn_resolved` | `{ match_id, table_id, state_version, move_id, actor_seat_index, events: TurnEvent[], sent_at }` | Trigger card flight/draw/penalty/Bridge! animations synced with private hand state |
+| `turn_resolved` | `{ match_id, table_id, state_version, move_id, actor_seat_index, events: TurnEvent[], sent_at }` | Trigger card flight/draw/penalty/Bridge! animations synced with private hand state (`actor_seat_index` may be a bot seat; bot moves use the same event) |
 | `round_continue_updated` | `{ match_id, table_id, state_version, round_number, confirmed_seat_indices, pending_seat_indices, auto_confirmed_seat_indices, deadline_at, sent_at }` | Update the round results modal: `Waiting for: <names>` list and countdown from `deadline_at` |
 | `round_started` | `{ match_id, table_id, state_version, round_number, starting_seat_index, sent_at }` | Hide the round results modal; the new hand arrives via `player_state_synced` |
 | `match_paused` | `{ match_id, table_id, state_version, pause_state: MatchPauseState, sent_at }` | Lock gameplay input; display Paused Match overlay with `02:00` countdown + `End Game Now` button |
@@ -525,7 +550,7 @@ Every Broadcast message has the envelope `{ event, payload }` where `payload` al
 
 | Event | Payload Fields | Client Reaction |
 | --- | --- | --- |
-| `player_state_synced` | `{ match_id, state_version, player_view: MultiplayerPlayerView, sent_at }` | If `state_version > localVersion`, replace local `SanitizedPlayerView` (own hand + opponents' `cardCount`) and clear stale draft selection. If `state_version > localVersion + 1`, verify via `GET /game/:matchId/state`. |
+| `player_state_synced` | `{ match_id, state_version, player_view: MultiplayerPlayerView, sent_at }` (human seats only; bots have no hand channel) | If `state_version > localVersion`, replace local `SanitizedPlayerView` (own hand + opponents' `cardCount`) and clear stale draft selection. If `state_version > localVersion + 1`, verify via `GET /game/:matchId/state`. |
 
 ---
 
@@ -624,7 +649,8 @@ supabase/functions/
 │   │       ├── invite_player_use_case.ts
 │   │       ├── cancel_invite_use_case.ts
 │   │       ├── respond_invite_use_case.ts
-│   │       ├── kick_player_use_case.ts
+│   │       ├── kick_player_use_case.ts      # also removes bots (`bot:XXXX`)
+│   │       ├── add_bot_use_case.ts
 │   │       ├── start_match_use_case.ts
 │   │       ├── play_again_use_case.ts
 │   │       └── leave_or_close_table_use_case.ts
@@ -640,6 +666,7 @@ supabase/functions/
     │   └── usecases/
     │       ├── get_match_state_use_case.ts
     │       ├── submit_move_use_case.ts
+    │       ├── play_bot_move_use_case.ts    # client-paced bot tick (§5.4)
     │       ├── continue_round_use_case.ts
     │       ├── pause_match_use_case.ts
     │       ├── resume_match_use_case.ts
@@ -654,6 +681,7 @@ supabase/functions/
    * Unique `Guest_XXXX` collision retry and digit search filtering.
    * Table lifecycle: create, single-active-table enforcement, invite 1→2→3 players, expire/cancel/decline/accept, host kick, minimum 2 players start, play again preserving `tableLosses`.
    * Gameplay concurrency: `expected_version` conflict (`409` + latest view), `move_id` idempotent replay, `MATCH_PAUSED` rejection.
+   * Bots: legal/deterministic `chooseBotCommand` (property test over full bot-only matches), add/remove bot (host only, `TABLE_FULL` with pending invites, unique codes), solo start + Play Again keep bots, bot tick (one commit per call, stale/raced/paused no-ops, human-turn no-op), bot Continue pre-confirmation, humans-only `match_history` with `with_bots`.
    * Pause/reconnect/abort matrix: 120s timeout validation, guest disconnect returning host + remaining guests to Lobby, host disconnect closing table for everyone, `match_history` written ONLY on `±125` finish (never on abort).
 2. **Transport tests (`app.fetch` on Hono apps):**
    * CORS `OPTIONS` preflight, invalid/missing JWT `401`, Zod invalid body `400`, status code mapping.

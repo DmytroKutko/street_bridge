@@ -79,7 +79,8 @@ export interface RecordedMove {
   readonly moveId: string;
   readonly matchId: string;
   readonly stateVersion: number;
-  readonly actorUserId: string;
+  /** `null` when a server bot made the move. */
+  readonly actorUserId: string | null;
   readonly actorSeatIndex: number;
   readonly commandType: MatchCommandType;
   readonly resultEvents: readonly TurnEvent[];

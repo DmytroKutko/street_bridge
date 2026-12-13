@@ -146,8 +146,16 @@
     "host_badge": "HOST",
     "you_badge": "YOU",
     "seated_count": "{count} / {max} Players",
-    "min_players_hint": "Invite at least 1 player (2–4 players required to start).",
-    "invite_sent": "Invitation sent to {player}."
+    "min_players_hint": "Invite a player or add a bot (2–4 seats required to start).",
+    "invite_sent": "Invitation sent to {player}.",
+    "add_bot": "Add Bot",
+    "remove_bot": "Remove",
+    "bot_label": "Bot",
+    "bots_notice": {
+      "title": "Playing with bots",
+      "body": "Matches with bots don't count toward rating but are saved in history.",
+      "ok": "Got it"
+    }
   },
   "game": {
     "play_turn": "Play Turn",
@@ -235,7 +243,8 @@
     "instant_negative_win": "-125 Instant Win",
     "winner_tag": "WIN",
     "loser_tag": "LOSS",
-    "points_short": "{score} pts"
+    "points_short": "{score} pts",
+    "with_bots": "With bots"
   },
   "account": {
     "title": "Account",

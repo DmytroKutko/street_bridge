@@ -107,11 +107,13 @@ export function buildFinishMetadata(
   }
 
   const loserSet = new Set(match.loserSeatIndices);
+  const withBots = nextSession.seats.some((seat) => seat.isBot === true);
   const historySummary: MatchHistorySummaryPayload = {
     matchNumber: match.matchNumber,
     endReason: matchEndedEvent.reason,
     winnerSeatIndex: match.winnerSeatIndex,
     loserSeatIndices: [...match.loserSeatIndices],
+    withBots,
     players: nextSession.seats.map((seat) => ({
       seatIndex: seat.seatIndex,
       userId: seat.userId,
@@ -120,13 +122,17 @@ export function buildFinishMetadata(
       tableLossesAfter: nextSession.tableLosses[seat.seatIndex] ?? 0,
       isWinner: match.winnerSeatIndex === seat.seatIndex,
       isLoser: loserSet.has(seat.seatIndex),
+      isBot: seat.isBot === true,
     })),
   };
 
   return ok({
     matchEndedEvent,
     updatedTableLosses,
-    historyParticipantIds: nextSession.seats.map((seat) => seat.userId),
+    // Bots never own history rows: only humans are participants.
+    historyParticipantIds: nextSession.seats
+      .filter((seat) => seat.isBot !== true)
+      .map((seat) => seat.userId),
     historySummary,
   });
 }
@@ -134,7 +140,10 @@ export function buildFinishMetadata(
 /** Builds public `table:<id>` events and scoped per-player `hand:<matchId>:<secret>` syncs. */
 export function buildPostMoveBroadcasts(params: {
   readonly context: MatchAggregate;
-  readonly caller: ActiveSeatedPlayer;
+  /** Seat that made the move (a human caller or a server bot). */
+  readonly actorSeatIndex: number;
+  /** Human whose refreshed view is returned in the HTTP response. */
+  readonly viewer: ActiveSeatedPlayer;
   readonly moveId: string;
   readonly nextVersion: number;
   readonly nextMatchStatus: "in_progress" | "finished";
@@ -149,7 +158,7 @@ export function buildPostMoveBroadcasts(params: {
   },
   BackendError
 > {
-  const { context, caller } = params;
+  const { context, viewer } = params;
   const tableTopic = `table:${context.match.tableId}`;
   const messages: RealtimeBroadcastMessage[] = [
     {
@@ -160,7 +169,7 @@ export function buildPostMoveBroadcasts(params: {
         table_id: context.match.tableId,
         state_version: params.nextVersion,
         move_id: params.moveId,
-        actor_seat_index: caller.seatIndex,
+        actor_seat_index: params.actorSeatIndex,
         events: params.events.map(serializeTurnEvent),
       },
     },
@@ -197,7 +206,7 @@ export function buildPostMoveBroadcasts(params: {
       viewerUserId: player.userId,
     });
     if (!viewRes.ok) return viewRes;
-    if (player.userId === caller.userId) {
+    if (player.userId === viewer.userId) {
       callerView = viewRes.value;
     }
     messages.push({

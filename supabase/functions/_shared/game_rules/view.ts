@@ -44,6 +44,7 @@ export function sanitizeViewForPlayer(
       cardCount: round !== null
         ? (round.hands[seat.seatIndex]?.length ?? 0)
         : 0,
+      isBot: seat.isBot === true,
     })),
     drawDeckCount: round?.drawDeck.length ?? 0,
     topDiscardCard,

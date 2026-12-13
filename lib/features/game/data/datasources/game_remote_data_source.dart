@@ -33,6 +33,12 @@ abstract interface class GameRemoteDataSource {
     required int expectedVersion,
   });
 
+  /// `POST /game/:matchId/bot-move` — plays at most one due bot command.
+  Future<BotMoveResult> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  });
+
   Future<MatchPauseState> pauseMatch({
     required String matchId,
     required String disconnectedUserId,
@@ -126,6 +132,18 @@ final class GameRemoteDataSourceImpl implements GameRemoteDataSource {
       },
     );
     return parseMoveReceipt(response.data);
+  }
+
+  @override
+  Future<BotMoveResult> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  }) async {
+    final response = await _edgeClient.post(
+      '/game/$matchId/bot-move',
+      body: <String, dynamic>{'expected_version': expectedVersion},
+    );
+    return parseBotMoveResult(response.data);
   }
 
   @override

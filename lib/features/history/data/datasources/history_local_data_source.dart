@@ -116,6 +116,9 @@ final class HistoryLocalDataSourceImpl implements HistoryLocalDataSource {
         endReason: row.endReason,
         players: players,
         finishedAt: row.finishedAt.toUtc(),
+        // The Drift row stores players only (no summary flag); a match was
+        // played with bots exactly when one of its seats is a bot.
+        withBots: players.any((player) => player.isBot),
       );
     }).toList();
   }

@@ -104,6 +104,8 @@ import 'package:street_bridge/features/game/domain/repositories/game_repository.
     as _i955;
 import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case.dart'
     as _i423;
+import 'package:street_bridge/features/game/domain/usecases/advance_bot_turn_use_case.dart'
+    as _i964;
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart'
     as _i458;
 import 'package:street_bridge/features/game/domain/usecases/continue_round_use_case.dart'
@@ -142,12 +144,20 @@ import 'package:street_bridge/features/history/presentation/bloc/history_bloc.da
     as _i208;
 import 'package:street_bridge/features/lobby/data/datasources/lobby_remote_data_source.dart'
     as _i467;
+import 'package:street_bridge/features/lobby/data/repositories/lobby_preferences_repository_impl.dart'
+    as _i324;
 import 'package:street_bridge/features/lobby/data/repositories/lobby_repository_impl.dart'
     as _i579;
+import 'package:street_bridge/features/lobby/domain/repositories/lobby_preferences_repository.dart'
+    as _i1020;
 import 'package:street_bridge/features/lobby/domain/repositories/lobby_repository.dart'
     as _i549;
+import 'package:street_bridge/features/lobby/domain/usecases/add_bot_use_case.dart'
+    as _i691;
 import 'package:street_bridge/features/lobby/domain/usecases/cancel_invite_use_case.dart'
     as _i219;
+import 'package:street_bridge/features/lobby/domain/usecases/claim_bots_notice_use_case.dart'
+    as _i327;
 import 'package:street_bridge/features/lobby/domain/usecases/close_table_use_case.dart'
     as _i242;
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart'
@@ -212,8 +222,19 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i583.SecureStorageService>(
       () => _i583.FlutterSecureStorageService(gh<_i558.FlutterSecureStorage>()),
     );
+    gh.lazySingleton<_i1020.LobbyPreferencesRepository>(
+      () => _i324.LobbyPreferencesRepositoryImpl(
+        gh<_i698.ReactivePreferences>(),
+        gh<_i207.Talker>(),
+      ),
+    );
     gh.lazySingleton<_i808.ConnectivityService>(
       () => _i808.ConnectivityPlusService(gh<_i895.Connectivity>()),
+    );
+    gh.lazySingleton<_i327.ClaimBotsNoticeUseCase>(
+      () => _i327.ClaimBotsNoticeUseCaseImpl(
+        gh<_i1020.LobbyPreferencesRepository>(),
+      ),
     );
     gh.lazySingleton<_i468.BiometricRepository>(
       () => _i971.BiometricRepositoryImpl(
@@ -398,6 +419,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i876.SetAppLanguageUseCase>(),
       ),
     );
+    gh.lazySingleton<_i964.AdvanceBotTurnUseCase>(
+      () => _i964.AdvanceBotTurnUseCaseImpl(gh<_i955.GameRepository>()),
+    );
     gh.lazySingleton<_i91.WatchTablePresenceUseCase>(
       () => _i91.WatchTablePresenceUseCaseImpl(gh<_i955.GameRepository>()),
     );
@@ -428,6 +452,26 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i468.BiometricRepository>(),
       ),
     );
+    gh.factory<_i139.GameBloc>(
+      () => _i139.GameBloc(
+        gh<_i289.GetMatchStateUseCase>(),
+        gh<_i668.PlayTurnUseCase>(),
+        gh<_i584.DrawCardUseCase>(),
+        gh<_i815.PassTurnUseCase>(),
+        gh<_i331.PauseMatchUseCase>(),
+        gh<_i564.ResumeMatchUseCase>(),
+        gh<_i423.AbortMatchUseCase>(),
+        gh<_i299.ContinueRoundUseCase>(),
+        gh<_i964.AdvanceBotTurnUseCase>(),
+        gh<_i559.WatchGameRealtimeUseCase>(),
+        gh<_i91.WatchTablePresenceUseCase>(),
+        gh<_i458.ComputeDraftTurnUseCase>(),
+        gh<_i760.GetServerNowUseCase>(),
+        gh<_i808.ConnectivityService>(),
+        gh<_i42.AudioService>(),
+        gh<_i207.Talker>(),
+      ),
+    );
     gh.lazySingleton<_i480.LeaveTableUseCase>(
       () => _i480.LeaveTableUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
@@ -443,6 +487,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i438.WatchTableLobbyUseCase>(
       () => _i438.WatchTableLobbyUseCaseImpl(gh<_i549.LobbyRepository>()),
+    );
+    gh.lazySingleton<_i691.AddBotUseCase>(
+      () => _i691.AddBotUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
     gh.lazySingleton<_i655.SendPasswordResetUseCase>(
       () => _i655.SendPasswordResetUseCaseImpl(gh<_i351.AccountRepository>()),
@@ -473,25 +520,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i351.AccountRepository>(),
       ),
     );
-    gh.factory<_i139.GameBloc>(
-      () => _i139.GameBloc(
-        gh<_i289.GetMatchStateUseCase>(),
-        gh<_i668.PlayTurnUseCase>(),
-        gh<_i584.DrawCardUseCase>(),
-        gh<_i815.PassTurnUseCase>(),
-        gh<_i331.PauseMatchUseCase>(),
-        gh<_i564.ResumeMatchUseCase>(),
-        gh<_i423.AbortMatchUseCase>(),
-        gh<_i299.ContinueRoundUseCase>(),
-        gh<_i559.WatchGameRealtimeUseCase>(),
-        gh<_i91.WatchTablePresenceUseCase>(),
-        gh<_i458.ComputeDraftTurnUseCase>(),
-        gh<_i760.GetServerNowUseCase>(),
-        gh<_i808.ConnectivityService>(),
-        gh<_i42.AudioService>(),
-        gh<_i207.Talker>(),
-      ),
-    );
     gh.lazySingleton<_i361.InvitePlayerUseCase>(
       () => _i361.InvitePlayerUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
@@ -512,6 +540,23 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i219.CancelInviteUseCase>(
       () => _i219.CancelInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
+    );
+    gh.factory<_i374.LobbyBloc>(
+      () => _i374.LobbyBloc(
+        gh<_i97.GetCurrentSessionUseCase>(),
+        gh<_i438.WatchTableLobbyUseCase>(),
+        gh<_i203.SearchPlayersUseCase>(),
+        gh<_i361.InvitePlayerUseCase>(),
+        gh<_i219.CancelInviteUseCase>(),
+        gh<_i661.KickPlayerUseCase>(),
+        gh<_i691.AddBotUseCase>(),
+        gh<_i327.ClaimBotsNoticeUseCase>(),
+        gh<_i802.StartMatchUseCase>(),
+        gh<_i678.PlayAgainUseCase>(),
+        gh<_i480.LeaveTableUseCase>(),
+        gh<_i242.CloseTableUseCase>(),
+        gh<_i42.AudioService>(),
+      ),
     );
     gh.factory<_i208.HistoryBloc>(
       () => _i208.HistoryBloc(gh<_i589.GetMatchHistoryUseCase>()),
@@ -567,21 +612,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i641.MarkBiometricOfferShownUseCase>(),
         gh<_i517.SetBiometricUnlockUseCase>(),
         gh<_i530.SignOutUseCase>(),
-      ),
-    );
-    gh.factory<_i374.LobbyBloc>(
-      () => _i374.LobbyBloc(
-        gh<_i97.GetCurrentSessionUseCase>(),
-        gh<_i438.WatchTableLobbyUseCase>(),
-        gh<_i203.SearchPlayersUseCase>(),
-        gh<_i361.InvitePlayerUseCase>(),
-        gh<_i219.CancelInviteUseCase>(),
-        gh<_i661.KickPlayerUseCase>(),
-        gh<_i802.StartMatchUseCase>(),
-        gh<_i678.PlayAgainUseCase>(),
-        gh<_i480.LeaveTableUseCase>(),
-        gh<_i242.CloseTableUseCase>(),
-        gh<_i42.AudioService>(),
       ),
     );
     gh.factoryParam<_i229.AccountBloc, Duration?, dynamic>(

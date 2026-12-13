@@ -117,7 +117,9 @@ extension _GameBlocLifecycle on GameBloc {
   void _onPresenceLeft(PresenceLeftDetected event, Emitter<GameState> _) {
     final isRunning =
         state.status == GameStatus.active || state.status == GameStatus.paused;
-    if (event.userId == state.playerView?.viewerSeat?.userId || !isRunning) {
+    if (event.userId == state.playerView?.viewerSeat?.userId ||
+        !isRunning ||
+        _isBotUserId(event.userId)) {
       return;
     }
     _timers.startGraceTimer(
@@ -135,7 +137,8 @@ extension _GameBlocLifecycle on GameBloc {
         state.status == GameStatus.active || state.status == GameStatus.paused;
     if (matchId == null ||
         state.presentUserIds.contains(event.userId) ||
-        !isRunning) {
+        !isRunning ||
+        _isBotUserId(event.userId)) {
       return;
     }
     final res = await _pauseMatch(

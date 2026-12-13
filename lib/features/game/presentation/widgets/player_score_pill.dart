@@ -4,6 +4,7 @@ import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/theme/pixel_notched_border.dart';
+import 'package:street_bridge/core/widgets/bot_icon.dart';
 import 'package:street_bridge/core/widgets/player_status_dot.dart';
 
 /// Compact Midnight Club HUD pill showing a player's name, connection dot,
@@ -16,6 +17,7 @@ class PlayerScorePill extends StatelessWidget {
     required this.tableLosses,
     required this.isActiveTurn,
     required this.isConnected,
+    this.isBot = false,
     this.isSelf = false,
     this.compact = false,
     this.turnBadgeLabel,
@@ -28,6 +30,9 @@ class PlayerScorePill extends StatelessWidget {
   final int tableLosses;
   final bool isActiveTurn;
   final bool isConnected;
+
+  /// Server-driven bot seat: shows a robot icon instead of the status dot.
+  final bool isBot;
   final bool isSelf;
   final bool compact;
   final String? turnBadgeLabel;
@@ -86,12 +91,18 @@ class PlayerScorePill extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    PlayerStatusDot(
-                      kind: isConnected
-                          ? StatusDotKind.online
-                          : StatusDotKind.warning,
-                      size: compact ? 7 : 8,
-                    ),
+                    if (isBot)
+                      BotIcon(
+                        semanticsLabel: 'lobby.bot_label'.tr(),
+                        size: compact ? 12 : 14,
+                      )
+                    else
+                      PlayerStatusDot(
+                        kind: isConnected
+                            ? StatusDotKind.online
+                            : StatusDotKind.warning,
+                        size: compact ? 7 : 8,
+                      ),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(

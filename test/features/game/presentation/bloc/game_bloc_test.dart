@@ -15,6 +15,7 @@ import 'package:street_bridge/features/game/domain/entities/move_receipt.dart';
 import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/advance_bot_turn_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/continue_round_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/draw_card_use_case.dart';
@@ -46,6 +47,8 @@ class _MockResumeMatch extends Mock implements ResumeMatchUseCase;
 class _MockAbortMatch extends Mock implements AbortMatchUseCase;
 
 class _MockContinueRound extends Mock implements ContinueRoundUseCase;
+
+class _MockAdvanceBotTurn extends Mock implements AdvanceBotTurnUseCase;
 
 class _MockWatchRealtime extends Mock implements WatchGameRealtimeUseCase;
 
@@ -232,6 +235,7 @@ void main() {
     resumeMatch,
     abortMatch,
     continueRound,
+    _MockAdvanceBotTurn(),
     watchRealtime,
     watchPresence,
     const ComputeDraftTurnUseCaseImpl(),

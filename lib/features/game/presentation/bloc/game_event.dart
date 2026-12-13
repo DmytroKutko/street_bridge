@@ -136,6 +136,17 @@ final class RoundContinueTicked extends GameEvent {
   const RoundContinueTicked();
 }
 
+/// Fires when a bot holding the turn at [stateVersion] should be nudged via
+/// `POST /game/:matchId/bot-move` (host after 1 s, others after 3 s).
+final class BotTurnTicked extends GameEvent {
+  const BotTurnTicked(this.stateVersion);
+
+  final int stateVersion;
+
+  @override
+  List<Object?> get props => [stateVersion];
+}
+
 /// Clears transient toast message after display.
 final class ToastCleared extends GameEvent {
   const ToastCleared();

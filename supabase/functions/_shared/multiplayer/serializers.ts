@@ -26,6 +26,7 @@ export function serializeSeatedPlayer(
     table_losses: player.tableLosses,
     is_connected: player.isConnected,
     joined_at: player.joinedAt,
+    is_bot: player.isBot,
   };
 }
 
@@ -106,6 +107,7 @@ export function serializeSanitizedPlayerView(
       user_id: seat.userId,
       display_name: seat.displayName,
       card_count: seat.cardCount,
+      is_bot: seat.isBot,
     })),
     draw_deck_count: view.drawDeckCount,
     top_discard_card: view.topDiscardCard
@@ -283,6 +285,7 @@ export function serializeMatchHistorySummary(
     end_reason: summary.endReason,
     winner_seat_index: summary.winnerSeatIndex,
     loser_seat_indices: [...summary.loserSeatIndices],
+    with_bots: summary.withBots,
     players: summary.players.map((p) => ({
       seat_index: p.seatIndex,
       user_id: p.userId,
@@ -291,6 +294,7 @@ export function serializeMatchHistorySummary(
       table_losses_after: p.tableLossesAfter,
       is_winner: p.isWinner,
       is_loser: p.isLoser,
+      is_bot: p.isBot,
     })),
   };
 }

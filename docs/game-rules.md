@@ -7,7 +7,7 @@ This document is the authoritative rules specification for **Street Bridge** (cl
 ## 1. Deck, Players & Setup
 
 * **Deck:** **36 cards** — ranks `6, 7, 8, 9, 10, J, Q, K, A` across 4 suits (`♠` Spades, `♥` Hearts, `♦` Diamonds, `♣` Clubs).
-* **Players:** **2 to 4 human players** (minimum **2 players** required to start; MVP is strictly Player vs. Player — bots are post-MVP), seated in **clockwise** order (the next player is always the immediate neighbor to the **left**).
+* **Players:** **2 to 4 seats**, seated in **clockwise** order (the next player is always the immediate neighbor to the **left**). A minimum of **2 seats** is required to start; seats are humans and optional server bots (`Bot_XXXX`, see Section 9), so a host may also play solo against 1–3 bots.
 * **Initial Deal:** Each player receives **5 cards** at the start of every round.
 * **Starting Discard Card:** Flip 1 card face-up from the draw deck to start the discard pile. Its suit and rank establish the initial `activeSuit` and `topRank`. The initial flipped card is strictly neutral — it does **not** trigger an opening penalty (`7`/`8`/`A`), does **not** require covering if it is a `6`, and does **not** trigger suit selection if it is a `J`.
 * **Who Leads First:** In Round 1 of a match, the host (seat `0`) leads. In every subsequent round of the same match, the **winner of the previous round leads first** (if a round ended automatically via «Bridge!» or deck exhaustion without an empty-hand winner, the player who made the triggering move leads).
@@ -85,7 +85,7 @@ A round ends immediately when **any** of the following occurs:
 ### 6.1 Round Results & Continue Confirmation Gate
 
 * **Revealed results:** When a round ends, the results reveal every player's **remaining hand** (the basis of the penalty points). Only when the round ended by **Empty Hand** the finisher also shows their **last move** (the final played cards in play order); a «Bridge!» or Deck Exhaustion end has no last move. Hands are never visible to other players before the round ends.
-* **Confirmation gate:** If the round ends **without** ending the match, the next round is **not dealt automatically**. The table waits until **every seated player confirms Continue** (confirming twice is harmless). Until then every gameplay action is rejected with `ROUND_AWAITING_CONTINUE` and no seat is active.
+* **Confirmation gate:** If the round ends **without** ending the match, the next round is **not dealt automatically**. The table waits until **every seated player confirms Continue** (confirming twice is harmless). Bots confirm immediately, so only humans are waited for. Until then every gameplay action is rejected with `ROUND_AWAITING_CONTINUE` and no seat is active.
 * **AFK timeout:** If someone does not confirm within **60 seconds** of the round end, all silent players are confirmed automatically (multiplayer backend; see [`docs/mvp-backend-spec.md`](mvp-backend-spec.md)).
 * **Next round:** Once all players are confirmed, the next round is dealt and the previous round winner (or the triggering actor) leads, unchanged from the "Who Leads First" rule in Section 1.
 * **Match end:** When the round also ends the match (`> +125` / `< -125`) there is no gate; the results (remaining hands and last move) are shown on the Match Finished standings.
@@ -130,5 +130,16 @@ Table Session (endless until a player leaves)
 * **Host Match-End Decision (`match_finished`):** When a match finishes (`> +125` or `< -125`), the table enters `match_finished`, displays the match summary and updated `tableLosses` standings, and prompts the **table host** to choose:
   * **Play Again:** Resets every player's `matchScores` to `0` (preserving cumulative `tableLosses`) and immediately deals the next match at the same table.
   * **Close Table:** Ends the table session, records final standings in match history, and returns players to the Main Menu.
-* **Private Invite Lobby (MVP):** Players do not browse a public table directory. The host creates a private table, invites 1 to 3 online players (searching by the 4-digit `Guest_XXXX` code), can kick seated guests in the lobby, and starts once at least 1 invited player has accepted (minimum 2 seated players).
+* **Private Invite Lobby (MVP):** Players do not browse a public table directory. The host creates a private table, invites 1 to 3 online players (searching by the 4-digit `Guest_XXXX` code), can kick seated guests in the lobby, and starts once at least 1 invited player has accepted or a bot has been added (minimum 2 seated players).
 * **Disconnects, Leaves & Match History:** Only **completed matches** that cross `+125` or `-125` are recorded in match history; aborted matches are never recorded. If a guest leaves mid-match (or stays disconnected past the pause decision / 2-minute timeout), the active match aborts, only that guest is removed, and the host plus all other remaining guests return to the table lobby (`waiting`) so the host can invite replacements or start with remaining seats. If the host closes/leaves the table (or stays disconnected when a guest ends the paused match), the table closes (`closed`) and all players return to the Main Menu. See [`docs/mvp-backend-spec.md`](mvp-backend-spec.md) for the full reconnect protocol.
+
+---
+
+## 9. Bots (`Bot_XXXX`)
+
+* **Who:** The host can seat server-driven bots (one difficulty level, **"Normal"**) in free seats of the lobby, including a solo game (host + 1–3 bots). A bot is shown as `Bot_XXXX` (4 digits, unique per table) with a robot icon, can be removed by the host between matches, and stays seated on **Play Again**.
+* **Same rules:** Bots play by exactly the rules above; the multiplayer backend validates their moves like any other. The bot only sees public table state and its own hand.
+* **Strategy ("Normal"):** empty the hand when possible (preferably finishing on Jacks for the bonus), land «Bridge!» when its own leftover is cheap, otherwise dump the highest-penalty cards (`J`, `A`, then `10`/`Q`/`K`), chain same ranks and pass draw penalties to the neighbor. It keeps Jacks as wild cards (drawing first) unless a Jack finishes the round or nothing else fits, and declares the suit it holds most of. With no legal turn it draws once and then passes.
+* **Pacing:** Each bot action (play, draw or pass) is a separate move shown about **1 second** apart.
+* **Connection & Continue:** Bots never disconnect (pause and abort concern humans only) and confirm the round-end Continue gate immediately.
+* **History & rating:** Matches with bots are **casual**: they are saved in the humans' match history (marked "With bots") but never count toward a rating. Bots have no history of their own.

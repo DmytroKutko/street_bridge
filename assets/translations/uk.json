@@ -146,8 +146,16 @@
     "host_badge": "ХОСТ",
     "you_badge": "ВИ",
     "seated_count": "Гравців: {count} / {max}",
-    "min_players_hint": "Запросіть хоча б 1 гравця (для старту потрібно 2–4 гравці).",
-    "invite_sent": "Запрошення надіслано: {player}."
+    "min_players_hint": "Запросіть гравця або додайте бота (для старту потрібно 2–4 місця).",
+    "invite_sent": "Запрошення надіслано: {player}.",
+    "add_bot": "Додати бота",
+    "remove_bot": "Прибрати",
+    "bot_label": "Бот",
+    "bots_notice": {
+      "title": "Гра з ботами",
+      "body": "Матчі з ботами не враховуються в рейтингу, але зберігаються в історії.",
+      "ok": "Зрозуміло"
+    }
   },
   "game": {
     "play_turn": "Походити",
@@ -237,7 +245,8 @@
     "instant_negative_win": "Миттєва перемога -125",
     "winner_tag": "ПЕРЕМОГА",
     "loser_tag": "ПОРАЗКА",
-    "points_short": "{score} оч."
+    "points_short": "{score} оч.",
+    "with_bots": "З ботами"
   },
   "account": {
     "title": "Акаунт",

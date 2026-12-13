@@ -9,7 +9,7 @@ Read [`docs/game-rules.md`](../../docs/game-rules.md) alongside this skill befor
 ## 1. Dual-Runtime Parity (`Dart` ↔ `TypeScript`)
 
 Street Bridge rules run in two pure-logic packages that MUST stay behaviorally identical:
-* **Flutter Client (instant local UI hints & future offline/bot post-MVP):** `lib/features/game/domain/rules/`
+* **Flutter Client (instant local UI hints):** `lib/features/game/domain/rules/`
 * **Supabase Backend (Authoritative PvP multiplayer validator):** `supabase/functions/_shared/game_rules/`
 
 ### Parity Rules
@@ -17,7 +17,7 @@ Street Bridge rules run in two pure-logic packages that MUST stay behaviorally i
 2. Never use unseeded `Random()` / `Math.random()` inside rule reducers or shufflers — inject a **seeded PRNG** so shuffles and bug reproductions are 100% deterministic.
 3. Maintain a single shared JSON test-vector suite (`supabase/functions/_shared/game_rules/test_vectors.json`) executed by **both** `flutter test` and Deno tests whenever any rule changes.
 4. Any rule change MUST update Dart, TypeScript, `docs/game-rules.md`, and `test_vectors.json` in the same PR.
-5. **MVP Scope:** Strictly **2 to 4 human players** (PvP; bots are post-MVP). The initial flipped discard card is neutral (no opening penalty or uncovered-`6` lock), the **previous round winner leads the next round**, «Bridge!» ends the round automatically, and crossing `±125` transitions the table to `match_finished` awaiting the host's **Play Again** or **Close Table** action.
+5. **Scope:** **2 to 4 seats** — humans plus optional server bots (`PlayerSeat.isBot`, Section 5). The initial flipped discard card is neutral (no opening penalty or uncovered-`6` lock), the **previous round winner leads the next round**, «Bridge!» ends the round automatically, and crossing `±125` transitions the table to `match_finished` awaiting the host's **Play Again** or **Close Table** action.
 
 ---
 
@@ -67,3 +67,13 @@ Every implementation and test suite MUST enforce these invariants:
 * In online matches, the **Supabase backend** holds the full deck and all players' hands.
 * Broadcast **sanitized per-player views** only: each client receives its own `hand` plus opponents' `cardCount` (NEVER opponents' hidden cards or draw-deck order).
 * The client uses `lib/features/game/domain/rules/` strictly for optimistic UI hints (`getSelectableNextCards`, `canCommitTurn`), while the backend validates and resolves every `PlayTurnCommand` authoritatively.
+
+---
+
+## 5. Server Bots (`_shared/game_rules/bot.ts`, TypeScript only)
+
+* `chooseBotCommand(session, seatIndex, rng) → RuleResult<BotCommand>` returns ONE action (`play_turn` with optional `declaredSuit`, `draw_card` or `pass_turn`) for the active bot seat. It is a **strategy, not a rule**: it builds candidates only through `getSelectableNextCards` / `validateTurnSequence`, and every command is then applied by `applyTurn` / `applyDrawCard` / `applyPassTurn` like a human move.
+* **Pure and deterministic:** no I/O, no `Math.random()`; ties break with the injected seeded PRNG (the backend seeds it from `rngSeed` + `state_version`). It may read only public state plus the bot's own hand (never other hands or the deck order).
+* **No Dart counterpart:** the client never decides bot moves, so `lib/features/game/domain/rules/` needs no bot and `test_vectors.json` is unaffected. Dart only mirrors the seat flag (`SanitizedSeatSummary.isBot`).
+* **Seats:** `PlayerSeat.isBot` / `SanitizedSeatSummary.isBot`; `withBotRoundContinueConfirmations(session)` pre-confirms bot seats when the Continue gate opens (backend-only stamp, like `withRoundContinueDeadline`).
+* **Tests (`bot_test.ts`):** targeted heuristics (finish, Jack finish + suit, penalty dump, same-rank chain, covering `6`, Jack keeping, «Bridge!», draw → pass) plus a property test that plays whole bot-only matches for 2–4 seats and asserts every bot command is legal and every match finishes.

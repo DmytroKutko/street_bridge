@@ -42,8 +42,11 @@ export {
   sanitizeViewForPlayer,
   startFirstMatch,
   startNextMatch,
+  withBotRoundContinueConfirmations,
   withRoundContinueDeadline,
 } from "./turn_resolver.ts";
+
+export { BOT_LEVEL, type BotCommand, chooseBotCommand } from "./bot.ts";
 
 export {
   type Card,

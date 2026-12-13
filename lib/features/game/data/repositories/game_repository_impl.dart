@@ -87,6 +87,18 @@ final class GameRepositoryImpl implements GameRepository {
   );
 
   @override
+  Future<Either<Failure, BotMoveResult>> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  }) => _guard(
+    'advanceBotTurn',
+    () => _remoteDataSource.advanceBotTurn(
+      matchId: matchId,
+      expectedVersion: expectedVersion,
+    ),
+  );
+
+  @override
   Future<Either<Failure, MatchPauseState>> pauseMatch({
     required String matchId,
     required String disconnectedUserId,

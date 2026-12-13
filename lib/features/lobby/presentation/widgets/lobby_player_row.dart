@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
+import 'package:street_bridge/core/widgets/bot_icon.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/core/widgets/player_status_dot.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
@@ -68,12 +69,14 @@ class LobbyPlayerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final highlightBorder = isCurrentUser && !player.isHost;
+    // A bot seat is never the signed-in player, whatever the caller passed.
+    final isSelf = isCurrentUser && !player.isBot;
+    final highlightBorder = isSelf && !player.isHost;
     final borderColor = highlightBorder
         ? AppColors.accentNeonCyan
         : AppColors.borderHud;
 
-    return DecoratedBox(
+    final row = DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surfaceModalRow,
         border: Border.all(
@@ -88,12 +91,15 @@ class LobbyPlayerRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            PlayerStatusDot(
-              kind: player.isConnected
-                  ? StatusDotKind.online
-                  : StatusDotKind.warning,
-              size: 9,
-            ),
+            if (player.isBot)
+              BotIcon(semanticsLabel: 'lobby.bot_label'.tr())
+            else
+              PlayerStatusDot(
+                kind: player.isConnected
+                    ? StatusDotKind.online
+                    : StatusDotKind.warning,
+                size: 9,
+              ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
@@ -102,14 +108,14 @@ class LobbyPlayerRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.gameHud(
                   fontSize: 15,
-                  color: player.isHost || isCurrentUser
+                  color: player.isHost || isSelf
                       ? AppColors.textLight
                       : AppColors.accentTextCyan,
                 ),
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            if (isCurrentUser) ...[
+            if (isSelf) ...[
               LobbyRoleBadge(
                 label: 'lobby.you_badge'.tr(),
                 borderColor: highlightBorder
@@ -119,30 +125,74 @@ class LobbyPlayerRow extends StatelessWidget {
               ),
               if (player.isHost) const SizedBox(width: AppSpacing.xs),
             ],
-            if (player.isHost)
-              LobbyRoleBadge(
-                label: 'lobby.host_badge'.tr(),
-                borderColor: AppColors.accentNeonCyan,
-              )
-            else if (canKick)
-              PixelButton(
-                label: 'lobby.kick'.tr(),
-                semanticsId: 'lobby_kick_player_${player.seatIndex}',
-                variant: PixelButtonVariant.danger,
-                compact: true,
-                height: 32,
-                fontSize: 13,
-                onPressed: isBusy ? null : onKick,
-              )
-            else if (showReadyBadge && !isCurrentUser)
-              LobbyRoleBadge(
-                label: 'common.status.online'.tr().toUpperCase(),
-                borderColor: AppColors.statusOnline,
-                textColor: AppColors.statusOnline,
-              ),
+            _LobbyRowTrailing(
+              player: player,
+              isSelf: isSelf,
+              canKick: canKick,
+              showReadyBadge: showReadyBadge,
+              isBusy: isBusy,
+              onKick: onKick,
+            ),
           ],
         ),
       ),
     );
+    if (!player.isBot) return row;
+    return Semantics(
+      identifier: 'lobby_bot_row_${player.seatIndex}',
+      container: true,
+      child: row,
+    );
+  }
+}
+
+/// Trailing host badge, `Kick` / `Remove` action, or read-only status badge.
+class _LobbyRowTrailing extends StatelessWidget {
+  const _LobbyRowTrailing({
+    required this.player,
+    required this.isSelf,
+    required this.canKick,
+    required this.showReadyBadge,
+    required this.isBusy,
+    required this.onKick,
+  });
+
+  final SeatedPlayer player;
+  final bool isSelf;
+  final bool canKick;
+  final bool showReadyBadge;
+  final bool isBusy;
+  final VoidCallback? onKick;
+
+  @override
+  Widget build(BuildContext context) {
+    if (player.isHost) {
+      return LobbyRoleBadge(
+        label: 'lobby.host_badge'.tr(),
+        borderColor: AppColors.accentNeonCyan,
+      );
+    }
+    if (canKick) {
+      return PixelButton(
+        label: (player.isBot ? 'lobby.remove_bot' : 'lobby.kick').tr(),
+        semanticsId: 'lobby_kick_player_${player.seatIndex}',
+        variant: PixelButtonVariant.danger,
+        compact: true,
+        height: 32,
+        fontSize: 13,
+        onPressed: isBusy ? null : onKick,
+      );
+    }
+    if (player.isBot) {
+      return LobbyRoleBadge(label: 'lobby.bot_label'.tr().toUpperCase());
+    }
+    if (showReadyBadge && !isSelf) {
+      return LobbyRoleBadge(
+        label: 'common.status.online'.tr().toUpperCase(),
+        borderColor: AppColors.statusOnline,
+        textColor: AppColors.statusOnline,
+      );
+    }
+    return const SizedBox.shrink();
   }
 }

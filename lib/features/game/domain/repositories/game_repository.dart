@@ -39,6 +39,13 @@ abstract interface class GameRepository {
     required int expectedVersion,
   });
 
+  /// Asks the server to play the due bot command at [expectedVersion]; any
+  /// client may call it (the host first, others as a lost-tick fallback).
+  Future<Either<Failure, BotMoveResult>> advanceBotTurn({
+    required String matchId,
+    required int expectedVersion,
+  });
+
   /// Idempotently pauses the active match for [disconnectedUserId].
   Future<Either<Failure, MatchPauseState>> pauseMatch({
     required String matchId,

@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SeatedPlayer {
 
- int get seatIndex; String get userId; String get displayName; bool get isHost; int get tableLosses; bool get isConnected; DateTime get joinedAt;
+ int get seatIndex; String get userId; String get displayName; bool get isHost; int get tableLosses; bool get isConnected; DateTime get joinedAt;/// Server-driven bot seat (`bot:XXXX` id): never the viewer or the host.
+ bool get isBot;
 /// Create a copy of SeatedPlayer
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +28,20 @@ $SeatedPlayerCopyWith<SeatedPlayer> get copyWith => _$SeatedPlayerCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as SeatedPlayer;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeatedPlayer&&(identical(other.seatIndex, _this.seatIndex) || other.seatIndex == _this.seatIndex)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.isHost, _this.isHost) || other.isHost == _this.isHost)&&(identical(other.tableLosses, _this.tableLosses) || other.tableLosses == _this.tableLosses)&&(identical(other.isConnected, _this.isConnected) || other.isConnected == _this.isConnected)&&(identical(other.joinedAt, _this.joinedAt) || other.joinedAt == _this.joinedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SeatedPlayer&&(identical(other.seatIndex, _this.seatIndex) || other.seatIndex == _this.seatIndex)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.isHost, _this.isHost) || other.isHost == _this.isHost)&&(identical(other.tableLosses, _this.tableLosses) || other.tableLosses == _this.tableLosses)&&(identical(other.isConnected, _this.isConnected) || other.isConnected == _this.isConnected)&&(identical(other.joinedAt, _this.joinedAt) || other.joinedAt == _this.joinedAt)&&(identical(other.isBot, _this.isBot) || other.isBot == _this.isBot));
 }
 
 
 @override
 int get hashCode {
   final _this = this as SeatedPlayer;
-  return Object.hash(runtimeType,_this.seatIndex,_this.userId,_this.displayName,_this.isHost,_this.tableLosses,_this.isConnected,_this.joinedAt);
+  return Object.hash(runtimeType,_this.seatIndex,_this.userId,_this.displayName,_this.isHost,_this.tableLosses,_this.isConnected,_this.joinedAt,_this.isBot);
 }
 
 @override
 String toString() {
   final _this = this as SeatedPlayer;
-  return 'SeatedPlayer(seatIndex: ${_this.seatIndex}, userId: ${_this.userId}, displayName: ${_this.displayName}, isHost: ${_this.isHost}, tableLosses: ${_this.tableLosses}, isConnected: ${_this.isConnected}, joinedAt: ${_this.joinedAt})';
+  return 'SeatedPlayer(seatIndex: ${_this.seatIndex}, userId: ${_this.userId}, displayName: ${_this.displayName}, isHost: ${_this.isHost}, tableLosses: ${_this.tableLosses}, isConnected: ${_this.isConnected}, joinedAt: ${_this.joinedAt}, isBot: ${_this.isBot})';
 }
 
 
@@ -51,7 +52,7 @@ abstract mixin class $SeatedPlayerCopyWith<$Res>  {
   factory $SeatedPlayerCopyWith(SeatedPlayer value, $Res Function(SeatedPlayer) _then) = _$SeatedPlayerCopyWithImpl;
 @useResult
 $Res call({
- int seatIndex, String userId, String displayName, bool isHost, int tableLosses, bool isConnected, DateTime joinedAt
+ int seatIndex, String userId, String displayName, bool isHost, int tableLosses, bool isConnected, DateTime joinedAt, bool isBot
 });
 
 
@@ -68,7 +69,7 @@ class _$SeatedPlayerCopyWithImpl<$Res>
 
 /// Create a copy of SeatedPlayer
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? seatIndex = null,Object? userId = null,Object? displayName = null,Object? isHost = null,Object? tableLosses = null,Object? isConnected = null,Object? joinedAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? seatIndex = null,Object? userId = null,Object? displayName = null,Object? isHost = null,Object? tableLosses = null,Object? isConnected = null,Object? joinedAt = null,Object? isBot = null,}) {
   return _then(SeatedPlayer(
 seatIndex: null == seatIndex ? _self.seatIndex : seatIndex // ignore: cast_nullable_to_non_nullable
 as int,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
@@ -77,7 +78,8 @@ as String,isHost: null == isHost ? _self.isHost : isHost // ignore: cast_nullabl
 as bool,tableLosses: null == tableLosses ? _self.tableLosses : tableLosses // ignore: cast_nullable_to_non_nullable
 as int,isConnected: null == isConnected ? _self.isConnected : isConnected // ignore: cast_nullable_to_non_nullable
 as bool,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,isBot: null == isBot ? _self.isBot : isBot // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -162,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int seatIndex,  String userId,  String displayName,  bool isHost,  int tableLosses,  bool isConnected,  DateTime joinedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int seatIndex,  String userId,  String displayName,  bool isHost,  int tableLosses,  bool isConnected,  DateTime joinedAt,  bool isBot)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SeatedPlayer() when $default != null:
-return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_that.tableLosses,_that.isConnected,_that.joinedAt);case _:
+return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_that.tableLosses,_that.isConnected,_that.joinedAt,_that.isBot);case _:
   return orElse();
 
 }
@@ -183,10 +185,10 @@ return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int seatIndex,  String userId,  String displayName,  bool isHost,  int tableLosses,  bool isConnected,  DateTime joinedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int seatIndex,  String userId,  String displayName,  bool isHost,  int tableLosses,  bool isConnected,  DateTime joinedAt,  bool isBot)  $default,) {final _that = this;
 switch (_that) {
 case _SeatedPlayer():
-return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_that.tableLosses,_that.isConnected,_that.joinedAt);case _:
+return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_that.tableLosses,_that.isConnected,_that.joinedAt,_that.isBot);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +205,10 @@ return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int seatIndex,  String userId,  String displayName,  bool isHost,  int tableLosses,  bool isConnected,  DateTime joinedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int seatIndex,  String userId,  String displayName,  bool isHost,  int tableLosses,  bool isConnected,  DateTime joinedAt,  bool isBot)?  $default,) {final _that = this;
 switch (_that) {
 case _SeatedPlayer() when $default != null:
-return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_that.tableLosses,_that.isConnected,_that.joinedAt);case _:
+return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_that.tableLosses,_that.isConnected,_that.joinedAt,_that.isBot);case _:
   return null;
 
 }
@@ -218,7 +220,7 @@ return $default(_that.seatIndex,_that.userId,_that.displayName,_that.isHost,_tha
 
 
 class _SeatedPlayer implements SeatedPlayer {
-  const _SeatedPlayer({required this.seatIndex, required this.userId, required this.displayName, required this.isHost, required this.tableLosses, required this.isConnected, required this.joinedAt});
+  const _SeatedPlayer({required this.seatIndex, required this.userId, required this.displayName, required this.isHost, required this.tableLosses, required this.isConnected, required this.joinedAt, this.isBot = false});
   
 
 @override final  int seatIndex;
@@ -228,6 +230,8 @@ class _SeatedPlayer implements SeatedPlayer {
 @override final  int tableLosses;
 @override final  bool isConnected;
 @override final  DateTime joinedAt;
+/// Server-driven bot seat (`bot:XXXX` id): never the viewer or the host.
+@override@JsonKey() final  bool isBot;
 
 /// Create a copy of SeatedPlayer
 /// with the given fields replaced by the non-null parameter values.
@@ -239,18 +243,18 @@ _$SeatedPlayerCopyWith<_SeatedPlayer> get copyWith => __$SeatedPlayerCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeatedPlayer&&(identical(other.seatIndex, seatIndex) || other.seatIndex == seatIndex)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.isHost, isHost) || other.isHost == isHost)&&(identical(other.tableLosses, tableLosses) || other.tableLosses == tableLosses)&&(identical(other.isConnected, isConnected) || other.isConnected == isConnected)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SeatedPlayer&&(identical(other.seatIndex, seatIndex) || other.seatIndex == seatIndex)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.isHost, isHost) || other.isHost == isHost)&&(identical(other.tableLosses, tableLosses) || other.tableLosses == tableLosses)&&(identical(other.isConnected, isConnected) || other.isConnected == isConnected)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.isBot, isBot) || other.isBot == isBot));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,seatIndex,userId,displayName,isHost,tableLosses,isConnected,joinedAt);
+    return Object.hash(runtimeType,seatIndex,userId,displayName,isHost,tableLosses,isConnected,joinedAt,isBot);
 }
 
 @override
 String toString() {
-    return 'SeatedPlayer(seatIndex: $seatIndex, userId: $userId, displayName: $displayName, isHost: $isHost, tableLosses: $tableLosses, isConnected: $isConnected, joinedAt: $joinedAt)';
+    return 'SeatedPlayer(seatIndex: $seatIndex, userId: $userId, displayName: $displayName, isHost: $isHost, tableLosses: $tableLosses, isConnected: $isConnected, joinedAt: $joinedAt, isBot: $isBot)';
 }
 
 
@@ -261,7 +265,7 @@ abstract mixin class _$SeatedPlayerCopyWith<$Res> implements $SeatedPlayerCopyWi
   factory _$SeatedPlayerCopyWith(_SeatedPlayer value, $Res Function(_SeatedPlayer) _then) = __$SeatedPlayerCopyWithImpl;
 @override @useResult
 $Res call({
- int seatIndex, String userId, String displayName, bool isHost, int tableLosses, bool isConnected, DateTime joinedAt
+ int seatIndex, String userId, String displayName, bool isHost, int tableLosses, bool isConnected, DateTime joinedAt, bool isBot
 });
 
 
@@ -278,7 +282,7 @@ class __$SeatedPlayerCopyWithImpl<$Res>
 
 /// Create a copy of SeatedPlayer
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? seatIndex = null,Object? userId = null,Object? displayName = null,Object? isHost = null,Object? tableLosses = null,Object? isConnected = null,Object? joinedAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? seatIndex = null,Object? userId = null,Object? displayName = null,Object? isHost = null,Object? tableLosses = null,Object? isConnected = null,Object? joinedAt = null,Object? isBot = null,}) {
   return _then(_SeatedPlayer(
 seatIndex: null == seatIndex ? _self.seatIndex : seatIndex // ignore: cast_nullable_to_non_nullable
 as int,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
@@ -287,7 +291,8 @@ as String,isHost: null == isHost ? _self.isHost : isHost // ignore: cast_nullabl
 as bool,tableLosses: null == tableLosses ? _self.tableLosses : tableLosses // ignore: cast_nullable_to_non_nullable
 as int,isConnected: null == isConnected ? _self.isConnected : isConnected // ignore: cast_nullable_to_non_nullable
 as bool,joinedAt: null == joinedAt ? _self.joinedAt : joinedAt // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,isBot: null == isBot ? _self.isBot : isBot // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

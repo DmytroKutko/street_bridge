@@ -17,6 +17,7 @@ import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_bloc.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_event.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_state.dart';
+import 'package:street_bridge/features/lobby/presentation/widgets/bots_notice_dialog.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Unified Game Table screen (`/table/:tableId`) hosting a single persistent
@@ -177,6 +178,15 @@ class _GameTableScreenState extends State<GameTableScreen> {
       body: MultiBlocListener(
         listeners: [
           BlocListener<LobbyBloc, LobbyState>(listener: _onLobbyStateChanged),
+          BlocListener<LobbyBloc, LobbyState>(
+            listenWhen: (prev, next) =>
+                !prev.showBotsNotice && next.showBotsNotice,
+            listener: (context, _) async {
+              final lobbyBloc = context.read<LobbyBloc>();
+              await showBotsNoticeDialog(context);
+              lobbyBloc.add(const BotsNoticeDismissed());
+            },
+          ),
           BlocListener<GameBloc, GameState>(listener: _onGameStateChanged),
         ],
         child: Stack(

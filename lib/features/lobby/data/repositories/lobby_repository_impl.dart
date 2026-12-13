@@ -161,6 +161,14 @@ final class LobbyRepositoryImpl implements LobbyRepository {
   }
 
   @override
+  Future<Either<Failure, TableLobby>> addBot(String tableId) {
+    return _guard('addBot', () async {
+      final dto = await _remoteDataSource.addBot(tableId);
+      return dto.toEntity();
+    });
+  }
+
+  @override
   Future<Either<Failure, StartMatchResult>> startMatch(String tableId) {
     return _guard('startMatch', () async {
       final dto = await _remoteDataSource.startMatch(tableId);

@@ -67,6 +67,12 @@ abstract final class PreferenceKeys {
     defaultValue: false,
   );
 
+  /// Whether the one-time "Playing with bots" lobby notice was already shown.
+  static const PreferenceKey<bool> lobbyBotsNoticeShown = PreferenceKey<bool>(
+    name: 'lobby_bots_notice_shown',
+    defaultValue: false,
+  );
+
   static final Set<String> allowList = {
     sfxEnabled.name,
     themeMode.name,
@@ -75,5 +81,6 @@ abstract final class PreferenceKeys {
     guestProfileCache.name,
     biometricUnlockEnabled.name,
     biometricOfferShown.name,
+    lobbyBotsNoticeShown.name,
   };
 }

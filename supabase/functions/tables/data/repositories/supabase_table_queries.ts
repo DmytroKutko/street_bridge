@@ -4,6 +4,7 @@ import {
   ok,
   type Result,
 } from "../../../_shared/errors/result.ts";
+import { humanUserIdsFromRows } from "../../../_shared/multiplayer/index.ts";
 import type { SupabaseAdminClient } from "../../../_shared/supabase/clients.ts";
 import type {
   SeatedPlayer,
@@ -183,7 +184,7 @@ export async function queryActivePlayers(
 
   const namesRes = await fetchDisplayNamesByUserId(
     client,
-    (rows ?? []).map((row) => row.user_id),
+    humanUserIdsFromRows(rows ?? []),
   );
   if (!namesRes.ok) {
     return namesRes;
@@ -195,7 +196,7 @@ export async function queryActivePlayers(
       toSeatedPlayer({
         row,
         hostUserId: table.hostUserId,
-        displayName: namesRes.value[row.user_id] ?? row.user_id,
+        displayNameByUserId: namesRes.value,
         disconnectedUserIds: disconnected,
       })
     ),
@@ -250,7 +251,7 @@ export async function queryTableLobby(
   const playerRows = playersRes.data ?? [];
   const inviteRows = invitesRes.data ?? [];
   const namesRes = await fetchDisplayNamesByUserId(client, [
-    ...playerRows.map((p) => p.user_id),
+    ...humanUserIdsFromRows(playerRows),
     ...inviteRows.flatMap((i) => [i.inviter_user_id, i.invitee_user_id]),
   ]);
   if (!namesRes.ok) {
@@ -267,7 +268,7 @@ export async function queryTableLobby(
       toSeatedPlayer({
         row,
         hostUserId: table.hostUserId,
-        displayName: namesRes.value[row.user_id] ?? row.user_id,
+        displayNameByUserId: namesRes.value,
         disconnectedUserIds: disconnected,
       })
     ),

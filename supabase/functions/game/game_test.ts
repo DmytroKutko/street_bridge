@@ -14,6 +14,7 @@ import {
   type MatchAbortReason,
   type MatchHistorySummaryPayload,
   type PersistedMatchPrivateState,
+  serializeMatchHistorySummary,
   type TableLobby,
   type TableStatus,
 } from "../_shared/multiplayer/index.ts";
@@ -40,6 +41,7 @@ import { AbortMatchUseCaseImpl } from "./domain/usecases/abort_match_use_case.ts
 import { ContinueRoundUseCaseImpl } from "./domain/usecases/continue_round_use_case.ts";
 import { GetMatchStateUseCaseImpl } from "./domain/usecases/get_match_state_use_case.ts";
 import { PauseMatchUseCaseImpl } from "./domain/usecases/pause_match_use_case.ts";
+import { PlayBotMoveUseCaseImpl } from "./domain/usecases/play_bot_move_use_case.ts";
 import { ResumeMatchUseCaseImpl } from "./domain/usecases/resume_match_use_case.ts";
 import { SubmitMoveUseCaseImpl } from "./domain/usecases/submit_move_use_case.ts";
 import { createGameApp } from "./transport/app.ts";
@@ -54,6 +56,7 @@ const HOST_UID = "firebase_host_0001";
 const GUEST1_UID = "firebase_guest_0002";
 const GUEST2_UID = "firebase_guest_0003";
 const OUTSIDER_UID = "firebase_outsider_9999";
+const BOT_UID = "bot:4321";
 
 const HOST_SECRET = "sec-host-aaa";
 const GUEST1_SECRET = "sec-guest1-bbb";
@@ -314,6 +317,7 @@ class FakeGameRepository implements GameRepository {
         tableLosses: player.tableLosses,
         isConnected: true,
         joinedAt: player.joinedAt,
+        isBot: false,
       })),
       pendingInvites: [],
       activeMatchId: null,
@@ -333,12 +337,16 @@ function createFixture(options?: {
   disconnectedUserIds?: readonly string[];
   pausedAt?: string | null;
   pauseExpiresAt?: string | null;
+  /** Seat 1 is a server bot (`bot:4321`) instead of GUEST1. */
+  botAtSeat1?: boolean;
+  activeSeatIndex?: number;
 }): {
   repo: FakeGameRepository;
   broadcaster: SpyBroadcaster;
 } {
   const three = options?.threePlayers ?? false;
-  const seatedPlayers: ActiveSeatedPlayer[] = [
+  const botAtSeat1 = options?.botAtSeat1 ?? false;
+  const allSeatedPlayers: ActiveSeatedPlayer[] = [
     {
       seatIndex: 0,
       userId: HOST_UID,
@@ -368,6 +376,9 @@ function createFixture(options?: {
       ]
       : []),
   ];
+  const seatedPlayers = botAtSeat1
+    ? allSeatedPlayers.filter((p) => p.seatIndex !== 1)
+    : allSeatedPlayers;
 
   const topDiscard: Card = options?.topDiscard ??
     { suit: "hearts", rank: "9" };
@@ -412,7 +423,7 @@ function createFixture(options?: {
       topRank: topDiscard.rank,
       consecutiveSameRankCount: 1,
       hands: options?.hands ?? defaultHands,
-      activeSeatIndex: 0,
+      activeSeatIndex: options?.activeSeatIndex ?? 0,
       hasDrawnThisTurn: false,
       uncoveredSixPending: false,
       lastActorSeatIndex: null,
@@ -423,11 +434,20 @@ function createFixture(options?: {
     tableId: TABLE_ID,
     hostUserId: HOST_UID,
     status: "playing",
-    seats: seatedPlayers.map((p) => ({
-      seatIndex: p.seatIndex,
-      userId: p.userId,
-      displayName: p.displayName,
-    })),
+    seats: allSeatedPlayers.map((p) =>
+      botAtSeat1 && p.seatIndex === 1
+        ? {
+          seatIndex: 1,
+          userId: BOT_UID,
+          displayName: "Bot_4321",
+          isBot: true,
+        }
+        : {
+          seatIndex: p.seatIndex,
+          userId: p.userId,
+          displayName: p.displayName,
+        }
+    ),
     tableLosses: three ? { 0: 0, 1: 0, 2: 0 } : { 0: 0, 1: 0 },
     match: matchState,
   };
@@ -436,7 +456,7 @@ function createFixture(options?: {
     session,
     playerChannelSecrets: {
       [HOST_UID]: HOST_SECRET,
-      [GUEST1_UID]: GUEST1_SECRET,
+      ...(botAtSeat1 ? {} : { [GUEST1_UID]: GUEST1_SECRET }),
       ...(three ? { [GUEST2_UID]: GUEST2_SECRET } : {}),
     },
     rngSeed: 123456,
@@ -1096,6 +1116,7 @@ Deno.test("Hono app.fetch transport handles OPTIONS CORS, 401 auth, 400 Zod, 409
     resumeMatchUseCase: new ResumeMatchUseCaseImpl(repo, broadcaster),
     abortMatchUseCase: new AbortMatchUseCaseImpl(repo, broadcaster),
     continueRoundUseCase: new ContinueRoundUseCaseImpl(repo, broadcaster),
+    playBotMoveUseCase: new PlayBotMoveUseCaseImpl(repo, broadcaster),
   });
 
   // 1. OPTIONS CORS preflight.
@@ -1471,4 +1492,239 @@ Deno.test("round/continue retries a concurrent confirmation and rejects while pa
   ).execute({ matchId: MATCH_ID, callerUserId: HOST_UID, mode: "confirm" });
   assert(!pausedRes.ok);
   assertEquals(pausedRes.error.code, "MATCH_PAUSED");
+});
+
+// ---------------------------------------------------------------------------
+// Server bots
+// ---------------------------------------------------------------------------
+
+Deno.test("bot tick plays one command per commit: draw, then pass, then no-op on a human turn", async () => {
+  const { repo, broadcaster } = createFixture({
+    botAtSeat1: true,
+    activeSeatIndex: 1,
+  });
+  const tick = new PlayBotMoveUseCaseImpl(repo, broadcaster);
+
+  const first = await tick.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    expectedVersion: 1,
+  });
+  assert(first.ok);
+  assertEquals(first.value.advanced, true);
+  assertEquals(first.value.stateVersion, 2);
+  assertEquals(first.value.events[0]?.type, "card_drawn");
+  const recorded = [...repo.moves.values()][0];
+  assertEquals(recorded?.actorUserId, null);
+  assertEquals(recorded?.actorSeatIndex, 1);
+  const turnResolved = broadcaster.messages.find((m) =>
+    m.event === "turn_resolved"
+  );
+  assertEquals(turnResolved?.payload.actor_seat_index, 1);
+  // Bots have no hand channel: only the human seat gets a private sync.
+  assertEquals(
+    broadcaster.messages.filter((m) => m.event === "player_state_synced")
+      .length,
+    1,
+  );
+
+  const second = await tick.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    expectedVersion: 2,
+  });
+  assert(second.ok);
+  assertEquals(second.value.advanced, true);
+  assertEquals(second.value.events[0]?.type, "turn_passed");
+  assertEquals(second.value.playerView.view.activeSeatIndex, 0);
+
+  const humanTurn = await tick.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    expectedVersion: 3,
+  });
+  assert(humanTurn.ok);
+  assertEquals(humanTurn.value.advanced, false);
+  assertEquals(repo.match?.stateVersion, 3);
+});
+
+Deno.test("bot tick is a harmless no-op on stale versions and rejects outsiders", async () => {
+  const { repo, broadcaster } = createFixture({
+    botAtSeat1: true,
+    activeSeatIndex: 1,
+  });
+  const tick = new PlayBotMoveUseCaseImpl(repo, broadcaster);
+
+  const stale = await tick.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    expectedVersion: 7,
+  });
+  assert(stale.ok);
+  assertEquals(stale.value.advanced, false);
+  assertEquals(stale.value.stateVersion, 1);
+  assertEquals(repo.moves.size, 0);
+  assertEquals(broadcaster.messages.length, 0);
+
+  // A concurrent tick from another client won the OCC race.
+  repo.forceCommitOutcome = {
+    kind: "conflict",
+    currentVersion: 2,
+    currentStatus: "in_progress",
+  };
+  const raced = await tick.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    expectedVersion: 1,
+  });
+  assert(raced.ok);
+  assertEquals(raced.value.advanced, false);
+
+  const outsider = await tick.execute({
+    matchId: MATCH_ID,
+    callerUserId: OUTSIDER_UID,
+    expectedVersion: 1,
+  });
+  assert(!outsider.ok);
+  assertEquals(outsider.error.code, "FORBIDDEN");
+});
+
+Deno.test("bot tick does nothing while paused, and bots can never be paused", async () => {
+  const paused = createFixture({
+    botAtSeat1: true,
+    activeSeatIndex: 1,
+    status: "paused",
+    pausedAt: "2026-12-08T18:30:00.000Z",
+    pauseExpiresAt: "2026-12-08T18:32:00.000Z",
+  });
+  const res = await new PlayBotMoveUseCaseImpl(
+    paused.repo,
+    paused.broadcaster,
+  ).execute({ matchId: MATCH_ID, callerUserId: HOST_UID, expectedVersion: 1 });
+  assert(res.ok);
+  assertEquals(res.value.advanced, false);
+
+  const { repo, broadcaster } = createFixture({ botAtSeat1: true });
+  const pause = await new PauseMatchUseCaseImpl(repo, broadcaster).execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    disconnectedUserId: BOT_UID,
+  });
+  assert(!pause.ok);
+  assertEquals(pause.error.code, "VALIDATION_ERROR");
+});
+
+Deno.test("round end pre-confirms bot seats so the host's Continue deals the next round", async () => {
+  const { repo, broadcaster } = createFixture({
+    botAtSeat1: true,
+    hands: {
+      0: [{ suit: "hearts", rank: "10" }],
+      1: [
+        { suit: "clubs", rank: "Q" },
+        { suit: "diamonds", rank: "A" },
+      ],
+    },
+  });
+  const played = await new SubmitMoveUseCaseImpl(repo, broadcaster).execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    moveId: MOVE_ID_1,
+    expectedVersion: 1,
+    command: { type: "play_turn", cards: [{ suit: "hearts", rank: "10" }] },
+  });
+  assert(played.ok);
+  assertEquals(
+    repo.privateState.session.match?.roundContinue?.confirmedSeatIndices,
+    [1],
+  );
+
+  const cont = await new ContinueRoundUseCaseImpl(repo, broadcaster).execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    mode: "confirm",
+  });
+  assert(cont.ok);
+  assert(cont.value.events.some((e) => e.type === "round_started"));
+  assertEquals(repo.privateState.session.match?.roundContinue, null);
+  assertEquals(repo.privateState.session.match?.round.roundNumber, 2);
+});
+
+Deno.test("finished bot match: history lists humans only and is flagged with_bots", async () => {
+  const { repo, broadcaster } = createFixture({
+    botAtSeat1: true,
+    matchScores: { 0: 0, 1: 120 },
+    hands: {
+      0: [{ suit: "hearts", rank: "10" }],
+      1: [
+        { suit: "clubs", rank: "Q" },
+        { suit: "diamonds", rank: "A" },
+      ],
+    },
+  });
+  const res = await new SubmitMoveUseCaseImpl(repo, broadcaster).execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    moveId: MOVE_ID_1,
+    expectedVersion: 1,
+    command: { type: "play_turn", cards: [{ suit: "hearts", rank: "10" }] },
+  });
+  assert(res.ok);
+  assertEquals(repo.match?.status, "finished");
+  const entry = repo.matchHistory[0];
+  assertExists(entry);
+  assertEquals(entry.participantUserIds, [HOST_UID]);
+  assertEquals(entry.summary.withBots, true);
+  assertEquals(entry.summary.players.map((p) => p.isBot), [false, true]);
+  const serialized = serializeMatchHistorySummary(entry.summary);
+  assertEquals(serialized.with_bots, true);
+});
+
+Deno.test("POST /bot-move returns the snake_case tick envelope", async () => {
+  const { repo, broadcaster } = createFixture({
+    botAtSeat1: true,
+    activeSeatIndex: 1,
+  });
+  const app = createGameApp({
+    authOptions: {
+      verifyToken: () =>
+        Promise.resolve({
+          ok: true,
+          user: {
+            uid: HOST_UID,
+            isAnonymous: true,
+            signInProvider: "anonymous",
+            role: "authenticated",
+          },
+        }),
+    },
+    getMatchStateUseCase: new GetMatchStateUseCaseImpl(repo),
+    submitMoveUseCase: new SubmitMoveUseCaseImpl(repo, broadcaster),
+    pauseMatchUseCase: new PauseMatchUseCaseImpl(repo, broadcaster),
+    resumeMatchUseCase: new ResumeMatchUseCaseImpl(repo, broadcaster),
+    abortMatchUseCase: new AbortMatchUseCaseImpl(repo, broadcaster),
+    continueRoundUseCase: new ContinueRoundUseCaseImpl(repo, broadcaster),
+    playBotMoveUseCase: new PlayBotMoveUseCaseImpl(repo, broadcaster),
+  });
+  const post = (body: unknown) =>
+    app.fetch(
+      new Request(`http://localhost/${MATCH_ID}/bot-move`, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer token-host",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  const invalid = await post({});
+  assertEquals(invalid.status, 400);
+
+  const ok200 = await post({ expected_version: 1 });
+  assertEquals(ok200.status, 200);
+  const { data } = await ok200.json();
+  assertEquals(data.advanced, true);
+  assertEquals(data.state_version, 2);
+  assertEquals(data.player_view.view.players[1].is_bot, true);
+  assertEquals(data.player_view.view.players[0].is_bot, false);
 });

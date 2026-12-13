@@ -7,6 +7,7 @@ void main() {
     final sampleSummary = <String, dynamic>{
       'match_number': 2,
       'end_reason': 'instant_negative_win',
+      'with_bots': false,
       'players': [
         <String, dynamic>{
           'seat_index': 0,
@@ -16,6 +17,7 @@ void main() {
           'table_losses_after': 0,
           'is_winner': true,
           'is_loser': false,
+          'is_bot': false,
         },
         <String, dynamic>{
           'seat_index': 1,
@@ -25,6 +27,7 @@ void main() {
           'table_losses_after': 1,
           'is_winner': false,
           'is_loser': true,
+          'is_bot': false,
         },
       ],
     };

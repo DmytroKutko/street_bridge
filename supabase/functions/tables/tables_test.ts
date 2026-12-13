@@ -10,7 +10,11 @@ import {
   type Result,
 } from "../_shared/errors/result.ts";
 import {
+  botCodeFromUserId,
+  botDisplayName,
+  botUserId,
   buildMatchPauseState,
+  isBotUserId,
   type PersistedMatchPrivateState,
   type PersistedMatchPublicState,
 } from "../_shared/multiplayer/index.ts";
@@ -37,6 +41,7 @@ import { CancelInviteUseCase } from "./domain/usecases/cancel_invite_use_case.ts
 import { CreateTableUseCase } from "./domain/usecases/create_table_use_case.ts";
 import { GetCurrentSessionUseCase } from "./domain/usecases/get_current_session_use_case.ts";
 import { InvitePlayerUseCase } from "./domain/usecases/invite_player_use_case.ts";
+import { AddBotUseCase } from "./domain/usecases/add_bot_use_case.ts";
 import { KickPlayerUseCase } from "./domain/usecases/kick_player_use_case.ts";
 import { LeaveOrCloseTableUseCase } from "./domain/usecases/leave_or_close_table_use_case.ts";
 import { PlayAgainUseCase } from "./domain/usecases/play_again_use_case.ts";
@@ -148,6 +153,8 @@ class FakeTableRepository implements TableRepository {
   }
 
   #displayName(userId: string): string {
+    const botCode = botCodeFromUserId(userId);
+    if (botCode !== null) return botDisplayName(botCode);
     return this.profiles.get(userId)?.displayName ?? userId;
   }
 
@@ -216,6 +223,7 @@ class FakeTableRepository implements TableRepository {
         tableLosses: p.tableLosses,
         isConnected: !disconnected.has(p.userId),
         joinedAt: p.joinedAt,
+        isBot: isBotUserId(p.userId),
       }));
     const nowMs = Date.parse(nowIso);
     const pendingInvites = [...this.invites.values()]
@@ -283,6 +291,7 @@ class FakeTableRepository implements TableRepository {
         tableLosses: p.tableLosses,
         isConnected: !disconnected.has(p.userId),
         joinedAt: p.joinedAt,
+        isBot: isBotUserId(p.userId),
       }));
     return Promise.resolve(ok(list));
   }
@@ -311,8 +320,22 @@ class FakeTableRepository implements TableRepository {
         tableLosses: 0,
         isConnected: true,
         joinedAt: stored.joinedAt,
+        isBot: false,
       }),
     );
+  }
+
+  async addBotToTable(params: {
+    readonly tableId: string;
+    readonly botCode: string;
+    readonly seatIndex: number;
+  }): Promise<Result<SeatedPlayer, BackendError>> {
+    const res = await this.addPlayerToTable({
+      tableId: params.tableId,
+      userId: botUserId(params.botCode),
+      seatIndex: params.seatIndex,
+    });
+    return res.ok ? ok({ ...res.value, isBot: true }) : res;
   }
 
   markPlayerLeft(params: {
@@ -600,6 +623,7 @@ function createFixture() {
       generateSecret,
     }),
     leaveOrClose: new LeaveOrCloseTableUseCase(repo, broadcaster, now),
+    addBot: new AddBotUseCase(repo, broadcaster, now, () => 0.1234),
   };
 }
 
@@ -1219,4 +1243,118 @@ Deno.test("Hono app.fetch transport handles CORS OPTIONS, 401 auth, 400 Zod vali
   assertEquals(closeRes.status, 200);
   const closeJson = await closeRes.json();
   assertEquals(closeJson.data, { table_id: tableId, status: "closed" });
+});
+
+Deno.test("add bot: host-only, lowest free seat, unique Bot_XXXX codes, capacity counts pending invites", async () => {
+  const fx = createFixture();
+  const tableRes = await fx.createTable.execute("host_uid");
+  assert(tableRes.ok);
+  const tableId = tableRes.value.tableId;
+
+  const notHost = await fx.addBot.execute({ tableId, callerUserId: "p2_uid" });
+  assert(!notHost.ok);
+  assertEquals(notHost.error.code, "FORBIDDEN");
+
+  const first = await fx.addBot.execute({ tableId, callerUserId: "host_uid" });
+  assert(first.ok);
+  const bot1 = first.value.players[1];
+  assertEquals(bot1?.userId, "bot:1234");
+  assertEquals(bot1?.displayName, "Bot_1234");
+  assertEquals(bot1?.isBot, true);
+  assertEquals(bot1?.isConnected, true);
+  assertEquals(first.value.players[0]?.isBot, false);
+  assertEquals(fx.broadcaster.messages.at(-1)?.event, "table_updated");
+
+  // Same random draw again: the code must still be unique per table.
+  const second = await fx.addBot.execute({ tableId, callerUserId: "host_uid" });
+  assert(second.ok);
+  const bot2 = second.value.players[2];
+  assertEquals(bot2?.isBot, true);
+  assert(bot2?.userId !== bot1?.userId);
+
+  // Seat 3 is reserved by a pending invite: no room for a third bot.
+  const invite = await fx.invitePlayer.execute({
+    tableId,
+    callerUserId: "host_uid",
+    inviteeUserId: "p2_uid",
+  });
+  assert(invite.ok);
+  const full = await fx.addBot.execute({ tableId, callerUserId: "host_uid" });
+  assert(!full.ok);
+  assertEquals(full.error.code, "TABLE_FULL");
+});
+
+Deno.test("remove bot via kick: no personal channel, seat freed", async () => {
+  const fx = createFixture();
+  const tableRes = await fx.createTable.execute("host_uid");
+  assert(tableRes.ok);
+  const tableId = tableRes.value.tableId;
+  const added = await fx.addBot.execute({ tableId, callerUserId: "host_uid" });
+  assert(added.ok);
+  fx.broadcaster.clear();
+
+  const removed = await fx.kickPlayer.execute({
+    tableId,
+    callerUserId: "host_uid",
+    targetUserId: "bot:1234",
+  });
+  assert(removed.ok);
+  assertEquals(removed.value.players.length, 1);
+  assert(!fx.broadcaster.messages.some((m) => m.topic.startsWith("user:")));
+  assertEquals(
+    fx.broadcaster.messages.map((m) => m.event),
+    ["player_kicked", "table_updated"],
+  );
+});
+
+Deno.test("solo host + bots starts a match; bots get no hand channel; Play Again keeps bots", async () => {
+  const fx = createFixture();
+  const tableRes = await fx.createTable.execute("host_uid");
+  assert(tableRes.ok);
+  const tableId = tableRes.value.tableId;
+
+  const lonely = await fx.startMatch.execute({
+    tableId,
+    callerUserId: "host_uid",
+  });
+  assert(!lonely.ok);
+  assertEquals(lonely.error.code, "NOT_ENOUGH_PLAYERS");
+
+  for (let i = 0; i < 3; i++) {
+    const res = await fx.addBot.execute({ tableId, callerUserId: "host_uid" });
+    assert(res.ok);
+  }
+  fx.broadcaster.clear();
+  const started = await fx.startMatch.execute({
+    tableId,
+    callerUserId: "host_uid",
+  });
+  assert(started.ok);
+  const view = started.value.playerView.view;
+  assertEquals(view.players.map((p) => p.isBot), [false, true, true, true]);
+  const stored = [...fx.repo.matches.values()].at(-1);
+  assertExists(stored);
+  assertEquals(
+    stored.privateState.session.seats.map((seat) => seat.isBot === true),
+    [false, true, true, true],
+  );
+  assertEquals(Object.keys(stored.privateState.playerChannelSecrets), [
+    "host_uid",
+  ]);
+  assertEquals(
+    fx.broadcaster.messages.filter((m) => m.event === "player_state_synced")
+      .length,
+    1,
+  );
+
+  fx.repo.finishMatch(stored.matchId, 0);
+  const again = await fx.playAgain.execute({
+    tableId,
+    callerUserId: "host_uid",
+  });
+  assert(again.ok);
+  assertEquals(
+    again.value.playerView.view.players.filter((p) => p.isBot).length,
+    3,
+  );
 });

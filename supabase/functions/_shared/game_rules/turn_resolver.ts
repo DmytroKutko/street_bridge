@@ -18,6 +18,7 @@ import {
 
 export {
   confirmRoundContinue,
+  withBotRoundContinueConfirmations,
   withRoundContinueDeadline,
 } from "./round_end.ts";
 export {

@@ -16,6 +16,7 @@ import 'package:street_bridge/features/game/domain/entities/move_receipt.dart';
 import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case.dart';
+import 'package:street_bridge/features/game/domain/usecases/advance_bot_turn_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/continue_round_use_case.dart';
 import 'package:street_bridge/features/game/domain/usecases/draw_card_use_case.dart';
@@ -35,6 +36,7 @@ import 'package:street_bridge/features/game/presentation/bloc/game_timer_coordin
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+part 'game_bloc_bot_turns.dart';
 part 'game_bloc_input_guard.dart';
 part 'game_bloc_lifecycle.dart';
 part 'game_bloc_round_continue.dart';
@@ -53,6 +55,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._resumeMatch,
     this._abortMatch,
     this._continueRound,
+    this._advanceBotTurn,
     this._watchGameRealtime,
     this._watchTablePresence,
     this._computeDraftTurn,
@@ -78,6 +81,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._resumeMatch,
     this._abortMatch,
     this._continueRound,
+    this._advanceBotTurn,
     this._watchGameRealtime,
     this._watchTablePresence,
     this._computeDraftTurn,
@@ -87,9 +91,15 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._talker, {
     Duration graceDuration = const Duration(seconds: 15),
     Duration pauseTickInterval = const Duration(seconds: 1),
+    Duration botHostDelay = BotTurnPacing.hostDelay,
+    Duration botFallbackDelay = BotTurnPacing.fallbackDelay,
+    Duration botRetryDelay = BotTurnPacing.retryDelay,
   }) : _timers = GameTimerCoordinator(
          graceDuration: graceDuration,
          pauseTickInterval: pauseTickInterval,
+         botHostDelay: botHostDelay,
+         botFallbackDelay: botFallbackDelay,
+         botRetryDelay: botRetryDelay,
        ),
        super(const GameState()) {
     _registerHandlers();
@@ -104,6 +114,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
   final ResumeMatchUseCase _resumeMatch;
   final AbortMatchUseCase _abortMatch;
   final ContinueRoundUseCase _continueRound;
+  final AdvanceBotTurnUseCase _advanceBotTurn;
   final WatchGameRealtimeUseCase _watchGameRealtime;
   final WatchTablePresenceUseCase _watchTablePresence;
   final ComputeDraftTurnUseCase _computeDraftTurn;
@@ -168,6 +179,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
       transformer: droppable(),
     );
     on<RoundContinueTicked>(_onRoundContinueTicked, transformer: droppable());
+    on<BotTurnTicked>(_onBotTurnTicked, transformer: sequential());
     on<ToastCleared>((_, emit) => emit(state.copyWith(toastMessage: null)));
     on<InputRejectionCleared>(
       (_, emit) => emit(state.copyWith(inputRejection: null)),
@@ -328,6 +340,14 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
         ),
       ),
     );
+  }
+
+  /// Every emission may start, move or end a bot turn, whichever path
+  /// (snapshot, Realtime event, pause) produced it.
+  @override
+  void onChange(Change<GameState> change) {
+    super.onChange(change);
+    _syncBotTurnTimer(change.nextState);
   }
 
   @override

@@ -29,6 +29,7 @@ import {
 } from "./supabase_invite_queries.ts";
 import {
   mutateAbortActiveMatchesForTable,
+  mutateAddBotToTable,
   mutateAddPlayerToTable,
   mutateCreateMatchWithPrivateState,
   mutateCreateTableWithHost,
@@ -99,6 +100,14 @@ export class SupabaseTableRepository implements TableRepository {
     readonly seatIndex: number;
   }): Promise<Result<SeatedPlayer, BackendError>> {
     return mutateAddPlayerToTable(this.#client, params);
+  }
+
+  addBotToTable(params: {
+    readonly tableId: string;
+    readonly botCode: string;
+    readonly seatIndex: number;
+  }): Promise<Result<SeatedPlayer, BackendError>> {
+    return mutateAddBotToTable(this.#client, params);
   }
 
   markPlayerLeft(params: {

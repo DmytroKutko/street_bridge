@@ -143,6 +143,31 @@ export function withRoundContinueDeadline(
 }
 
 /**
+ * Pre-confirms every bot seat on a freshly opened round-continue gate so the
+ * next round deals as soon as the humans confirm (bots never wait on results).
+ */
+export function withBotRoundContinueConfirmations(
+  session: TableSessionState,
+): TableSessionState {
+  const match = session.match;
+  if (!match?.roundContinue) return session;
+  const confirmed = new Set(match.roundContinue.confirmedSeatIndices);
+  for (const seat of session.seats) {
+    if (seat.isBot === true) confirmed.add(seat.seatIndex);
+  }
+  const ordered = session.seats
+    .map((seat) => seat.seatIndex)
+    .filter((index) => confirmed.has(index));
+  return {
+    ...session,
+    match: {
+      ...match,
+      roundContinue: { ...match.roundContinue, confirmedSeatIndices: ordered },
+    },
+  };
+}
+
+/**
  * Records `seatIndex`'s round-end confirmation (Continue). With
  * `autoConfirmAll` (AFK deadline passed) every silent seat is confirmed too.
  * Deals the next round once every seated player confirmed. Returns no events
