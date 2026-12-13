@@ -214,28 +214,45 @@ export type Database = {
       };
       "profiles": {
         Row: {
+          "account_type": string;
           "created_at": string;
           "display_name": string;
           "guest_code": string;
+          "merged_at": string | null;
+          "merged_into_user_id": string | null;
           "updated_at": string;
           "user_id": string;
         };
         ComputedFields: never;
         Insert: {
+          "account_type"?: string;
           "created_at"?: string;
           "display_name": string;
           "guest_code": string;
+          "merged_at"?: string | null;
+          "merged_into_user_id"?: string | null;
           "updated_at"?: string;
           "user_id": string;
         };
         Update: {
+          "account_type"?: string;
           "created_at"?: string;
           "display_name"?: string;
           "guest_code"?: string;
+          "merged_at"?: string | null;
+          "merged_into_user_id"?: string | null;
           "updated_at"?: string;
           "user_id"?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "profiles_merged_into_user_id_fkey";
+            columns: ["merged_into_user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["user_id"];
+          },
+        ];
       };
       "table_invites": {
         Row: {
@@ -415,6 +432,10 @@ export type Database = {
           "current_status": string;
           "current_version": number;
         }[];
+      };
+      "merge_guest_into_account": {
+        Args: { "p_account_user_id": string; "p_guest_user_id": string };
+        Returns: Json;
       };
       "set_match_player_connection": {
         Args: {

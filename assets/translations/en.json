@@ -32,7 +32,17 @@
     "welcome_back": "Welcome back, {name}",
     "provisioning_profile": "Assigning guest profile...",
     "joining_network": "Joining Midnight Club...",
-    "error_title": "Connection Failed"
+    "error_title": "Connection Failed",
+    "locked_title": "Session Locked",
+    "locked_body": "Unlock with your fingerprint, face or device PIN to continue.",
+    "unlock_reason": "Unlock your Street Bridge session",
+    "unlock": "Unlock",
+    "sign_in_again": "Sign in again",
+    "biometric_offer_title": "Quick Unlock",
+    "biometric_offer_body": "Sign in with Face ID / fingerprint next time?",
+    "biometric_enable_reason": "Confirm to enable quick unlock",
+    "enable": "Enable",
+    "not_now": "Not now"
   },
   "main_menu": {
     "create_table": "Create Table",
@@ -51,7 +61,19 @@
     "title": "Options",
     "sound_effects": "Sound Effects",
     "on": "ON",
-    "off": "OFF"
+    "off": "OFF",
+    "account": "Account",
+    "guest_body": "Playing as a guest. Register to keep your matches on every device.",
+    "sign_in": "Sign in / Register",
+    "email_unverified": "Email not verified",
+    "resend_verification": "Resend",
+    "verification_sent": "Verification email sent.",
+    "biometric_unlock": "Quick Unlock",
+    "biometric_enable_reason": "Confirm to enable quick unlock",
+    "logout": "Log out",
+    "logout_title": "Log out?",
+    "logout_body": "You'll continue as a new guest. Sign in again anytime to return to your account.",
+    "version": "Version {version}"
   },
   "invite": {
     "title": "Table Invitation",
@@ -142,5 +164,65 @@
     "winner_tag": "WIN",
     "loser_tag": "LOSS",
     "points_short": "{score} pts"
+  },
+  "account": {
+    "title": "Account",
+    "tab_sign_in": "Sign in",
+    "tab_register": "Register",
+    "email": "Email",
+    "password": "Password",
+    "nickname": "Nickname",
+    "nickname_hint": "3–16 letters, digits or _",
+    "submit_sign_in": "Sign in",
+    "submit_register": "Create account",
+    "forgot_password": "Forgot password?",
+    "or": "or",
+    "google": "Continue with Google",
+    "apple": "Continue with Apple",
+    "password_reset_sent": "Password reset email sent. Check your inbox.",
+    "guest_matches_hint": "Your {count} guest matches can be added to your account.",
+    "validation": {
+      "email": "Enter a valid email.",
+      "password": "Use at least 6 characters.",
+      "nickname": "Pick a valid nickname first."
+    },
+    "nickname_status": {
+      "checking": "Checking...",
+      "available": "Nickname is available",
+      "taken": "Nickname is already taken",
+      "invalid": "3–16 letters, digits or _ (no Guest_ / Bot_)",
+      "unknown": "Couldn't check the nickname right now"
+    },
+    "import": {
+      "title": "Guest Matches",
+      "body": "You played {count} matches as a guest. Add them to your account?",
+      "yes": "Yes, add them",
+      "no": "No"
+    },
+    "errors": {
+      "email_in_use": "This email already has an account. Use Sign in instead.",
+      "invalid_credentials": "Wrong email or password.",
+      "weak_password": "Password is too weak.",
+      "invalid_email": "Enter a valid email.",
+      "too_many_requests": "Too many attempts. Try again later.",
+      "provider_unavailable": "This sign-in method isn't available yet.",
+      "different_credential": "This email is linked to another sign-in method.",
+      "nickname_taken": "Nickname is already taken.",
+      "nickname_invalid": "Nickname is not allowed.",
+      "import_failed": "Guest matches couldn't be added."
+    },
+    "toasts": {
+      "imported": "{count} guest matches added to your account.",
+      "verification_sent": "Verification email sent. Check your inbox.",
+      "biometric_declined": "You can change this anytime in Settings.",
+      "biometric_failed": "Quick unlock wasn't enabled. You can try again in Settings.",
+      "signed_out": "Signed out. You're playing as a new guest."
+    }
+  },
+  "nickname": {
+    "title": "Choose a Nickname",
+    "body": "Your account is ready. Pick the nickname other players will see.",
+    "submit": "Save nickname",
+    "sign_out": "Use a guest instead"
   }
 }

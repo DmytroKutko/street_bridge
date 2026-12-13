@@ -1,4 +1,5 @@
 import 'package:street_bridge/core/config/firebase_config.dart';
+import 'package:street_bridge/core/config/google_sign_in_config.dart';
 
 enum AppFlavor {
   dev,
@@ -19,6 +20,7 @@ class AppConfig {
     required this.supabaseUrl,
     required this.supabasePublishableKey,
     this.firebaseConfig = const FirebaseConfig.empty(),
+    this.googleSignInConfig = const GoogleSignInConfig.empty(),
   });
 
   factory AppConfig.fromEnvironment(AppFlavor flavor) {
@@ -36,6 +38,7 @@ class AppConfig {
           : defaultDevSupabaseUrl,
       supabasePublishableKey: definedPublishableKey,
       firebaseConfig: FirebaseConfig.fromEnvironment(),
+      googleSignInConfig: GoogleSignInConfig.fromEnvironment(),
     );
   }
 
@@ -43,6 +46,7 @@ class AppConfig {
   final String supabaseUrl;
   final String supabasePublishableKey;
   final FirebaseConfig firebaseConfig;
+  final GoogleSignInConfig googleSignInConfig;
 
   bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;

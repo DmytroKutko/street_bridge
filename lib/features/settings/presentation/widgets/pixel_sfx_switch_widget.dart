@@ -3,16 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 
-/// Midnight Club glowing neon switch for toggling Sound Effects (SFX).
+/// Midnight Club glowing neon ON/OFF switch (Sound Effects by default; also
+/// reused for the biometric unlock toggle).
 class PixelSfxSwitchWidget extends StatelessWidget {
   const PixelSfxSwitchWidget({
     required this.enabled,
     required this.onToggle,
+    this.semanticsId = 'options_sfx_toggle',
+    this.semanticsLabelKey = 'options.sound_effects',
     super.key,
   });
 
   final bool enabled;
   final VoidCallback onToggle;
+  final String semanticsId;
+
+  /// Translation key of the setting name announced with the ON/OFF value.
+  final String semanticsLabelKey;
 
   @override
   Widget build(BuildContext context) {
@@ -22,16 +29,16 @@ class PixelSfxSwitchWidget extends StatelessWidget {
     final labelText = enabled ? 'options.on'.tr() : 'options.off'.tr();
 
     return Semantics(
-      identifier: 'options_sfx_toggle',
+      identifier: semanticsId,
       toggled: enabled,
       button: true,
-      label: '${'options.sound_effects'.tr()} $labelText',
+      label: '${semanticsLabelKey.tr()} $labelText',
       onTap: onToggle,
       excludeSemantics: true,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
-          key: const ValueKey<String>('options_sfx_toggle'),
+          key: ValueKey<String>(semanticsId),
           onTap: onToggle,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),

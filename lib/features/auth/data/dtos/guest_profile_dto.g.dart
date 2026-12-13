@@ -12,6 +12,9 @@ GuestProfileDto _$GuestProfileDtoFromJson(Map<String, dynamic> json) =>
       guestCode: json['guest_code'] as String,
       displayName: json['display_name'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
+      accountType: json['account_type'] == null
+          ? AccountType.guest
+          : AccountType.fromWire(json['account_type'] as String?),
     );
 
 Map<String, dynamic> _$GuestProfileDtoToJson(GuestProfileDto instance) =>
@@ -20,4 +23,5 @@ Map<String, dynamic> _$GuestProfileDtoToJson(GuestProfileDto instance) =>
       'guest_code': instance.guestCode,
       'display_name': instance.displayName,
       'created_at': instance.createdAt.toIso8601String(),
+      'account_type': GuestProfileDto._accountTypeToWire(instance.accountType),
     };

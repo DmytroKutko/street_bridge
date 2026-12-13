@@ -1,21 +1,6 @@
 import { assert, assertEquals, assertExists } from "@std/assert";
 import type { FirebaseTokenVerifier } from "../_shared/auth/guard.ts";
-import {
-  type BackendError,
-  ok,
-  type Result,
-} from "../_shared/errors/result.ts";
 import { normalizeFunctionRequest } from "../_shared/http/hono_app.ts";
-import type {
-  GuestProfile,
-  MatchHistoryEntry,
-  PlayerSearchItem,
-} from "./domain/entities/profile.ts";
-import type {
-  InsertGuestProfileInput,
-  InsertGuestProfileOutcome,
-  ProfileRepository,
-} from "./domain/repositories/profile_repository.ts";
 import {
   EnsureGuestProfileUseCase,
   MAX_GUEST_CODE_ATTEMPTS,
@@ -23,121 +8,7 @@ import {
 import { SearchPlayersUseCase } from "./domain/usecases/search_players_use_case.ts";
 import { HmacRealtimeTokenSigner } from "../_shared/auth/realtime_token.ts";
 import { createProfilesApp } from "./app.ts";
-
-interface StoredProfile extends GuestProfile {
-  readonly inTable: boolean;
-  readonly updatedAtMs: number;
-}
-
-interface StoredHistoryRow extends MatchHistoryEntry {
-  readonly participantUserIds: readonly string[];
-}
-
-class InMemoryProfileRepository implements ProfileRepository {
-  private readonly byUserId = new Map<string, StoredProfile>();
-  private readonly usedCodes = new Set<string>();
-  private readonly historyRows: StoredHistoryRow[] = [];
-  public insertAttempts = 0;
-
-  seed(profile: StoredProfile): void {
-    this.byUserId.set(profile.userId, profile);
-    this.usedCodes.add(profile.guestCode);
-  }
-
-  seedHistory(row: StoredHistoryRow): void {
-    this.historyRows.push(row);
-  }
-
-  findByUserId(
-    userId: string,
-  ): Promise<Result<GuestProfile | null, BackendError>> {
-    const found = this.byUserId.get(userId) ?? null;
-    if (!found) {
-      return Promise.resolve(ok(null));
-    }
-    return Promise.resolve(
-      ok({
-        userId: found.userId,
-        guestCode: found.guestCode,
-        displayName: found.displayName,
-        createdAt: found.createdAt,
-      }),
-    );
-  }
-
-  insertGuestProfile(
-    input: InsertGuestProfileInput,
-  ): Promise<Result<InsertGuestProfileOutcome, BackendError>> {
-    this.insertAttempts += 1;
-
-    if (this.usedCodes.has(input.guestCode)) {
-      return Promise.resolve(ok({ duplicateCode: true }));
-    }
-
-    const created: StoredProfile = {
-      userId: input.userId,
-      guestCode: input.guestCode,
-      displayName: input.displayName,
-      createdAt: "2026-12-08T18:00:00.000Z",
-      inTable: false,
-      updatedAtMs: Date.now(),
-    };
-    this.byUserId.set(input.userId, created);
-    this.usedCodes.add(input.guestCode);
-
-    return Promise.resolve(
-      ok({
-        duplicateCode: false,
-        profile: {
-          userId: created.userId,
-          guestCode: created.guestCode,
-          displayName: created.displayName,
-          createdAt: created.createdAt,
-        },
-      }),
-    );
-  }
-
-  searchByDigits(
-    callerUserId: string,
-    digits: string,
-    limit: number,
-  ): Promise<Result<readonly PlayerSearchItem[], BackendError>> {
-    const matches = [...this.byUserId.values()]
-      .filter((profile) => profile.userId !== callerUserId)
-      .filter((profile) =>
-        digits.length === 0 ? true : profile.guestCode.includes(digits)
-      )
-      .sort((a, b) => b.updatedAtMs - a.updatedAtMs)
-      .slice(0, limit)
-      .map((profile): PlayerSearchItem => ({
-        userId: profile.userId,
-        guestCode: profile.guestCode,
-        displayName: profile.displayName,
-        inTable: profile.inTable,
-      }));
-
-    return Promise.resolve(ok(matches));
-  }
-
-  listMatchHistory(
-    callerUserId: string,
-    limit: number,
-  ): Promise<Result<readonly MatchHistoryEntry[], BackendError>> {
-    const entries = this.historyRows
-      .filter((row) => row.participantUserIds.includes(callerUserId))
-      .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
-      .slice(0, limit)
-      .map((row): MatchHistoryEntry => ({
-        id: row.id,
-        tableId: row.tableId,
-        matchId: row.matchId,
-        summary: row.summary,
-        finishedAt: row.finishedAt,
-      }));
-    return Promise.resolve(ok(entries));
-  }
-}
+import { InMemoryProfileRepository } from "./testing/in_memory_profile_repository.ts";
 
 const testTokenVerifier: FirebaseTokenVerifier = (token) => {
   if (token === "valid-firebase-token") {
@@ -171,7 +42,10 @@ Deno.test(
     });
 
     const useCase = new EnsureGuestProfileUseCase(repo, () => "9999");
-    const result = await useCase.execute("uid-1");
+    const result = await useCase.execute({
+      userId: "uid-1",
+      isAnonymous: true,
+    });
 
     assert(result.ok);
     assertEquals(result.value.created, false);
@@ -179,6 +53,8 @@ Deno.test(
       userId: "uid-1",
       guestCode: "4821",
       displayName: "Guest_4821",
+      accountType: "guest",
+      mergedIntoUserId: null,
       createdAt: "2026-12-08T17:00:00.000Z",
     });
     assertEquals(repo.insertAttempts, 0);
@@ -191,7 +67,10 @@ Deno.test(
     const repo = new InMemoryProfileRepository();
     const useCase = new EnsureGuestProfileUseCase(repo, () => "0427");
 
-    const result = await useCase.execute("uid-new");
+    const result = await useCase.execute({
+      userId: "uid-new",
+      isAnonymous: true,
+    });
 
     assert(result.ok);
     assertEquals(result.value.created, true);
@@ -229,7 +108,10 @@ Deno.test(
       () => sequence[index++] ?? "9999",
     );
 
-    const result = await useCase.execute("uid-c");
+    const result = await useCase.execute({
+      userId: "uid-c",
+      isAnonymous: true,
+    });
 
     assert(result.ok);
     assertEquals(result.value.created, true);
@@ -253,7 +135,10 @@ Deno.test(
     });
 
     const useCase = new EnsureGuestProfileUseCase(repo, () => "7777");
-    const result = await useCase.execute("uid-unlucky");
+    const result = await useCase.execute({
+      userId: "uid-unlucky",
+      isAnonymous: true,
+    });
 
     assert(!result.ok);
     assertEquals(result.error.code, "PROFILE_CODE_EXHAUSTED");
@@ -450,6 +335,7 @@ Deno.test(
       user_id: "uid-caller",
       guest_code: "4821",
       display_name: "Guest_4821",
+      account_type: "guest",
       created_at: "2026-12-08T18:00:00.000Z",
     });
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:street_bridge/features/auth/data/dtos/guest_profile_dto.dart';
+import 'package:street_bridge/features/auth/domain/entities/account_type.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 
 void main() {
@@ -10,6 +11,7 @@ void main() {
         'guest_code': '4821',
         'display_name': 'Guest_4821',
         'created_at': '2026-12-08T18:00:00.000Z',
+        'account_type': 'guest',
       };
 
       final dto = GuestProfileDto.fromJson(json);
@@ -28,5 +30,34 @@ void main() {
       final roundTripped = GuestProfileDto.fromEntity(entity).toJson();
       expect(roundTripped, json);
     });
+
+    test('should map a registered account_type', () {
+      final dto = GuestProfileDto.fromJson(const <String, dynamic>{
+        'user_id': 'uid-1',
+        'guest_code': '1234',
+        'display_name': 'NeonAce',
+        'created_at': '2026-12-08T18:00:00.000Z',
+        'account_type': 'registered',
+      });
+
+      expect(dto.accountType, AccountType.registered);
+      expect(dto.toEntity().isRegistered, isTrue);
+      expect(dto.toJson()['account_type'], 'registered');
+    });
+
+    test(
+      'should default to guest when account_type is missing (old cache)',
+      () {
+        final dto = GuestProfileDto.fromJson(const <String, dynamic>{
+          'user_id': 'uid-1',
+          'guest_code': '1234',
+          'display_name': 'Guest_1234',
+          'created_at': '2026-12-08T18:00:00.000Z',
+        });
+
+        expect(dto.accountType, AccountType.guest);
+        expect(dto.toEntity().isRegistered, isFalse);
+      },
+    );
   });
 }

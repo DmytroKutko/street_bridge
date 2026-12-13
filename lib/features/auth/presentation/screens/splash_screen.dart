@@ -13,19 +13,59 @@ import 'package:street_bridge/core/widgets/pixel_panel.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_state.dart';
+import 'package:street_bridge/features/auth/presentation/widgets/splash_session_cards.dart';
 import 'package:street_bridge/gen/assets.gen.dart';
 
-/// Cold-start Midnight Club splash screen restoring the persistent guest.
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
+/// Cold-start Midnight Club splash restoring the persisted session: biometric
+/// unlock, nickname requirement, one-time biometric offer, then Main Menu.
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({this.initialToast, super.key});
+
+  /// Message from a finished account flow, forwarded to the Main Menu.
+  final String? initialToast;
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<AuthBloc>().add(
+      BootstrapSessionRequested(unlockReason: 'splash.unlock_reason'.tr()),
+    );
+  }
+
+  String? _menuToast(AuthState state) {
+    final lines = <String>[
+      ?widget.initialToast,
+      if (state.biometricDeclined) 'account.toasts.biometric_declined'.tr(),
+      if (state.biometricEnableFailed) 'account.toasts.biometric_failed'.tr(),
+    ];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
+
+  void _onStatusChanged(BuildContext context, AuthState state) {
+    switch (state.status) {
+      case AuthStatus.authenticated:
+        context.go(AppRoutes.menu, extra: _menuToast(state));
+      case AuthStatus.needsNickname:
+        context.go(AppRoutes.nickname);
+      case AuthStatus.initial ||
+          AuthStatus.loading ||
+          AuthStatus.locked ||
+          AuthStatus.offerBiometrics ||
+          AuthStatus.failure:
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
-      listenWhen: (previous, current) =>
-          previous.status != current.status &&
-          current.status == AuthStatus.authenticated,
-      listener: (context, _) => context.go(AppRoutes.menu),
+      listenWhen: (previous, current) => previous.status != current.status,
+      listener: _onStatusChanged,
       child: Scaffold(
         backgroundColor: AppColors.bgIcon,
         body: SafeArea(
@@ -44,19 +84,8 @@ class SplashScreen extends StatelessWidget {
                           previous.status != current.status ||
                           previous.failure != current.failure ||
                           previous.profile != current.profile,
-                      builder: (context, state) {
-                        if (state.status == AuthStatus.failure) {
-                          return _SplashErrorCard(
-                            failure: state.failure,
-                            onRetry: () => context.read<AuthBloc>().add(
-                              const BootstrapSessionRequested(),
-                            ),
-                          );
-                        }
-                        return _SplashLoadingStatus(
-                          displayName: state.profile?.displayName,
-                        );
-                      },
+                      builder: (context, state) =>
+                          _SplashStatusPanel(state: state),
                     ),
                   ],
                 ),
@@ -66,6 +95,28 @@ class SplashScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _SplashStatusPanel extends StatelessWidget {
+  const _SplashStatusPanel({required this.state});
+
+  final AuthState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = context.read<AuthBloc>();
+    return switch (state.status) {
+      AuthStatus.failure => _SplashErrorCard(
+        failure: state.failure,
+        onRetry: () => bloc.add(
+          BootstrapSessionRequested(unlockReason: 'splash.unlock_reason'.tr()),
+        ),
+      ),
+      AuthStatus.locked => const SplashLockCard(),
+      AuthStatus.offerBiometrics => const SplashBiometricOfferCard(),
+      _ => _SplashLoadingStatus(displayName: state.profile?.displayName),
+    };
   }
 }
 

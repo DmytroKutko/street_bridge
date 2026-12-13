@@ -81,15 +81,27 @@ class $AssetsCardsGen {
 class $AssetsIconsGen {
   const $AssetsIconsGen();
 
+  /// File path: assets/icons/icon_apple.svg
+  SvgGenImage get iconApple => const SvgGenImage('assets/icons/icon_apple.svg');
+
   /// File path: assets/icons/icon_exit.svg
   SvgGenImage get iconExit => const SvgGenImage('assets/icons/icon_exit.svg');
+
+  /// File path: assets/icons/icon_google.svg
+  SvgGenImage get iconGoogle =>
+      const SvgGenImage('assets/icons/icon_google.svg');
 
   /// File path: assets/icons/icon_guest_avatar.svg
   SvgGenImage get iconGuestAvatar =>
       const SvgGenImage('assets/icons/icon_guest_avatar.svg');
 
   /// List of all assets
-  List<SvgGenImage> get values => [iconExit, iconGuestAvatar];
+  List<SvgGenImage> get values => [
+    iconApple,
+    iconExit,
+    iconGoogle,
+    iconGuestAvatar,
+  ];
 }
 
 class $AssetsImagesGen {

@@ -41,12 +41,22 @@ class MenuTopHudBar extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                BlocSelector<MenuBloc, MenuState, String>(
-                  selector: (state) => state.displayName,
-                  builder: (context, displayName) {
+                BlocSelector<
+                  MenuBloc,
+                  MenuState,
+                  ({String name, bool registered})
+                >(
+                  selector: (state) =>
+                      (name: state.displayName, registered: state.isRegistered),
+                  builder: (context, identity) {
                     return GuestAvatarPill(
-                      displayName: displayName,
+                      displayName: identity.name,
                       compact: isPhone,
+                      onTap: identity.registered
+                          ? () => context.read<MenuBloc>().add(
+                              const OptionsModalToggled(isOpen: true),
+                            )
+                          : () => context.go(AppRoutes.account),
                     );
                   },
                 ),

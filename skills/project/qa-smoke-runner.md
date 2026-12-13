@@ -25,6 +25,7 @@ Read alongside `skills/personal/my-emulator.md` (targets, `--profile` launch, te
 * **Type:** tap the input node, then `adb -s <serial> shell input text <digits>`.
 * **Background:** `adb shell input keyevent KEYCODE_HOME`. **Foreground / launch:** `adb shell monkey -p io.github.dkutko.streetbridge -c android.intent.category.LAUNCHER 1`. **Cold relaunch:** `adb shell am force-stop io.github.dkutko.streetbridge`, then launch.
 * **Logs:** `flutter run` exits when the app is force-stopped; use `adb logcat` afterwards. Screenshot evidence: `adb exec-out screencap -p`.
+* **System biometric prompt (SMK-18):** enroll a fingerprint once in the emulator (Settings → Security → Fingerprint, or PIN first), then approve the prompt with `adb -e emu finger touch 1` (use `-s <serial>` when several emulators run). Cancel with `KEYCODE_BACK`. The prompt is a system window with no app `Semantics` nodes.
 * **Gotcha:** if `uiautomator dump` is immediately `Killed`, a stale uiautomator2 agent (`app_process ... com.wetest.uia2.Main`) holds UiAutomation; kill that process.
 * Replicant MCP (`ui-query`) returned 0 nodes in this setup; it is optional, not primary.
 
@@ -56,13 +57,14 @@ Read alongside `skills/personal/my-emulator.md` (targets, `--profile` launch, te
    ```
    Open `http://127.0.0.1:8080` in the agent's browser for A.
 6. **Clean start for SMK-01 (creates new anonymous guests by design):** on A clear site data (delete all IndexedDB databases including `firebaseLocalStorageDb`, clear `localStorage`) and reload; on B run `adb -s <serial> shell pm clear io.github.dkutko.streetbridge` before launching.
-7. Tell the user they can watch both (browser pane and the emulator window).
+7. **Account cases (SMK-13+):** the dev Firebase project must have the Email/Password provider enabled; use throwaway addresses (`smk-<n>+<ts>@example.com`) and record them in the report. Google / Apple cases (SMK-21) are `Skipped (not configured)` until the owner has set up the providers, SHA fingerprints and Apple Service ID; autofill (SMK-20) is `Skipped (manual)` without a password manager. Biometric steps run on Android only (hidden on Web/Linux).
+8. Tell the user they can watch both (browser pane and the emulator window).
 
 ---
 
 ## 4. Running the Suite
 
-1. Run cases **in index order** (`SMK-01` → `SMK-12`); each leaves the state the next one needs. To run a single case, first satisfy its Preconditions.
+1. Run cases **in index order** (`SMK-01` → `SMK-22`); each leaves the state the next one needs. To run a single case, first satisfy its Preconditions.
 2. For each case:
    * Record `start` (`date +%s`), then execute every step on the named device (switch the tool target between the browser and the Android serial).
    * After each step, poll the tree for the Expected Result for up to **10 s** (or the window the case states: pause grace `15 s` → poll **25 s**; the overlay typically appears ~16–17 s after B is backgrounded or force-stopped).

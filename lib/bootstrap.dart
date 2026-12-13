@@ -7,7 +7,9 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:street_bridge/app.dart';
+import 'package:street_bridge/core/auth/account_auth_service.dart';
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
+import 'package:street_bridge/core/auth/biometric_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/config/firebase_config.dart';
 import 'package:street_bridge/core/di/injection.dart';
@@ -31,6 +33,8 @@ Future<void> bootstrap(AppFlavor flavor) async {
   FrameTimingMonitor(talker).attach();
 
   AnonymousAuthService authService = const UnsupportedPlatformAuthService();
+  AccountAuthService accountAuthService =
+      const UnsupportedPlatformAccountAuthService();
   var analyticsEnabled = false;
 
   final firebaseOptions = config.firebaseConfig.toFirebaseOptions();
@@ -39,6 +43,9 @@ Future<void> bootstrap(AppFlavor flavor) async {
       await Firebase.initializeApp(options: firebaseOptions);
       _configureCrashlyticsIfSupported();
       authService = FirebaseAnonymousAuthService();
+      accountAuthService = FirebaseAccountAuthService(
+        googleConfig: config.googleSignInConfig,
+      );
       analyticsEnabled = true;
       await _logAppOpenAnalytics();
     } on Object catch (error, stackTrace) {
@@ -62,6 +69,8 @@ Future<void> bootstrap(AppFlavor flavor) async {
   await configureDependencies(
     config: config,
     authService: authService,
+    accountAuthService: accountAuthService,
+    biometricService: _createBiometricService(),
     preferences: preferences,
     talker: talker,
     analyticsEnabled: analyticsEnabled,
@@ -87,6 +96,16 @@ Future<void> bootstrap(AppFlavor flavor) async {
       child: StreetBridgeApp(config: config),
     ),
   );
+}
+
+/// Biometric unlock exists only on Android / iOS; Web and Linux get a no-op.
+BiometricService _createBiometricService() {
+  return LocalAuthBiometricService.supportsPlatform(
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+      )
+      ? LocalAuthBiometricService()
+      : const UnsupportedPlatformBiometricService();
 }
 
 void _configureCrashlyticsIfSupported() {

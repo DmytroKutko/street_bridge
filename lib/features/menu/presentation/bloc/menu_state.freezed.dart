@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$MenuState {
 
- MenuStatus get status; String get displayName; MenuConnectionStatus get connectionStatus; String get appVersion; TableLobby? get activeTable; ActiveMatchSummary? get activeMatch; TableInvite? get incomingInvite; String? get navigateToTableId; bool get isOptionsOpen; String? get toastMessage; Failure? get failure;
+ MenuStatus get status; String get displayName;/// Registered account (pill opens Options) vs guest (pill opens Account).
+ bool get isRegistered; MenuConnectionStatus get connectionStatus; String get appVersion; TableLobby? get activeTable; ActiveMatchSummary? get activeMatch; TableInvite? get incomingInvite; String? get navigateToTableId; bool get isOptionsOpen; String? get toastMessage; Failure? get failure;
 /// Create a copy of MenuState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +28,20 @@ $MenuStateCopyWith<MenuState> get copyWith => _$MenuStateCopyWithImpl<MenuState>
 @override
 bool operator ==(Object other) {
   final _this = this as MenuState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MenuState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.connectionStatus, _this.connectionStatus) || other.connectionStatus == _this.connectionStatus)&&(identical(other.appVersion, _this.appVersion) || other.appVersion == _this.appVersion)&&(identical(other.activeTable, _this.activeTable) || other.activeTable == _this.activeTable)&&(identical(other.activeMatch, _this.activeMatch) || other.activeMatch == _this.activeMatch)&&(identical(other.incomingInvite, _this.incomingInvite) || other.incomingInvite == _this.incomingInvite)&&(identical(other.navigateToTableId, _this.navigateToTableId) || other.navigateToTableId == _this.navigateToTableId)&&(identical(other.isOptionsOpen, _this.isOptionsOpen) || other.isOptionsOpen == _this.isOptionsOpen)&&(identical(other.toastMessage, _this.toastMessage) || other.toastMessage == _this.toastMessage)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MenuState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.isRegistered, _this.isRegistered) || other.isRegistered == _this.isRegistered)&&(identical(other.connectionStatus, _this.connectionStatus) || other.connectionStatus == _this.connectionStatus)&&(identical(other.appVersion, _this.appVersion) || other.appVersion == _this.appVersion)&&(identical(other.activeTable, _this.activeTable) || other.activeTable == _this.activeTable)&&(identical(other.activeMatch, _this.activeMatch) || other.activeMatch == _this.activeMatch)&&(identical(other.incomingInvite, _this.incomingInvite) || other.incomingInvite == _this.incomingInvite)&&(identical(other.navigateToTableId, _this.navigateToTableId) || other.navigateToTableId == _this.navigateToTableId)&&(identical(other.isOptionsOpen, _this.isOptionsOpen) || other.isOptionsOpen == _this.isOptionsOpen)&&(identical(other.toastMessage, _this.toastMessage) || other.toastMessage == _this.toastMessage)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
 }
 
 
 @override
 int get hashCode {
   final _this = this as MenuState;
-  return Object.hash(runtimeType,_this.status,_this.displayName,_this.connectionStatus,_this.appVersion,_this.activeTable,_this.activeMatch,_this.incomingInvite,_this.navigateToTableId,_this.isOptionsOpen,_this.toastMessage,_this.failure);
+  return Object.hash(runtimeType,_this.status,_this.displayName,_this.isRegistered,_this.connectionStatus,_this.appVersion,_this.activeTable,_this.activeMatch,_this.incomingInvite,_this.navigateToTableId,_this.isOptionsOpen,_this.toastMessage,_this.failure);
 }
 
 @override
 String toString() {
   final _this = this as MenuState;
-  return 'MenuState(status: ${_this.status}, displayName: ${_this.displayName}, connectionStatus: ${_this.connectionStatus}, appVersion: ${_this.appVersion}, activeTable: ${_this.activeTable}, activeMatch: ${_this.activeMatch}, incomingInvite: ${_this.incomingInvite}, navigateToTableId: ${_this.navigateToTableId}, isOptionsOpen: ${_this.isOptionsOpen}, toastMessage: ${_this.toastMessage}, failure: ${_this.failure})';
+  return 'MenuState(status: ${_this.status}, displayName: ${_this.displayName}, isRegistered: ${_this.isRegistered}, connectionStatus: ${_this.connectionStatus}, appVersion: ${_this.appVersion}, activeTable: ${_this.activeTable}, activeMatch: ${_this.activeMatch}, incomingInvite: ${_this.incomingInvite}, navigateToTableId: ${_this.navigateToTableId}, isOptionsOpen: ${_this.isOptionsOpen}, toastMessage: ${_this.toastMessage}, failure: ${_this.failure})';
 }
 
 
@@ -51,7 +52,7 @@ abstract mixin class $MenuStateCopyWith<$Res>  {
   factory $MenuStateCopyWith(MenuState value, $Res Function(MenuState) _then) = _$MenuStateCopyWithImpl;
 @useResult
 $Res call({
- MenuStatus status, String displayName, MenuConnectionStatus connectionStatus, String appVersion, TableLobby? activeTable, ActiveMatchSummary? activeMatch, TableInvite? incomingInvite, String? navigateToTableId, bool isOptionsOpen, String? toastMessage, Failure? failure
+ MenuStatus status, String displayName, bool isRegistered, MenuConnectionStatus connectionStatus, String appVersion, TableLobby? activeTable, ActiveMatchSummary? activeMatch, TableInvite? incomingInvite, String? navigateToTableId, bool isOptionsOpen, String? toastMessage, Failure? failure
 });
 
 
@@ -68,11 +69,12 @@ class _$MenuStateCopyWithImpl<$Res>
 
 /// Create a copy of MenuState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? displayName = null,Object? connectionStatus = null,Object? appVersion = null,Object? activeTable = freezed,Object? activeMatch = freezed,Object? incomingInvite = freezed,Object? navigateToTableId = freezed,Object? isOptionsOpen = null,Object? toastMessage = freezed,Object? failure = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? displayName = null,Object? isRegistered = null,Object? connectionStatus = null,Object? appVersion = null,Object? activeTable = freezed,Object? activeMatch = freezed,Object? incomingInvite = freezed,Object? navigateToTableId = freezed,Object? isOptionsOpen = null,Object? toastMessage = freezed,Object? failure = freezed,}) {
   return _then(MenuState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MenuStatus,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
-as String,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
+as String,isRegistered: null == isRegistered ? _self.isRegistered : isRegistered // ignore: cast_nullable_to_non_nullable
+as bool,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
 as MenuConnectionStatus,appVersion: null == appVersion ? _self.appVersion : appVersion // ignore: cast_nullable_to_non_nullable
 as String,activeTable: freezed == activeTable ? _self.activeTable : activeTable // ignore: cast_nullable_to_non_nullable
 as TableLobby?,activeMatch: freezed == activeMatch ? _self.activeMatch : activeMatch // ignore: cast_nullable_to_non_nullable
@@ -202,10 +204,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( MenuStatus status,  String displayName,  MenuConnectionStatus connectionStatus,  String appVersion,  TableLobby? activeTable,  ActiveMatchSummary? activeMatch,  TableInvite? incomingInvite,  String? navigateToTableId,  bool isOptionsOpen,  String? toastMessage,  Failure? failure)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( MenuStatus status,  String displayName,  bool isRegistered,  MenuConnectionStatus connectionStatus,  String appVersion,  TableLobby? activeTable,  ActiveMatchSummary? activeMatch,  TableInvite? incomingInvite,  String? navigateToTableId,  bool isOptionsOpen,  String? toastMessage,  Failure? failure)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MenuState() when $default != null:
-return $default(_that.status,_that.displayName,_that.connectionStatus,_that.appVersion,_that.activeTable,_that.activeMatch,_that.incomingInvite,_that.navigateToTableId,_that.isOptionsOpen,_that.toastMessage,_that.failure);case _:
+return $default(_that.status,_that.displayName,_that.isRegistered,_that.connectionStatus,_that.appVersion,_that.activeTable,_that.activeMatch,_that.incomingInvite,_that.navigateToTableId,_that.isOptionsOpen,_that.toastMessage,_that.failure);case _:
   return orElse();
 
 }
@@ -223,10 +225,10 @@ return $default(_that.status,_that.displayName,_that.connectionStatus,_that.appV
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( MenuStatus status,  String displayName,  MenuConnectionStatus connectionStatus,  String appVersion,  TableLobby? activeTable,  ActiveMatchSummary? activeMatch,  TableInvite? incomingInvite,  String? navigateToTableId,  bool isOptionsOpen,  String? toastMessage,  Failure? failure)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( MenuStatus status,  String displayName,  bool isRegistered,  MenuConnectionStatus connectionStatus,  String appVersion,  TableLobby? activeTable,  ActiveMatchSummary? activeMatch,  TableInvite? incomingInvite,  String? navigateToTableId,  bool isOptionsOpen,  String? toastMessage,  Failure? failure)  $default,) {final _that = this;
 switch (_that) {
 case _MenuState():
-return $default(_that.status,_that.displayName,_that.connectionStatus,_that.appVersion,_that.activeTable,_that.activeMatch,_that.incomingInvite,_that.navigateToTableId,_that.isOptionsOpen,_that.toastMessage,_that.failure);case _:
+return $default(_that.status,_that.displayName,_that.isRegistered,_that.connectionStatus,_that.appVersion,_that.activeTable,_that.activeMatch,_that.incomingInvite,_that.navigateToTableId,_that.isOptionsOpen,_that.toastMessage,_that.failure);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -243,10 +245,10 @@ return $default(_that.status,_that.displayName,_that.connectionStatus,_that.appV
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( MenuStatus status,  String displayName,  MenuConnectionStatus connectionStatus,  String appVersion,  TableLobby? activeTable,  ActiveMatchSummary? activeMatch,  TableInvite? incomingInvite,  String? navigateToTableId,  bool isOptionsOpen,  String? toastMessage,  Failure? failure)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( MenuStatus status,  String displayName,  bool isRegistered,  MenuConnectionStatus connectionStatus,  String appVersion,  TableLobby? activeTable,  ActiveMatchSummary? activeMatch,  TableInvite? incomingInvite,  String? navigateToTableId,  bool isOptionsOpen,  String? toastMessage,  Failure? failure)?  $default,) {final _that = this;
 switch (_that) {
 case _MenuState() when $default != null:
-return $default(_that.status,_that.displayName,_that.connectionStatus,_that.appVersion,_that.activeTable,_that.activeMatch,_that.incomingInvite,_that.navigateToTableId,_that.isOptionsOpen,_that.toastMessage,_that.failure);case _:
+return $default(_that.status,_that.displayName,_that.isRegistered,_that.connectionStatus,_that.appVersion,_that.activeTable,_that.activeMatch,_that.incomingInvite,_that.navigateToTableId,_that.isOptionsOpen,_that.toastMessage,_that.failure);case _:
   return null;
 
 }
@@ -258,11 +260,13 @@ return $default(_that.status,_that.displayName,_that.connectionStatus,_that.appV
 
 
 class _MenuState extends MenuState {
-  const _MenuState({this.status = MenuStatus.initial, this.displayName = 'Guest_----', this.connectionStatus = MenuConnectionStatus.reconnecting, this.appVersion = 'v1.0.0', this.activeTable, this.activeMatch, this.incomingInvite, this.navigateToTableId, this.isOptionsOpen = false, this.toastMessage, this.failure}): super._();
+  const _MenuState({this.status = MenuStatus.initial, this.displayName = 'Guest_----', this.isRegistered = false, this.connectionStatus = MenuConnectionStatus.reconnecting, this.appVersion = '', this.activeTable, this.activeMatch, this.incomingInvite, this.navigateToTableId, this.isOptionsOpen = false, this.toastMessage, this.failure}): super._();
   
 
 @override@JsonKey() final  MenuStatus status;
 @override@JsonKey() final  String displayName;
+/// Registered account (pill opens Options) vs guest (pill opens Account).
+@override@JsonKey() final  bool isRegistered;
 @override@JsonKey() final  MenuConnectionStatus connectionStatus;
 @override@JsonKey() final  String appVersion;
 @override final  TableLobby? activeTable;
@@ -283,18 +287,18 @@ _$MenuStateCopyWith<_MenuState> get copyWith => __$MenuStateCopyWithImpl<_MenuSt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MenuState&&(identical(other.status, status) || other.status == status)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.connectionStatus, connectionStatus) || other.connectionStatus == connectionStatus)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion)&&(identical(other.activeTable, activeTable) || other.activeTable == activeTable)&&(identical(other.activeMatch, activeMatch) || other.activeMatch == activeMatch)&&(identical(other.incomingInvite, incomingInvite) || other.incomingInvite == incomingInvite)&&(identical(other.navigateToTableId, navigateToTableId) || other.navigateToTableId == navigateToTableId)&&(identical(other.isOptionsOpen, isOptionsOpen) || other.isOptionsOpen == isOptionsOpen)&&(identical(other.toastMessage, toastMessage) || other.toastMessage == toastMessage)&&(identical(other.failure, failure) || other.failure == failure));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MenuState&&(identical(other.status, status) || other.status == status)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.isRegistered, isRegistered) || other.isRegistered == isRegistered)&&(identical(other.connectionStatus, connectionStatus) || other.connectionStatus == connectionStatus)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion)&&(identical(other.activeTable, activeTable) || other.activeTable == activeTable)&&(identical(other.activeMatch, activeMatch) || other.activeMatch == activeMatch)&&(identical(other.incomingInvite, incomingInvite) || other.incomingInvite == incomingInvite)&&(identical(other.navigateToTableId, navigateToTableId) || other.navigateToTableId == navigateToTableId)&&(identical(other.isOptionsOpen, isOptionsOpen) || other.isOptionsOpen == isOptionsOpen)&&(identical(other.toastMessage, toastMessage) || other.toastMessage == toastMessage)&&(identical(other.failure, failure) || other.failure == failure));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,displayName,connectionStatus,appVersion,activeTable,activeMatch,incomingInvite,navigateToTableId,isOptionsOpen,toastMessage,failure);
+    return Object.hash(runtimeType,status,displayName,isRegistered,connectionStatus,appVersion,activeTable,activeMatch,incomingInvite,navigateToTableId,isOptionsOpen,toastMessage,failure);
 }
 
 @override
 String toString() {
-    return 'MenuState(status: $status, displayName: $displayName, connectionStatus: $connectionStatus, appVersion: $appVersion, activeTable: $activeTable, activeMatch: $activeMatch, incomingInvite: $incomingInvite, navigateToTableId: $navigateToTableId, isOptionsOpen: $isOptionsOpen, toastMessage: $toastMessage, failure: $failure)';
+    return 'MenuState(status: $status, displayName: $displayName, isRegistered: $isRegistered, connectionStatus: $connectionStatus, appVersion: $appVersion, activeTable: $activeTable, activeMatch: $activeMatch, incomingInvite: $incomingInvite, navigateToTableId: $navigateToTableId, isOptionsOpen: $isOptionsOpen, toastMessage: $toastMessage, failure: $failure)';
 }
 
 
@@ -305,7 +309,7 @@ abstract mixin class _$MenuStateCopyWith<$Res> implements $MenuStateCopyWith<$Re
   factory _$MenuStateCopyWith(_MenuState value, $Res Function(_MenuState) _then) = __$MenuStateCopyWithImpl;
 @override @useResult
 $Res call({
- MenuStatus status, String displayName, MenuConnectionStatus connectionStatus, String appVersion, TableLobby? activeTable, ActiveMatchSummary? activeMatch, TableInvite? incomingInvite, String? navigateToTableId, bool isOptionsOpen, String? toastMessage, Failure? failure
+ MenuStatus status, String displayName, bool isRegistered, MenuConnectionStatus connectionStatus, String appVersion, TableLobby? activeTable, ActiveMatchSummary? activeMatch, TableInvite? incomingInvite, String? navigateToTableId, bool isOptionsOpen, String? toastMessage, Failure? failure
 });
 
 
@@ -322,11 +326,12 @@ class __$MenuStateCopyWithImpl<$Res>
 
 /// Create a copy of MenuState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? displayName = null,Object? connectionStatus = null,Object? appVersion = null,Object? activeTable = freezed,Object? activeMatch = freezed,Object? incomingInvite = freezed,Object? navigateToTableId = freezed,Object? isOptionsOpen = null,Object? toastMessage = freezed,Object? failure = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? displayName = null,Object? isRegistered = null,Object? connectionStatus = null,Object? appVersion = null,Object? activeTable = freezed,Object? activeMatch = freezed,Object? incomingInvite = freezed,Object? navigateToTableId = freezed,Object? isOptionsOpen = null,Object? toastMessage = freezed,Object? failure = freezed,}) {
   return _then(_MenuState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as MenuStatus,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
-as String,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
+as String,isRegistered: null == isRegistered ? _self.isRegistered : isRegistered // ignore: cast_nullable_to_non_nullable
+as bool,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
 as MenuConnectionStatus,appVersion: null == appVersion ? _self.appVersion : appVersion // ignore: cast_nullable_to_non_nullable
 as String,activeTable: freezed == activeTable ? _self.activeTable : activeTable // ignore: cast_nullable_to_non_nullable
 as TableLobby?,activeMatch: freezed == activeMatch ? _self.activeMatch : activeMatch // ignore: cast_nullable_to_non_nullable

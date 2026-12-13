@@ -16,7 +16,7 @@ This document is the authoritative functional and architectural specification fo
 * **MVP Auth Rule:** The same device/browser profile is always the **same anonymous guest**. On every cold launch (including after **`Exit`** or a Web reload) the client reuses the Firebase user persisted by the SDK (Android/iOS native storage, Web IndexedDB) — keeping the same Firebase UID and the same `Guest_XXXX`. On Web the client first waits for the SDK to restore the persisted user (`authStateChanges().first`, `5s` timeout).
 * The stored session is validated once per launch with a forced ID-token refresh. `FirebaseAuth.instance.signInAnonymously()` is called **only** when no user is stored or the stored one is permanently invalid (`user-not-found`, `user-disabled`, `user-token-expired`, `invalid-user-token`, `user-mismatch`, `invalid-credential`); transient errors such as `network-request-failed` keep the identity and show the Splash **`Retry`** card.
 * After the session is resolved, the client calls `POST /functions/v1/profiles/ensure` (idempotent per UID) to obtain the server-guaranteed unique 4-digit **`Guest_XXXX`** profile. The response is the source of truth and overwrites a local cache (`userId`, `guestCode`, `displayName`, `createdAt` in `ReactivePreferences`); the cache only drives an instant **"Welcome back, `Guest_XXXX`"** hint on Splash and is discarded when it belongs to a different UID.
-* **Known limits (no login yet):** uninstalling the app, clearing app/site data, or switching browser/device creates a new anonymous guest. Real sign-in and account linking are post-MVP.
+* **Known limits (guest):** uninstalling the app, clearing app/site data, or switching browser/device creates a new anonymous guest unless the player signs in to a registered account (§1.2).
 * **In-Memory Survival During Brief Backgrounding / Network Drops:** While the app process remains alive (e.g., temporary Wi-Fi/cellular drop or briefly switching apps), the same Firebase UID stays active so **short auto-reconnect (`< 15s`)** and **Main Menu manual Reconnect (`<= 120s`)** work seamlessly. Because the UID also survives a full relaunch, a player who killed the app can return through the same Main Menu Reconnect while the match is still paused.
 * **Backgrounded = Disconnected (Android/iOS):** `RealtimeLifecycleBinder` suspends every Realtime channel when the app is paused (presence leaves, so other players pause the match after the `15s` grace window) and restores them on resume. Web/desktop keep their channels while hidden.
 * **Resync After Any Channel Drop:** When `table:<tableId>` is subscribed again after a drop or suspension, the client calls `POST /game/:matchId/resume` and applies the returned view. `403 FORBIDDEN` (removed while away) returns the player to the Main Menu; `409 MATCH_NOT_PAUSED` reloads `GET /game/:matchId/state`. A Realtime `Unauthorized` on the table channel is treated the same way and the channel is dropped instead of retried. Older snapshots never overwrite a newer `stateVersion` of the same match.
@@ -27,7 +27,18 @@ This document is the authoritative functional and architectural specification fo
   * Linux Desktop: Firebase Flutter SDKs are unsupported; guarded cleanly via `FirebaseConfig.isPlatformSupported` (for local UI layout preview only).
   * Phone Portrait Lock: enforce `DeviceOrientation.portraitUp` when `shortestSide < 600 px`; allow free orientation on tablets and resizing on Web/Desktop.
 
-### 1.2 Screen Wake & Audio Lifecycle
+### 1.2 Registered Accounts & Guest History Import (Stage 10.0)
+* **Anonymous guest stays the default entry.** Accounts are optional: email + password, Google, or Apple through Firebase Auth. All Firebase / `local_auth` calls live behind `AccountRepository` and `BiometricRepository` (data layer); widgets and BLoCs only call UseCases.
+* **Prepare:** before any account flow `PrepareAccountUpgradeUseCase` keeps the guest ID token in memory and fetches `GET /profiles/history-count` (`N`).
+* **Register (email + password + nickname):** nickname checked live via `GET /profiles/nickname-available`. If `N > 0` a dialog asks `You played N matches as a guest. Add them to your account?` — **Yes** → `linkWithCredential` (same UID, history and `table_losses` stay); **No** → a brand-new account/UID (guest data is orphaned). `N = 0` links silently. Then the ID token is force-refreshed, `POST /profiles/register` runs and a verification email is sent.
+* **Sign in (existing email account):** if the result is a different UID and `N > 0`, the same **one-time** dialog `You played N matches as a guest. Add them to your account?` — **Yes** → `POST /profiles/merge-guest`; **No** → discarded (never offered again, the anonymous user is gone after sign-in).
+* **Google / Apple:** with `N > 0` the same Yes/No question is asked **before** the provider sheet. Yes → link the provider to the guest UID; on `credential-already-in-use` sign into the existing account and `merge-guest`. No → plain sign-in. Google (Android, iOS, Web): `google_sign_in` on Android/iOS, Firebase popup on Web. Apple (**iOS only**, native Firebase provider flow; hidden on Android, Web and Linux, and refused by the data layer elsewhere). Both buttons carry the provider logo (`assets/icons/icon_google.svg`, `icon_apple.svg`) and need owner console setup (Firebase providers, Android SHA fingerprints, iOS URL scheme + Sign in with Apple capability).
+* **Nickname screen (`/account/nickname`):** a signed-in non-anonymous user without a registered profile (first Google/Apple sign-in, interrupted registration → `409 REGISTRATION_REQUIRED` from `/ensure`) must pick a nickname (`^[A-Za-z0-9_]{3,16}$`, `Guest_` / `Bot_` reserved, case-insensitive unique) before reaching `/menu`; a deferred accepted import runs after `/register`.
+* **Log out:** Options → `Log out` → confirm → sign out, then a brand-new anonymous `Guest_XXXX` is created and the menu works as a fresh guest. Resets the biometric-offer flag.
+* **Biometric unlock (Android/iOS with biometrics or device PIN; never Web/Linux):** after the **first** successful sign-in on a device the Splash shows a card `Sign in with Face ID / fingerprint next time?` once (reset on logout). **Enable** → one system prompt → toggle on; **Not now** → Main Menu toast `You can change this anytime in Settings.` With the toggle on and a persisted registered session, a cold start shows the system prompt on Splash **before the session is used**; cancel/fail → `Session Locked` card with `Unlock` (retry) or `Sign in again` (logs out → new guest). Implemented with `local_auth` behind `BiometricRepository`; the toggle lives in `ReactivePreferences`.
+* **Credential policy:** the app never stores passwords or tokens itself; the Firebase SDK persists the session. Forms use `AutofillGroup` + `autofillHints` (email/username, `password` / `newPassword`, `newUsername`) so the OS password manager (Android Credential Manager / browser) offers to save and fill.
+
+### 1.3 Screen Wake & Audio Lifecycle
 * Enable `wakelock_plus` while on `/table/:tableId` during an active/paused match; release on dispose or navigation to `/menu`.
 * Preload short SFX assets (`card_deal`, `card_play`, `card_draw`, `turn_bell`, `bridge_fanfare`, `invalid_move`, `invite_ping`, `match_win`, `match_lose`) via `FlameAudio.audioCache.loadAll(...)`.
 * **No background music in MVP.** Only a single **Sound Effects (SFX)** toggle exists in Options, persisted in `ReactivePreferences`.
@@ -43,11 +54,14 @@ This document is the authoritative functional and architectural specification fo
 | `/splash` | `SplashScreen` | Cold-start auth, profile provisioning, SFX preload | Auto-redirects to `/menu` once `GuestProfile` is ensured and `presence:players` + `user:<uid>` connect |
 | `/menu` | `MainMenuScreen` | Midnight Club Main Menu + live Online status + contextual Reconnect | Listens globally for `invite_received` on `user:<uid>` |
 | `/table/:tableId` | `GameTableScreen` | Unified Flame Game Table canvas + Flutter overlays (Lobby, Active Match, Paused Match, Match Finished) | Redirects to `/menu` if table is `closed` or player is kicked |
+| `/account` | `AccountScreen` | `Sign in` / `Register` tabs (email + password, + nickname when registering), forgot password, Google / Apple buttons | Reached from the Main Menu guest pill and Options → Account; guest import dialog is shown from here |
+| `/account/nickname` | `NicknameScreen` | Pick a nickname for a signed-in account without a registered profile | Redirect target when `/profiles/ensure` returns `409 REGISTRATION_REQUIRED`; `Sign out` returns to a new guest |
 | `/history` | `MatchHistoryScreen` | Completed (`±125`) match history list | Accessible from Main Menu history icon/trigger (or post-match); offline-cached via Drift |
 
 ### 2.2 Splash Screen (`/splash`)
 * Matches native splash background `#0C1421` (`AppColors.bgIcon`) + centered `app_icon_1024.png` to eliminate white flash frames.
 * Executes sequential bootstrap steps:
+  0. If biometric unlock is enabled and a registered session is persisted, show the system biometric/device-PIN prompt first; on cancel/fail show **`Try again`** and **`Sign in again`** (logs out → new guest). The session is not used until unlock succeeds.
   1. Show the cached `Guest_XXXX` ("Welcome back, …") if one exists, then restore the persisted anonymous Firebase user (signing in anonymously only when none/invalid — see §1.1).
   2. Call `POST /profiles/ensure` → receive `GuestProfile` (`Guest_XXXX`) and refresh the local profile cache.
   3. On `/menu`, call `GET /tables/current` to surface any seat or paused match left over from a previous launch.
@@ -58,7 +72,7 @@ This document is the authoritative functional and architectural specification fo
 ### 2.3 Main Menu Screen (`/menu`)
 * **Visual Layer:** Flame atmospheric Midnight Club backdrop (`#060B16` room + subtle neon ambient pulse) beneath a responsive Flutter HUD overlay matching `design/screens/main_menu/` across all 4 breakpoints.
 * **Top HUD Bar:**
-  * **Top-Left:** Pixel-notched `Guest_XXXX` pill (Tabler guest avatar SVG + `displayName`).
+  * **Top-Left:** Pixel-notched profile pill (Tabler avatar SVG + `displayName`: `Guest_XXXX` for guests, the nickname for registered accounts). **Tappable for guests only** — opens `/account`; non-interactive for registered accounts.
   * **Top-Right:** Pixel-notched **`Exit`** button (Tabler exit SVG).
     * If the user is seated at a table or has an active/paused match awaiting reconnect, tapping **`Exit`** first calls `POST /tables/:tableId/leave` (immediately ending the wait for other players) before untracking Presence and closing the app (`SystemNavigator.pop()` on mobile/desktop; "refresh to continue" notice on Web). Exit **never signs out**: the next launch returns as the same guest.
 * **Center Menu Panel (`bgPanelDark` `#0E1D31` + `3 px` pixel-notched border):**
@@ -72,14 +86,20 @@ This document is the authoritative functional and architectural specification fo
     * **`Leave Match`** secondary button — calls `POST /tables/:tableId/leave` so the player can abandon the table directly from Main Menu and immediately return to `online` status (and unblock remaining players).
 * **Bottom Status Bar:**
   * **Bottom-Left:** Connection dot + label (`Online` 🟢 `#22C55E`, `Reconnecting...` 🟡 `#F59E0B`, `Offline` ⚫ `#64748B`).
-  * **Bottom-Right:** Semantic app version from `package_info_plus` (e.g., `v0.2.0`).
+  * **Bottom-Right:** Full app version + build number from `package_info_plus`, formatted `v<semver> (<build>)` (e.g., `v1.0.1 (15)`; fallback `v1.0.0` if unavailable). Identifier `menu_app_version`.
 
 ### 2.4 Options Modal (Flutter Overlay)
 * Dark scrim (`rgba(6, 11, 22, 0.72)`) + pixel-notched Midnight Navy dialog (`#0E1D31`).
-* **Single Control (MVP):**
-  * **`Sound Effects`** toggle (`On` / `Off`) bound to `SettingsBloc` → `ReactivePreferences` (`sfxEnabled`).
-  * *(No music volume slider or music toggle in MVP.)*
+* **Sound:** **`Sound Effects`** toggle (`On` / `Off`) bound to `SettingsBloc` → `ReactivePreferences` (`sfxEnabled`). *(No music volume slider or music toggle in MVP.)*
+* **Account section (Stage 10.0):**
+  * **Guest:** **`Sign in / Register`** button → `/account`.
+  * **Registered:** nickname + email (`Email not verified · Resend` while unverified), **biometric switch** (only on supported devices, Android/iOS), **`Log out`** (confirmation dialog) → new anonymous `Guest_XXXX`.
+* **Version line:** subtle, read-only line `Version v1.0.1 (15)` below the Account section and above `Close` (identifier `options_app_version`). The version string is passed in from the Main Menu's already-loaded value (no extra plugin call).
 * **`Close`** button to dismiss.
+
+### 2.4.1 Account Dialogs
+* **Guest import dialog:** `You played N matches as a guest. Add them to your account?` (register / sign in / social) with **Yes, add them** / **No** (§1.2).
+* **Biometric offer dialog:** `Sign in with Face ID / fingerprint?` with **Enable** / **Not now**; shown once per device after the first sign-in, never on Web/Linux.
 
 ### 2.5 Incoming Invite Modal (Global Listener on `user:<uid>`)
 * Triggered whenever `invite_received` arrives while the user is on `/menu` (and not already seated at a table).
@@ -198,7 +218,7 @@ lib/
 │   ├── usecases/           # UseCase, SyncUseCase, StreamUseCase, NoParams
 │   └── widgets/            # PixelButton, PixelPanel, PixelModal, PlayerStatusDot, GuestAvatarPill
 └── features/
-    ├── auth/               # Persistent Firebase Anonymous guest + POST /profiles/ensure + local profile cache
+    ├── auth/               # Anonymous guest default + registered accounts (AccountRepository), guest history import, biometric unlock (BiometricRepository), POST /profiles/ensure + local profile cache
     ├── settings/           # Sound Effects (SFX) toggle + AppThemeMode preference
     ├── menu/               # Main Menu, presence:players tracking, contextual Reconnect, incoming invite listener
     ├── lobby/              # Private table creation, progressive Add Player 1->2->3, digit search, Kick, Start
@@ -215,7 +235,11 @@ Every client domain entity mirrors [`docs/mvp-backend-spec.md`](mvp-backend-spec
 | Feature | Entity (`domain/entities/`) | Key Fields & Domain Getters |
 | --- | --- | --- |
 | `core/error` | `sealed class Failure` | `NetworkFailure`, `AuthFailure`, `ServerFailure(code, message)`, `VersionConflictFailure(currentView)`, `MatchPausedFailure(currentView)`, `RuleFailure(code, message)`, `CacheFailure` |
-| `auth` | `GuestProfile` | `userId`, `guestCode`, `displayName`, `createdAt` |
+| `auth` | `GuestProfile` | `userId`, `guestCode`, `displayName`, `accountType` (`AccountType`: `guest \| registered`), `createdAt` |
+| `auth` | `AccountInfo` | Signed-in account view (nickname, email, verified flag, provider) |
+| `auth` | `AccountAuthOutcome` | Result of register / sign-in (profile + pending guest import, if any) |
+| `auth` | `NicknameAvailability` | `available`, `reason?` (`invalid \| taken`); rules in `nickname_rules.dart` |
+| `auth` | `SocialProvider` | `google \| apple` |
 | `settings` | `AppSettings` | `sfxEnabled` (`bool`, default `true`), `themeMode` (`AppThemeMode`, default `system`) |
 | `menu` | `PlayerPresence` | `userId`, `guestCode`, `displayName`, `availability` (`online \| inTable \| offline`) |
 | `menu` | `CurrentSessionContext` | `profile`, `activeTable?`, `activeMatch?`, `pendingInvites`, getter `hasReconnectableMatch` |
@@ -240,7 +264,7 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 
 | BLoC | State Slice | Key Events & Transformers | Consumed UseCases |
 | --- | --- | --- | --- |
-| `AuthBloc` | `status`, `profile?` (cached while loading, authoritative once authenticated), `failure?` | `BootstrapSessionRequested` (`droppable`) | `EnsureGuestSessionUseCase`, `GetCachedGuestProfileUseCase` |
+| `AuthBloc` | `status`, `profile?` (cached while loading, authoritative once authenticated), `failure?`, account / biometric-lock slices | `BootstrapSessionRequested` (`droppable`) plus account events (register, sign in, social, import, nickname, log out, biometric unlock; all `droppable`) | `EnsureGuestSessionUseCase`, `GetCachedGuestProfileUseCase`, `PrepareAccountUpgradeUseCase`, `RegisterWithEmailUseCase`, `SignInWithEmailUseCase`, `SignInWithSocialUseCase`, `ImportGuestHistoryUseCase`, `DiscardGuestImportUseCase`, `CompleteRegistrationUseCase`, `CheckNicknameAvailabilityUseCase`, `SendPasswordResetUseCase`, `ResendEmailVerificationUseCase`, `GetAccountInfoUseCase`, `SignOutUseCase`, `DisconnectGuestSessionUseCase`, `IsBiometricUnlockRequiredUseCase`, `UnlockWithBiometricsUseCase`, `GetBiometricAvailabilityUseCase`, `ShouldOfferBiometricUnlockUseCase`, `MarkBiometricOfferShownUseCase`, `SetBiometricUnlockUseCase`, `WatchBiometricUnlockUseCase` |
 | `SettingsBloc` | `sfxEnabled`, `themeMode` | `WatchSettingsStarted` (`emit.forEach`), `ToggleSfxRequested` (`sequential`) | `WatchSettingsUseCase`, `SetSfxEnabledUseCase` |
 | `MenuBloc` | `status`, `connectionPhase`, `activeMatch?`, `incomingInvite?`, `failure?` | `MenuStarted` (`emit.forEach` presence + `user:<uid>`), `CreateTableRequested` (`droppable`), `ReturnToTableRequested` (`droppable`), `ReconnectMatchRequested` (`droppable`), `LeavePausedMatchRequested` (`droppable`), `RespondInviteRequested` (`droppable`) | `GetCurrentSessionUseCase`, `WatchIncomingInvitesUseCase`, `WatchGlobalPresenceUseCase`, `CreateTableUseCase`, `RespondInviteUseCase`, `ResumeMatchUseCase`, `LeaveTableUseCase` |
 | `LobbyBloc` | `status`, `lobby?`, `searchDigits`, `searchResults`, `isPickerOpen`, `failure?` | `LobbySubscribed` (`emit.forEach` `table:<id>`), `SearchDigitsChanged` (`restartable` + 150ms debounce), `InvitePlayerRequested` (`droppable`), `CancelInviteRequested` (`droppable`), `KickPlayerRequested` (`droppable`), `StartMatchRequested` (`droppable`), `LeaveTableRequested` (`droppable`), `CloseTableRequested` (`droppable`) | `WatchTableLobbyUseCase`, `SearchPlayersUseCase`, `InvitePlayerUseCase`, `CancelInviteUseCase`, `KickPlayerUseCase`, `StartMatchUseCase`, `LeaveTableUseCase`, `CloseTableUseCase` |
@@ -254,6 +278,8 @@ All BLoCs are `@injectable` factories provided via `BlocProvider`, using a singl
 ### 6.1 `ReactivePreferences` Key Registry (`lib/core/storage/preference_keys.dart`)
 * `PreferenceKeys.sfxEnabled` (`'settings_sfx_enabled'`, `bool`, default `true`)
 * `PreferenceKeys.themeMode` (`'settings_theme_mode'`, `AppThemeMode`, default `AppThemeMode.system`)
+
+* Biometric unlock toggle and the once-per-device offer flag are persisted in `ReactivePreferences` via `BiometricRepository` (names in `preference_keys.dart`).
 
 ### 6.2 Drift Relational Schema (`lib/core/storage/app_database.dart`)
 * **`cached_match_history`:** stores completed `±125` `MatchHistoryRecord` rows (`id TEXT PK`, `table_id TEXT`, `match_id TEXT`, `match_number INT`, `end_reason TEXT`, `players_json TEXT`, `finished_at DATETIME`) for offline-first history viewing.
@@ -275,7 +301,7 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Screen / Modal | Identifier | Control |
 | --- | --- | --- |
 | Splash | `splash_retry_button` | Retry bootstrap button on error |
-| Main Menu | `menu_guest_pill` | Top-left `Guest_XXXX` badge |
+| Main Menu | `menu_guest_pill` | Top-left profile badge (`Guest_XXXX` / nickname); tappable for guests → `/account` |
 | Main Menu | `menu_exit_button` | Top-right `Exit` button |
 | Main Menu | `menu_history_button` | Top HUD Match History button |
 | Main Menu | `menu_create_table_button` | Primary `Create Table` button |
@@ -284,8 +310,35 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_reconnect_button` | Contextual `Reconnect` button (long disconnect) |
 | Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |
 | Main Menu | `menu_online_status` | Bottom-left connection status label |
+| Main Menu | `menu_app_version` | Bottom-right app version label (`v1.0.1 (15)`) |
 | Options Modal | `options_sfx_toggle` | Single `Sound Effects` switch |
 | Options Modal | `options_close_button` | Dismiss Options modal |
+| Options Modal | `options_app_version` | Read-only app version line (`Version v1.0.1 (15)`) |
+| Options Modal | `options_account_sign_in_button` | Guest `Sign in / Register` button |
+| Options Modal | `options_resend_verification_button` | `Resend` verification email |
+| Options Modal | `options_biometric_switch` | Biometric unlock switch (Android/iOS only) |
+| Options Modal | `options_logout_button` | `Log out` (opens confirmation) |
+| Logout Confirm | `logout_confirm_button` | Confirm log out |
+| Logout Confirm | `logout_cancel_button` | Cancel log out |
+| Splash | `splash_unlock_button` | `Try again` biometric unlock |
+| Splash | `splash_sign_in_again_button` | `Sign in again` (logs out → new guest) |
+| Account | `account_back_button` | Back from `/account` |
+| Account | `account_tab_sign_in` | `Sign in` tab |
+| Account | `account_tab_register` | `Register` tab |
+| Account | `account_email_field` | Email input |
+| Account | `account_password_field` | Password input |
+| Account | `account_nickname_field` | Nickname input (Register tab) |
+| Account | `account_submit_button` | Sign in / Register submit |
+| Account | `account_forgot_password_button` | Send password reset email |
+| Account | `account_google_button` | Continue with Google, with the Google logo (hidden on Linux) |
+| Account | `account_apple_button` | Continue with Apple, with the Apple logo (iOS only) |
+| Guest Import Dialog | `guest_import_yes_button` | Add guest matches to the account |
+| Guest Import Dialog | `guest_import_no_button` | Skip the import |
+| Nickname | `nickname_field` | Nickname input |
+| Nickname | `nickname_submit_button` | Confirm nickname |
+| Nickname | `nickname_sign_out_button` | Sign out → new guest |
+| Biometric Offer | `biometric_offer_enable_button` | `Enable` biometric unlock |
+| Biometric Offer | `biometric_offer_decline_button` | `Not now` |
 | Incoming Invite | `invite_accept_button` | Accept table invitation |
 | Incoming Invite | `invite_decline_button` | Decline table invitation |
 | Lobby Modal | `lobby_add_player_slot_<1..3>` | Progressive `Add Player` buttons |
@@ -322,7 +375,8 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 All user-facing copy lives in `assets/translations/en.json` under dot-separated `snake_case` namespaces:
 * `common.*` (`actions.close`, `actions.cancel`, `actions.retry`, `actions.leave`, `status.online`, `status.reconnecting`, `status.offline`, `status.busy`)
 * `main_menu.*` (`create_table`, `options`, `exit`, `reconnect`, `leave_match`, `paused_banner`)
-* `options.*` (`title`, `sound_effects`)
+* `options.*` (`title`, `sound_effects`, account / biometric / logout copy)
+* `account.*` (sign-in / register forms, nickname rules, import and biometric dialogs, errors)
 * `invite.*` (`title`, `body`, `accept`, `decline`, `cancelled`, `expired`, `kicked_toast`)
 * `lobby.*` (`title`, `waiting_for_host`, `add_player`, `search_placeholder`, `start_game`, `close_table`, `leave_table`, `kick`, `pending`, `host_badge`, `min_players_hint`)
 * `game.*` (`play_turn`, `clear`, `draw`, `pass_turn`, `choose_suit`, `your_turn`, `waiting_turn`, `bridge_banner`, `jack_bonus`, `reset_125`, `round_summary`)
