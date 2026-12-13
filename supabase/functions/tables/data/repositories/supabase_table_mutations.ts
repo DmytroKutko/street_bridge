@@ -4,6 +4,7 @@ import {
   ok,
   type Result,
 } from "../../../_shared/errors/result.ts";
+import { botCodeFromUserId } from "../../../_shared/multiplayer/index.ts";
 import type { SupabaseAdminClient } from "../../../_shared/supabase/clients.ts";
 import type { Json } from "../../../_shared/supabase/database.types.ts";
 import type {
@@ -105,7 +106,7 @@ export async function mutateAddPlayerToTable(
     toSeatedPlayer({
       row,
       hostUserId: tableRes.value?.hostUserId ?? "",
-      displayName: namesRes.value[params.userId] ?? params.userId,
+      displayNameByUserId: namesRes.value,
       disconnectedUserIds: new Set<string>(),
     }),
   );
@@ -119,17 +120,66 @@ export async function mutateMarkPlayerLeft(
     readonly leftAtIso: string;
   },
 ): Promise<Result<void, BackendError>> {
-  const { error } = await client
+  // Bot seats have no `user_id`; they are addressed by their per-table code.
+  const botCode = botCodeFromUserId(params.userId);
+  const base = client
     .from("table_players")
     .update({ left_at: params.leftAtIso })
     .eq("table_id", params.tableId)
-    .eq("user_id", params.userId)
     .is("left_at", null);
+  const { error } = botCode === null
+    ? await base.eq("user_id", params.userId)
+    : await base.eq("is_bot", true).eq("bot_code", botCode);
 
   if (error) {
     return err(mapPostgresError(error, "Failed to mark player as left"));
   }
   return ok(undefined);
+}
+
+/** Seats a server bot (`user_id = null`, `is_bot = true`, 4-digit code). */
+export async function mutateAddBotToTable(
+  client: SupabaseAdminClient,
+  params: {
+    readonly tableId: string;
+    readonly botCode: string;
+    readonly seatIndex: number;
+  },
+): Promise<Result<SeatedPlayer, BackendError>> {
+  const tableRes = await queryTableById(client, params.tableId);
+  if (!tableRes.ok) {
+    return tableRes;
+  }
+
+  const { data: row, error } = await client
+    .from("table_players")
+    .insert({
+      table_id: params.tableId,
+      user_id: null,
+      is_bot: true,
+      bot_code: params.botCode,
+      seat_index: params.seatIndex,
+      table_losses: 0,
+    })
+    .select("*")
+    .single();
+
+  if (error || !row) {
+    return err(
+      error
+        ? mapPostgresError(error, "Failed to seat bot at table")
+        : { code: "INTERNAL_ERROR", message: "Failed to seat bot." },
+    );
+  }
+
+  return ok(
+    toSeatedPlayer({
+      row,
+      hostUserId: tableRes.value?.hostUserId ?? "",
+      displayNameByUserId: {},
+      disconnectedUserIds: new Set<string>(),
+    }),
+  );
 }
 
 export async function mutateMarkAllActivePlayersLeft(

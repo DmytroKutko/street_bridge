@@ -58,6 +58,7 @@ export function buildPersistedPublicState(
       userId: seat.userId,
       displayName: seat.displayName,
       cardCount: round.hands[seat.seatIndex]?.length ?? 0,
+      isBot: seat.isBot === true,
     })),
   };
 }

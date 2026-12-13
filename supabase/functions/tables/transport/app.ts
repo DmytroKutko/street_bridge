@@ -22,6 +22,7 @@ import { CreateTableUseCase } from "../domain/usecases/create_table_use_case.ts"
 import { GetCurrentSessionUseCase } from "../domain/usecases/get_current_session_use_case.ts";
 import { InvitePlayerUseCase } from "../domain/usecases/invite_player_use_case.ts";
 import { KickPlayerUseCase } from "../domain/usecases/kick_player_use_case.ts";
+import { AddBotUseCase } from "../domain/usecases/add_bot_use_case.ts";
 import { LeaveOrCloseTableUseCase } from "../domain/usecases/leave_or_close_table_use_case.ts";
 import { PlayAgainUseCase } from "../domain/usecases/play_again_use_case.ts";
 import { RespondInviteUseCase } from "../domain/usecases/respond_invite_use_case.ts";
@@ -53,7 +54,7 @@ function serializeGuestProfile(
   };
 }
 
-/** Builds the Hono HTTP router for all 10 `/functions/v1/tables` endpoints. */
+/** Builds the Hono HTTP router for all 11 `/functions/v1/tables` endpoints. */
 export function createTablesApp(
   deps: TablesAppDependencies,
 ): Hono<{ Variables: AuthVariables }> {
@@ -67,6 +68,7 @@ export function createTablesApp(
     deps.broadcaster,
     now,
   );
+  const addBot = new AddBotUseCase(deps.repository, deps.broadcaster, now);
   const startMatch = new StartMatchUseCase({
     repository: deps.repository,
     broadcaster: deps.broadcaster,
@@ -140,6 +142,18 @@ export function createTablesApp(
       tableId: tableIdRes.value,
       callerUserId: c.get("authUser").uid,
       targetUserId: bodyRes.value.target_user_id,
+    });
+    if (!result.ok) return errorJson(result.error);
+    return okJson({ lobby: serializeTableLobby(result.value) });
+  });
+
+  // Host-only: seat a server bot (no body). Bots are removed via `/kick`.
+  app.post("/:tableId/bots", async (c) => {
+    const tableIdRes = parseUuidParam(c.req.param("tableId"), "tableId");
+    if (!tableIdRes.ok) return errorJson(tableIdRes.error);
+    const result = await addBot.execute({
+      tableId: tableIdRes.value,
+      callerUserId: c.get("authUser").uid,
     });
     if (!result.ok) return errorJson(result.error);
     return okJson({ lobby: serializeTableLobby(result.value) });

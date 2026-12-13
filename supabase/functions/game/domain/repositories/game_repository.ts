@@ -21,7 +21,8 @@ export interface CommitMoveInput {
   readonly tableId: string;
   readonly expectedVersion: number;
   readonly moveId: string;
-  readonly actorUserId: string;
+  /** Firebase UID of the human actor; `null` for a server bot move. */
+  readonly actorUserId: string | null;
   readonly actorSeatIndex: number;
   readonly commandType: MatchCommandType;
   readonly commandPayload: Readonly<Record<string, unknown>>;

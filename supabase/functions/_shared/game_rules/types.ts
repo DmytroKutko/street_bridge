@@ -37,8 +37,11 @@ export interface PlayTurnCommand {
 
 export interface PlayerSeat {
   readonly seatIndex: number;
+  /** Firebase UID for humans; synthetic `bot:XXXX` id for server bots. */
   readonly userId: string;
   readonly displayName: string;
+  /** Server-driven bot seat (never disconnects, auto-confirms Continue). */
+  readonly isBot?: boolean;
 }
 
 /** Deterministic PRNG returning a float in `[0, 1)`. */
@@ -116,7 +119,7 @@ export interface TableSessionState {
   readonly tableId: string;
   readonly hostUserId: string;
   readonly status: TableSessionStatus;
-  /** 2 to 4 human players seated in clockwise order (MVP has no bots). */
+  /** 2 to 4 seats in clockwise order: humans plus optional server bots. */
   readonly seats: readonly PlayerSeat[];
   /** Cumulative match losses per seat across the endless table session. */
   readonly tableLosses: Readonly<Record<number, number>>;
@@ -128,6 +131,7 @@ export interface SanitizedSeatSummary {
   readonly userId: string;
   readonly displayName: string;
   readonly cardCount: number;
+  readonly isBot: boolean;
 }
 
 /** Anti-cheat view for a specific seat: own hand + opponents' cardCount only. */

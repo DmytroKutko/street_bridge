@@ -16,6 +16,10 @@ import type {
   TableLobby,
   TableStatus,
 } from "../../../_shared/multiplayer/index.ts";
+import {
+  seatDisplayNameFromRow,
+  seatUserIdFromRow,
+} from "../../../_shared/multiplayer/index.ts";
 import type { Json, Tables } from "../../../_shared/supabase/database.types.ts";
 import type {
   ActiveSeatedPlayer,
@@ -61,12 +65,15 @@ export function mapActiveSeatedPlayers(
   displayNameByUserId: ReadonlyMap<string, string>,
   hostUserId: string,
 ): readonly ActiveSeatedPlayer[] {
+  // Humans only: bot seats live in the session (`PlayerSeat.isBot`) and have
+  // no hand channel, presence or pause lifecycle.
   return [...rows]
+    .filter((row) => !row.is_bot && row.user_id !== null)
     .sort((a, b) => a.seat_index - b.seat_index)
     .map((row) => ({
       seatIndex: row.seat_index,
-      userId: row.user_id,
-      displayName: displayNameByUserId.get(row.user_id) ?? row.user_id,
+      userId: seatUserIdFromRow(row),
+      displayName: seatDisplayNameFromRow(row, displayNameByUserId),
       isHost: row.user_id === hostUserId,
       tableLosses: row.table_losses,
       joinedAt: row.joined_at,
@@ -132,12 +139,13 @@ export function mapTableLobby(params: {
     .sort((a, b) => a.seat_index - b.seat_index)
     .map((row) => ({
       seatIndex: row.seat_index,
-      userId: row.user_id,
-      displayName: displayNameByUserId.get(row.user_id) ?? row.user_id,
+      userId: seatUserIdFromRow(row),
+      displayName: seatDisplayNameFromRow(row, displayNameByUserId),
       isHost: row.user_id === tableRow.host_user_id,
       tableLosses: row.table_losses,
       isConnected: true,
       joinedAt: row.joined_at,
+      isBot: row.is_bot,
     }));
 
   const pendingInvites: TableInvite[] = inviteRows.map((row) => ({

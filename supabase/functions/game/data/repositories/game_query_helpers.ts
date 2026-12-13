@@ -5,7 +5,10 @@ import {
   ok,
   type Result,
 } from "../../../_shared/errors/result.ts";
-import type { TableLobby } from "../../../_shared/multiplayer/index.ts";
+import {
+  humanUserIdsFromRows,
+  type TableLobby,
+} from "../../../_shared/multiplayer/index.ts";
 import type { SupabaseAdminClient } from "../../../_shared/supabase/clients.ts";
 import type {
   AbortMatchAndCloseTableInput,
@@ -73,7 +76,7 @@ export async function loadTableLobby(
   const playerRows = playersRes.data ?? [];
   const inviteRows = invitesRes.data ?? [];
   const userIds = new Set<string>();
-  for (const row of playerRows) userIds.add(row.user_id);
+  for (const id of humanUserIdsFromRows(playerRows)) userIds.add(id);
   for (const row of inviteRows) {
     userIds.add(row.inviter_user_id);
     userIds.add(row.invitee_user_id);

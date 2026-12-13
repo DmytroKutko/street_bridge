@@ -45,6 +45,8 @@ export interface SeatedPlayer {
   readonly tableLosses: number;
   readonly isConnected: boolean;
   readonly joinedAt: string;
+  /** Server bot seat (`userId` = `bot:XXXX`, `displayName` = `Bot_XXXX`). */
+  readonly isBot: boolean;
 }
 
 export interface TableInvite {
@@ -142,6 +144,7 @@ export interface MatchHistoryPlayerSummary {
   readonly tableLossesAfter: number;
   readonly isWinner: boolean;
   readonly isLoser: boolean;
+  readonly isBot: boolean;
 }
 
 export interface MatchHistorySummaryPayload {
@@ -149,5 +152,7 @@ export interface MatchHistorySummaryPayload {
   readonly endReason: MatchEndReason;
   readonly winnerSeatIndex: number | null;
   readonly loserSeatIndices: readonly number[];
+  /** Feeds the generated `match_history.with_bots` column (casual-only marker). */
+  readonly withBots: boolean;
   readonly players: readonly MatchHistoryPlayerSummary[];
 }

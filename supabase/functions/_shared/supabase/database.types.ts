@@ -38,6 +38,7 @@ export type Database = {
           "participant_user_ids": (string)[];
           "summary": NonNullable<Json>;
           "table_id": string;
+          "with_bots": boolean;
         };
         ComputedFields: never;
         Insert: {
@@ -76,7 +77,8 @@ export type Database = {
       "match_moves": {
         Row: {
           "actor_seat_index": number;
-          "actor_user_id": string;
+          "actor_is_bot": boolean;
+          "actor_user_id": string | null;
           "command_payload": NonNullable<Json>;
           "command_type": string;
           "created_at": string;
@@ -88,7 +90,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           "actor_seat_index": number;
-          "actor_user_id": string;
+          "actor_is_bot"?: boolean;
+          "actor_user_id"?: string | null;
           "command_payload": NonNullable<Json>;
           "command_type": string;
           "created_at"?: string;
@@ -99,7 +102,8 @@ export type Database = {
         };
         Update: {
           "actor_seat_index"?: number;
-          "actor_user_id"?: string;
+          "actor_is_bot"?: boolean;
+          "actor_user_id"?: string | null;
           "command_payload"?: NonNullable<Json>;
           "command_type"?: string;
           "created_at"?: string;
@@ -312,32 +316,38 @@ export type Database = {
       };
       "table_players": {
         Row: {
+          "bot_code": string | null;
           "id": string;
           "joined_at": string;
+          "is_bot": boolean;
           "left_at": string | null;
           "seat_index": number;
           "table_id": string;
           "table_losses": number;
-          "user_id": string;
+          "user_id": string | null;
         };
         ComputedFields: never;
         Insert: {
+          "bot_code"?: string | null;
           "id"?: string;
           "joined_at"?: string;
+          "is_bot"?: boolean;
           "left_at"?: string | null;
           "seat_index": number;
           "table_id": string;
           "table_losses"?: number;
-          "user_id": string;
+          "user_id"?: string | null;
         };
         Update: {
+          "bot_code"?: string | null;
           "id"?: string;
           "joined_at"?: string;
+          "is_bot"?: boolean;
           "left_at"?: string | null;
           "seat_index"?: number;
           "table_id"?: string;
           "table_losses"?: number;
-          "user_id"?: string;
+          "user_id"?: string | null;
         };
         Relationships: [
           {
