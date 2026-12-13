@@ -64,7 +64,7 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 * [ ] Changes stay strictly within the requested task scope with no unrelated refactors or leftover debug prints.
 * [ ] `git status --short` confirms no secrets (`.env.dev`, `.env.prod`, `supabase/.env.local`, keys/tokens), temporary logs, or hidden harness directories are staged.
 * [ ] Branch follows `feature/*` or `bug/*` from `develop`, and commit messages follow Conventional Commits.
-* [ ] `pubspec.yaml` version is bumped per `skills/personal/git-workflow.md` §4 (into `develop`: `N` = base `N` + 1; `release/vX.Y.Z` into `main`: patch +1, `N` unchanged), and `./scripts/check-version-bump.sh <base-branch>` passes against a freshly fetched base.
+* [ ] `pubspec.yaml` version is bumped per `skills/personal/git-workflow.md` §4 (into `develop`: `N` = base `N` + 1 and `X.Y.Z` above `main`; `release/vX.Y.Z` into `main`: equal to `develop`, no own commits), and `./scripts/check-version-bump.sh <base-branch>` passes against a freshly fetched base.
 
 ---
 
