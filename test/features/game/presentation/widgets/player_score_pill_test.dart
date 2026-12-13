@@ -1,14 +1,24 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:street_bridge/features/game/presentation/widgets/player_score_pill.dart';
 
+import '../../../../helpers/file_translations_loader.dart';
+
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await EasyLocalization.ensureInitialized();
+  });
+
   testWidgets(
     'PlayerScorePill keeps displayName and long turn badge visible without overflow on narrow Phone width',
     (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
+        localizedTestApp(
+          child: const Scaffold(
             body: SizedBox(
               width: 240,
               child: Align(
@@ -29,6 +39,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(find.text('Guest_2223'), findsOneWidget);

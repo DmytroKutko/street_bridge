@@ -53,6 +53,8 @@ abstract class GameState with _$GameState {
     @Default(0) int pauseRemainingSeconds,
     @Default(false) bool isConfirmingRoundContinue,
     @Default(0) int roundContinueRemainingSeconds,
+
+    /// Translation key of a one-shot snackbar message.
     String? toastMessage,
     GameInputRejection? inputRejection,
     Failure? failure,

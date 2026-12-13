@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:street_bridge/core/localization/failure_message.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
@@ -53,7 +54,7 @@ class GuestLobbyModal extends StatelessWidget {
               if (state.failure != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  state.failure!.message,
+                  failureMessage(state.failure),
                   style: AppTypography.body(
                     fontSize: 12,
                     color: AppColors.statusError,
@@ -99,11 +100,14 @@ class _GuestLobbyHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            'lobby.title'.tr().toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.modalTitle(),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'lobby.title'.tr().toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.modalTitle(),
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
@@ -131,7 +135,7 @@ class _OpenSeatPlaceholder extends StatelessWidget {
           vertical: AppSpacing.sm,
         ),
         child: Text(
-          'Seat $seatNumber — ${'lobby.pending'.tr()}',
+          'lobby.seat_pending'.tr(namedArgs: {'number': '$seatNumber'}),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTypography.body(fontSize: 13, color: AppColors.textMuted),

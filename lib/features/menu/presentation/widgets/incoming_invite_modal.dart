@@ -94,10 +94,14 @@ class _IncomingInviteModalState extends State<IncomingInviteModal> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'invite.title'.tr().toUpperCase(),
-            textAlign: TextAlign.center,
-            style: AppTypography.modalTitle(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'invite.title'.tr().toUpperCase(),
+              textAlign: TextAlign.center,
+              style: AppTypography.modalTitle(),
+              maxLines: 1,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           InviteInviterCard(hostName: hostName),

@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$GameState {
 
- GameStatus get status; MultiplayerPlayerView? get playerView; DraftTurnState get draftTurn; bool get pendingSuitPicker; List<TurnEvent> get latestEvents; int get eventBatchId; RoundEndedEvent? get roundSummary; bool get isNetworkUnstable; bool get isSubmittingMove; int get pauseRemainingSeconds; bool get isConfirmingRoundContinue; int get roundContinueRemainingSeconds; String? get toastMessage; GameInputRejection? get inputRejection; Failure? get failure; String? get abortedReason; List<String> get removedUserIds; String? get nextMatchId; Set<String> get presentUserIds;
+ GameStatus get status; MultiplayerPlayerView? get playerView; DraftTurnState get draftTurn; bool get pendingSuitPicker; List<TurnEvent> get latestEvents; int get eventBatchId; RoundEndedEvent? get roundSummary; bool get isNetworkUnstable; bool get isSubmittingMove; int get pauseRemainingSeconds; bool get isConfirmingRoundContinue; int get roundContinueRemainingSeconds;/// Translation key of a one-shot snackbar message.
+ String? get toastMessage; GameInputRejection? get inputRejection; Failure? get failure; String? get abortedReason; List<String> get removedUserIds; String? get nextMatchId; Set<String> get presentUserIds;
 /// Create a copy of GameState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -272,6 +273,7 @@ class _GameState extends GameState {
 @override@JsonKey() final  int pauseRemainingSeconds;
 @override@JsonKey() final  bool isConfirmingRoundContinue;
 @override@JsonKey() final  int roundContinueRemainingSeconds;
+/// Translation key of a one-shot snackbar message.
 @override final  String? toastMessage;
 @override final  GameInputRejection? inputRejection;
 @override final  Failure? failure;

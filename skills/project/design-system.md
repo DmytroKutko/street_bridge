@@ -66,6 +66,8 @@ Load font families through `google_fonts` (or bundled font assets) and expose th
 * **`Roboto`** (`700`) — procedural playing card ranks (Street Bridge gameplay uses the **36-card deck `6–10`, `J`, `Q`, `K`, `A`** per `docs/game-rules.md`; the procedural renderer supports all standard ranks).
 * **`JetBrains Mono`** (`500`, `700`) — tabular room codes, scores/counters where fixed-width alignment helps, and debug metadata.
 
+All three families ship Cyrillic glyphs, so Ukrainian text renders without fallback fonts; do not introduce a font without Cyrillic coverage for UI text.
+
 ### Type Scale (`Science Gothic`)
 | Token | Size / Weight | Usage |
 | --- | --- | --- |
@@ -83,7 +85,7 @@ Load font families through `google_fonts` (or bundled font assets) and expose th
 * **Icons:** Use MIT-licensed **Tabler SVG icons** tinted `#8AD8F5` via `flutter_svg`. Primary menu buttons (**`Create Table`**, **`Options`** — 2 centered buttons in the Main Menu panel, plus top-right **`Exit`**; no public `Active Tables` browser) use centered text without icons.
 
 ### Invite-Based Lobby, Reconnect & Availability Indicators (MVP Flow)
-* **Main Menu & Options:** Center panel has **2 primary buttons** (`Create Table`, `Options`) plus top-right `Exit`. When recovering from a long network drop with a paused match still alive, a contextual **`Reconnect`** + **`Leave Match`** strip appears on the Main Menu. **Options** contains a single **Sound Effects (SFX)** toggle in MVP (no background music).
+* **Main Menu & Options:** Center panel has **2 primary buttons** (`Create Table`, `Options`) plus top-right `Exit`. When recovering from a long network drop with a paused match still alive, a contextual **`Reconnect`** + **`Leave Match`** strip appears on the Main Menu. **Options** contains the **Sound Effects (SFX)** toggle (no background music) and a **Language** picker (flag + native name; `English` / `Українська`; bottom sheet on Android / iOS, dropdown on Web / desktop). Headings shrink to one line (`FittedBox`) and `PixelButton` labels shrink to fit instead of truncating, so longer translations never wrap mid-word.
 * **Create Table → Invite Modal:** Tapping **`Create Table`** opens the Game Table scene (`Empty Lobby`) with an **Invite Players** modal showing seated players (host can **`Kick`** seated guests), pending invites (host can **`Cancel`**), and progressive **`Add Player`** slots (1st button initially → 2nd appears after 1st invite/seat → 3rd final button after 2nd; up to 3 invited opponents + host = 4 players; host can **Start Game** once `>= 2` players are seated, or **Close Table**).
 * **Player Picker Dropdown:** Tapping **`Add Player`** opens a live player dropdown with a top digit-search field (filtering `Guest_XXXX` players immediately from the first digit typed) and status indicators driven by Realtime Presence + DB active-table status:
   * **`statusOnline` (`#22C55E`, green dot):** Online in menu — selectable to send an invite.
@@ -128,6 +130,6 @@ Playing cards MUST be rendered **100% procedurally** (both in Flutter previews a
 ## 6. Flutter UI vs. Flame Canvas, Loading & Splash
 
 * **Flame Canvas owns:** The interactive **Game Table** scene (`Empty Lobby`, `2/3/4 Players`), draw/discard piles, fanned hand, dealing/playing animations, particle effects, card hitboxes, and the atmospheric **Main Menu** scene backdrop/effects (always rendered in the dark Midnight Club palette).
-* **Flutter UI owns:** Splash, Lobby & Invite modals, Paused Match overlay, Match Finished summary, Match History, Options (SFX toggle), top/bottom HUD & menu overlays, accessibility-critical controls, and standalone non-Flame reading/utility screens (e.g., future Player Guide / Rules manual supporting `AppThemeMode`).
+* **Flutter UI owns:** Splash, Lobby & Invite modals, Paused Match overlay, Match Finished summary, Match History, Options (SFX toggle, Language selector), top/bottom HUD & menu overlays, accessibility-critical controls, and standalone non-Flame reading/utility screens (e.g., future Player Guide / Rules manual supporting `AppThemeMode`).
 * **Loading states (`Skeletonizer`):** Wrap real layout widgets in `Skeletonizer` (tuned to Midnight Navy shimmer tones `#12283C` → `#1B3A54`) instead of building duplicate skeleton screens.
 * **Splash:** Keep `flutter_native_splash` aligned with `#0C1421` (`bgIcon`) and `app_icon_1024.png`, transitioning smoothly into the Midnight Club main menu without white flash frames.

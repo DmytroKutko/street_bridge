@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/localization/failure_message.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
@@ -91,9 +92,7 @@ class MatchHistoryErrorWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final message = failure?.message.isNotEmpty == true
-        ? failure!.message
-        : 'common.errors.generic'.tr();
+    final message = failureMessage(failure);
 
     return Center(
       child: Padding(

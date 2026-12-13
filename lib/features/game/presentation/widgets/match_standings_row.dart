@@ -87,7 +87,10 @@ class MatchStandingsRow extends StatelessWidget {
           ),
         ),
         if (isHostSeat)
-          const _StatusChip(label: 'HOST', color: AppColors.accentNeonCyan),
+          _StatusChip(
+            label: 'lobby.host_badge'.tr(),
+            color: AppColors.accentNeonCyan,
+          ),
         if (isLoser)
           _StatusChip(
             label: 'match_end.loser'.tr(),
@@ -95,7 +98,7 @@ class MatchStandingsRow extends StatelessWidget {
           ),
         const SizedBox(width: AppSpacing.xs),
         Text(
-          '$score pts',
+          'history.points_short'.tr(namedArgs: {'score': '$score'}),
           style: AppTypography.mono(
             fontSize: 13,
             color: isLoser

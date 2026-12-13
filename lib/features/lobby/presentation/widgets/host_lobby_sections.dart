@@ -27,13 +27,17 @@ class HostLobbyHeader extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'lobby.title'.tr().toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.modalTitle(),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'lobby.title'.tr().toUpperCase(),
+                  maxLines: 1,
+                  style: AppTypography.modalTitle(),
+                ),
               ),
             ),
+            const SizedBox(width: AppSpacing.xs),
             LobbyRoleBadge(
               label: 'lobby.host_badge'.tr(),
               borderColor: AppColors.accentNeonCyan,

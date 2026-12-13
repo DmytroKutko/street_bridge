@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/localization/failure_message.dart';
 import 'package:street_bridge/features/auth/domain/entities/auth_failure_codes.dart';
 
 /// Localized, user-facing text for account-flow failures.
@@ -18,7 +19,7 @@ String authFailureMessage(Failure failure) {
       'account.errors.different_credential'.tr(),
     AuthFailureCodes.nicknameTaken => 'account.errors.nickname_taken'.tr(),
     AuthFailureCodes.nicknameInvalid => 'account.errors.nickname_invalid'.tr(),
-    _ => 'common.errors.generic'.tr(),
+    _ => failureMessage(failure),
   };
 }
 

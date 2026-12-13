@@ -190,6 +190,8 @@ import 'package:street_bridge/features/settings/data/repositories/settings_repos
     as _i407;
 import 'package:street_bridge/features/settings/domain/repositories/settings_repository.dart'
     as _i261;
+import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart'
+    as _i876;
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart'
     as _i705;
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart'
@@ -264,6 +266,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i698.ReactivePreferences>(),
         gh<_i207.Talker>(),
       ),
+    );
+    gh.lazySingleton<_i876.SetAppLanguageUseCase>(
+      () => _i876.SetAppLanguageUseCaseImpl(gh<_i261.SettingsRepository>()),
     );
     gh.lazySingleton<_i458.ComputeDraftTurnUseCase>(
       () => const _i458.ComputeDraftTurnUseCaseImpl(),
@@ -386,6 +391,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i559.WatchGameRealtimeUseCase>(
       () => _i559.WatchGameRealtimeUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.factory<_i192.SettingsBloc>(
+      () => _i192.SettingsBloc(
+        gh<_i631.WatchSettingsUseCase>(),
+        gh<_i705.SetSfxEnabledUseCase>(),
+        gh<_i876.SetAppLanguageUseCase>(),
+      ),
+    );
     gh.lazySingleton<_i91.WatchTablePresenceUseCase>(
       () => _i91.WatchTablePresenceUseCaseImpl(gh<_i955.GameRepository>()),
     );
@@ -500,12 +512,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i219.CancelInviteUseCase>(
       () => _i219.CancelInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
-    );
-    gh.factory<_i192.SettingsBloc>(
-      () => _i192.SettingsBloc(
-        gh<_i631.WatchSettingsUseCase>(),
-        gh<_i705.SetSfxEnabledUseCase>(),
-      ),
     );
     gh.factory<_i208.HistoryBloc>(
       () => _i208.HistoryBloc(gh<_i589.GetMatchHistoryUseCase>()),

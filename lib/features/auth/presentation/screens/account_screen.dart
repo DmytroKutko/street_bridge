@@ -27,9 +27,7 @@ class AccountScreen extends StatelessWidget {
   static String? _completionToast(AccountState state) {
     final lines = <String>[
       if (state.importedMatches > 0)
-        'account.toasts.imported'.tr(
-          namedArgs: {'count': '${state.importedMatches}'},
-        ),
+        'account.toasts.imported'.plural(state.importedMatches, name: 'count'),
       if (state.failure != null) 'account.errors.import_failed'.tr(),
       if (state.verificationEmailSent) 'account.toasts.verification_sent'.tr(),
     ];
@@ -157,10 +155,14 @@ class _AccountHeader extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
-          child: Text(
-            'account.title'.tr().toUpperCase(),
-            style: AppTypography.gameDisplay(),
-            overflow: TextOverflow.ellipsis,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'account.title'.tr().toUpperCase(),
+              style: AppTypography.gameDisplay(),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
           ),
         ),
       ],

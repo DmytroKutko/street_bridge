@@ -9,6 +9,7 @@ import 'package:street_bridge/app.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/settings/domain/entities/app_settings.dart';
+import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.dart';
@@ -16,6 +17,8 @@ import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.
 class _MockWatchSettingsUseCase extends Mock implements WatchSettingsUseCase;
 
 class _MockSetSfxEnabledUseCase extends Mock implements SetSfxEnabledUseCase;
+
+class _MockSetAppLanguageUseCase extends Mock implements SetAppLanguageUseCase;
 
 void main() {
   setUpAll(() async {
@@ -36,7 +39,11 @@ void main() {
           .thenAnswer((_) => Stream.value(const Right(AppSettings())));
       when(() => setSfx(any())).thenAnswer((_) async => const Right(unit));
 
-      final settingsBloc = SettingsBloc(watchSettings, setSfx);
+      final settingsBloc = SettingsBloc(
+        watchSettings,
+        setSfx,
+        _MockSetAppLanguageUseCase(),
+      );
       final router = GoRouter(
         routes: [
           GoRoute(

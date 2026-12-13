@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:meta/meta.dart';
 import 'package:street_bridge/core/audio/audio_service.dart';
+import 'package:street_bridge/core/error/failure_message_key.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/network/connectivity_service.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';

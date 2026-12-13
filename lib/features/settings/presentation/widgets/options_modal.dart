@@ -15,10 +15,11 @@ import 'package:street_bridge/features/settings/presentation/bloc/settings_event
 import 'package:street_bridge/features/settings/presentation/bloc/settings_state.dart';
 import 'package:street_bridge/features/settings/presentation/widgets/logout_confirm_dialog.dart';
 import 'package:street_bridge/features/settings/presentation/widgets/options_account_section.dart';
+import 'package:street_bridge/features/settings/presentation/widgets/options_language_row.dart';
 import 'package:street_bridge/features/settings/presentation/widgets/pixel_sfx_switch_widget.dart';
 
-/// Midnight Club Options modal: Sound Effects toggle, the Account section and
-/// the read-only app version line.
+/// Midnight Club Options modal: Sound Effects toggle, language selector, the
+/// Account section and the read-only app version line.
 class OptionsModal extends StatelessWidget {
   const OptionsModal({
     required this.onClose,
@@ -68,10 +69,15 @@ class _OptionsPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'options.title'.tr().toUpperCase(),
-            textAlign: TextAlign.center,
-            style: AppTypography.gameDisplay(),
+          // Single long words ("НАЛАШТУВАННЯ") must shrink, not break mid-word.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'options.title'.tr().toUpperCase(),
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: AppTypography.gameDisplay(),
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           BlocSelector<SettingsBloc, SettingsState, bool>(
@@ -85,6 +91,8 @@ class _OptionsPanel extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: AppSpacing.md),
+          const OptionsLanguageRow(),
           const SizedBox(height: AppSpacing.md),
           const OptionsAccountSection(),
           const SizedBox(height: AppSpacing.md),

@@ -14,11 +14,13 @@ import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/config/firebase_config.dart';
 import 'package:street_bridge/core/di/injection.dart';
 import 'package:street_bridge/core/lifecycle/app_lifecycle_service.dart';
+import 'package:street_bridge/core/localization/app_locales.dart';
 import 'package:street_bridge/core/logging/app_logger.dart';
 import 'package:street_bridge/core/logging/frame_timing_monitor.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/realtime_lifecycle_binder.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
+import 'package:street_bridge/core/storage/preference_keys.dart';
 import 'package:street_bridge/core/storage/reactive_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -90,9 +92,17 @@ Future<void> bootstrap(AppFlavor flavor) async {
 
   runApp(
     EasyLocalization(
-      supportedLocales: const [Locale('en')],
-      path: 'assets/translations',
-      fallbackLocale: const Locale('en'),
+      supportedLocales: AppLocales.supported,
+      path: AppLocales.translationsPath,
+      fallbackLocale: AppLocales.fallback,
+      // The language choice lives in ReactivePreferences (Options), so the
+      // first frame already uses it and easy_localization keeps no copy.
+      startLocale: AppLocales.forcedLocale(
+        preferences.get(PreferenceKeys.appLanguage),
+      ),
+      saveLocale: false,
+      // Use CLDR plural categories (uk needs one/few/many), not the 0/1/2 rule.
+      ignorePluralRules: false,
       child: StreetBridgeApp(config: config),
     ),
   );

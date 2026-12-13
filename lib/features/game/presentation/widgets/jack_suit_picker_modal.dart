@@ -36,7 +36,7 @@ class JackSuitPickerModal extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Select the active suit for the next player',
+            'game.choose_suit_body'.tr(),
             style: AppTypography.body(fontSize: 13.5),
             textAlign: TextAlign.center,
           ),
@@ -102,7 +102,7 @@ class _JackTagPill extends StatelessWidget {
           vertical: 4,
         ),
         child: Text(
-          'JACK PLAYED',
+          'game.jack_played'.tr().toUpperCase(),
           style: AppTypography.mono(
             fontSize: 11,
             color: AppColors.accentNeonCyan,
