@@ -20,7 +20,7 @@ abstract class MenuState with _$MenuState {
     @Default(false) bool isRegistered,
     @Default(MenuConnectionStatus.reconnecting)
     MenuConnectionStatus connectionStatus,
-    @Default('v1.0.0') String appVersion,
+    @Default('') String appVersion,
     TableLobby? activeTable,
     ActiveMatchSummary? activeMatch,
     TableInvite? incomingInvite,

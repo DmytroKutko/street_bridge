@@ -38,7 +38,7 @@ void main() {
       realtimeService,
       edgeClient,
       talker,
-      () async => '1.2.3',
+      () async => (version: '1.2.3', buildNumber: '15'),
     );
   });
 
@@ -209,8 +209,8 @@ void main() {
   });
 
   group('MenuRepositoryImpl.getAppVersion', () {
-    test('should prefix loaded semantic version with v', () async {
-      expect(await repository.getAppVersion(), 'v1.2.3');
+    test('should format loaded version with build number', () async {
+      expect(await repository.getAppVersion(), 'v1.2.3 (15)');
     });
 
     test('should return v1.0.0 fallback when PackageInfo throws', () async {
@@ -219,10 +219,40 @@ void main() {
         realtimeService,
         edgeClient,
         talker,
-        () => Future<String>.error(StateError('no plugin')),
+        () => Future<AppVersionInfo>.error(StateError('no plugin')),
       );
 
       expect(await failingRepo.getAppVersion(), 'v1.0.0');
+    });
+
+    test('should return v1.0.0 fallback when version is empty', () async {
+      final emptyRepo = MenuRepositoryImpl.withVersionLoader(
+        connectivityService,
+        realtimeService,
+        edgeClient,
+        talker,
+        () async => (version: ' ', buildNumber: '7'),
+      );
+
+      expect(await emptyRepo.getAppVersion(), 'v1.0.0');
+    });
+  });
+
+  group('formatAppVersionLabel', () {
+    test('should prefix v and append build number', () {
+      expect(formatAppVersionLabel('1.0.1', '15'), 'v1.0.1 (15)');
+    });
+
+    test('should keep an existing v prefix', () {
+      expect(formatAppVersionLabel('v2.0.0', '3'), 'v2.0.0 (3)');
+    });
+
+    test('should omit empty build number', () {
+      expect(formatAppVersionLabel(' 1.0.0 ', ''), 'v1.0.0');
+    });
+
+    test('should return null for an empty version', () {
+      expect(formatAppVersionLabel('', '9'), isNull);
     });
   });
 }

@@ -17,11 +17,19 @@ import 'package:street_bridge/features/settings/presentation/widgets/logout_conf
 import 'package:street_bridge/features/settings/presentation/widgets/options_account_section.dart';
 import 'package:street_bridge/features/settings/presentation/widgets/pixel_sfx_switch_widget.dart';
 
-/// Midnight Club Options modal: Sound Effects toggle and the Account section.
+/// Midnight Club Options modal: Sound Effects toggle, the Account section and
+/// the read-only app version line.
 class OptionsModal extends StatelessWidget {
-  const OptionsModal({required this.onClose, super.key});
+  const OptionsModal({
+    required this.onClose,
+    required this.appVersion,
+    super.key,
+  });
 
   final VoidCallback onClose;
+
+  /// Version label already resolved by the host screen (e.g. `v1.0.1 (15)`).
+  final String appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +42,7 @@ class OptionsModal extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _OptionsPanel(onClose: onClose),
+          _OptionsPanel(onClose: onClose, appVersion: appVersion),
           BlocSelector<AccountSettingsBloc, AccountSettingsState, bool>(
             selector: (state) => state.isLogoutConfirmOpen,
             builder: (context, isOpen) =>
@@ -47,9 +55,10 @@ class OptionsModal extends StatelessWidget {
 }
 
 class _OptionsPanel extends StatelessWidget {
-  const _OptionsPanel({required this.onClose});
+  const _OptionsPanel({required this.onClose, required this.appVersion});
 
   final VoidCallback onClose;
+  final String appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +87,9 @@ class _OptionsPanel extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           const OptionsAccountSection(),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
+          _AppVersionLine(appVersion: appVersion),
+          const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: 220,
             child: PixelButton(
@@ -128,6 +139,28 @@ class _SoundEffectsRow extends StatelessWidget {
             PixelSfxSwitchWidget(enabled: sfxEnabled, onToggle: onToggle),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AppVersionLine extends StatelessWidget {
+  const _AppVersionLine({required this.appVersion});
+
+  final String appVersion;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = 'options.version'.tr(namedArgs: {'version': appVersion});
+    return Semantics(
+      identifier: 'options_app_version',
+      label: label,
+      excludeSemantics: true,
+      child: Text(
+        label,
+        key: const ValueKey<String>('options_app_version'),
+        textAlign: TextAlign.center,
+        style: AppTypography.gameStatus(fontSize: 13),
       ),
     );
   }

@@ -19,13 +19,15 @@ class MenuOverlays extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        BlocSelector<MenuBloc, MenuState, bool>(
-          selector: (state) => state.isOptionsOpen,
-          builder: (context, isOpen) {
-            if (!isOpen) {
+        BlocSelector<MenuBloc, MenuState, ({bool isOpen, String appVersion})>(
+          selector: (state) =>
+              (isOpen: state.isOptionsOpen, appVersion: state.appVersion),
+          builder: (context, slice) {
+            if (!slice.isOpen) {
               return const SizedBox.shrink();
             }
             return OptionsModal(
+              appVersion: slice.appVersion,
               onClose: () => context.read<MenuBloc>().add(
                 const OptionsModalToggled(isOpen: false),
               ),

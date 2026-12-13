@@ -10,7 +10,7 @@ import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_state.dart';
 
 /// Bottom Main Menu status footer showing live connection state on the left
-/// and semantic app version on the right.
+/// and the app version with build number (`v1.0.1 (15)`) on the right.
 class MenuBottomStatusBar extends StatelessWidget {
   const MenuBottomStatusBar({required this.formFactor, super.key});
 
@@ -41,9 +41,15 @@ class MenuBottomStatusBar extends StatelessWidget {
           BlocSelector<MenuBloc, MenuState, String>(
             selector: (state) => state.appVersion,
             builder: (context, appVersion) {
-              return Text(
-                appVersion,
-                style: AppTypography.gameStatus(fontSize: fontSize),
+              return Semantics(
+                identifier: 'menu_app_version',
+                label: appVersion,
+                excludeSemantics: true,
+                child: Text(
+                  appVersion,
+                  key: const ValueKey<String>('menu_app_version'),
+                  style: AppTypography.gameStatus(fontSize: fontSize),
+                ),
               );
             },
           ),

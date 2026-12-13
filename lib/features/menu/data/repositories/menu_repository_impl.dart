@@ -16,6 +16,22 @@ import 'package:street_bridge/features/menu/domain/entities/menu_realtime_event.
 import 'package:street_bridge/features/menu/domain/repositories/menu_repository.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+/// Raw `pubspec.yaml` version parts reported by `package_info_plus`.
+typedef AppVersionInfo = ({String version, String buildNumber});
+
+/// Formats the user-facing version label `v<semver> (<build>)`, e.g.
+/// `v1.0.1 (15)`, or `null` when the semantic version is unavailable.
+@visibleForTesting
+String? formatAppVersionLabel(String version, String buildNumber) {
+  final semver = version.trim();
+  if (semver.isEmpty) {
+    return null;
+  }
+  final prefixed = semver.startsWith('v') ? semver : 'v$semver';
+  final build = buildNumber.trim();
+  return build.isEmpty ? prefixed : '$prefixed ($build)';
+}
+
 /// Parses raw `user:<uid>` Realtime Broadcast messages into typed [MenuRealtimeEvent]s.
 @visibleForTesting
 MenuRealtimeEvent? parseMenuUserEvent(RealtimeEventMessage message) {
@@ -82,15 +98,11 @@ final class MenuRepositoryImpl implements MenuRepository {
   final RealtimeConnectionService _realtimeService;
   final SupabaseEdgeClient _edgeClient;
   final Talker _talker;
-  final Future<String> Function() _versionLoader;
+  final Future<AppVersionInfo> Function() _versionLoader;
 
-  static Future<String> _defaultVersionLoader() async {
+  static Future<AppVersionInfo> _defaultVersionLoader() async {
     final info = await PackageInfo.fromPlatform();
-    final version = info.version.trim();
-    if (version.isEmpty) {
-      return _fallbackVersion;
-    }
-    return version.startsWith('v') ? version : 'v$version';
+    return (version: info.version, buildNumber: info.buildNumber);
   }
 
   @override
@@ -203,11 +215,9 @@ final class MenuRepositoryImpl implements MenuRepository {
   @override
   Future<String> getAppVersion() async {
     try {
-      final resolved = (await _versionLoader()).trim();
-      if (resolved.isEmpty) {
-        return _fallbackVersion;
-      }
-      return resolved.startsWith('v') ? resolved : 'v$resolved';
+      final info = await _versionLoader();
+      return formatAppVersionLabel(info.version, info.buildNumber) ??
+          _fallbackVersion;
     } on Object catch (error) {
       _talker.debug('[MenuRepository] PackageInfo fallback used: $error');
       return _fallbackVersion;

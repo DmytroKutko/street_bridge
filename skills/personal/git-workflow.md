@@ -25,7 +25,8 @@ This skill defines the branching model, commit conventions, Pull Request flow, a
    * After opening or pushing to a PR, watch GitHub Actions checks (`gh pr checks <pr> --watch --interval 5`) until completion; report green checks, or inspect failed logs (`gh run view <run_id> --log-failed`), explain the exact error, and ask the user whether to apply the fix.
    * Keep PR descriptions concise and focused strictly on the concrete changes and technical verifications for that branch (do not add boilerplate workflow or language checklists).
 4. **Preserve stage branches:** Do **not** delete stage branches (`feature/01-*`, `feature/02-*`, etc.) after merging the Pull Request so milestone history stays visible in the repository.
-5. **Milestone releases to `main`:** Merge `develop` → `main` via Pull Request only when reaching a verified milestone release (e.g., `v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`, `v1.0.0`).
+5. **Version bump in every PR:** Every PR bumps `pubspec.yaml` `version` per §4 (Versioning) as part of the PR itself; the `Version Bump` CI check fails otherwise.
+6. **Releases to `main`:** Merge `develop` → `main` only through the release flow in §5. Every push to `main` deploys the web build to GitHub Pages (`.github/workflows/deploy-web.yml`).
 
 ## 3. Conventional Commits
 
@@ -44,15 +45,34 @@ Examples:
 * `docs: add AGENTS.md and base skills scaffold`
 * `feat: add nickname entry screen and local persistence`
 
-## 4. Release Tags
+## 4. Versioning (`pubspec.yaml` `version: X.Y.Z+N`)
 
-Use annotated tags on `main` for milestone checkpoints:
+| PR target | Required change | Example |
+| --- | --- | --- |
+| Any PR into `develop` (`feature/*`, `bug/*`, release prep) | Build number `N` **+1** over `develop`; `X.Y.Z` unchanged (only the release-prep PR also bumps the patch) | `1.0.0+7 → 1.0.0+8` |
+| Release PR `develop → main` | `X.Y.Z` strictly greater than `main` (patch `Z` **+1** per release) and `N` strictly greater than `main` | `main 1.0.0+1`, PR `1.0.1+9` |
 
-```bash
-git tag -a v0.1-design -m "v0.1-design: Penpot design system and MVP screens"
-git push origin v0.1-design
-```
+* `N` is the store build number: it **never resets** and only ever increases (patch/minor/major bumps keep counting from the previous `N`).
+* The version bump is an ordinary change inside the PR (e.g. a commit `chore: bump version to 1.0.0+8`). No bot commits, no direct commits to `develop`/`main`.
+* Before opening (and again before merging) a PR, read the target's current version: `git fetch origin develop && git show origin/develop:pubspec.yaml | grep '^version:'`, then set `N = base N + 1`.
+* **Parallel PR collision:** if another PR merged first with the same `N`, rebase onto `origin/develop`, resolve the `pubspec.yaml` conflict by taking the new base version and bumping `N` again, re-run the gate, and push with `--force-with-lease`.
+* CI enforces the rule: job `Version Bump` in `.github/workflows/ci.yml` runs `./scripts/check-version-bump.sh <base-branch>` (run it locally the same way after `git fetch origin <base-branch>`).
+* The app shows the version as `v<X.Y.Z> (<N>)` (Main Menu footer `menu_app_version`, Options `options_app_version`).
 
-## 5. Pre-Push Safety Check
+## 5. Release Flow (`develop → main`)
+
+1. **Release prep PR into `develop`:** branch `feature/release-vX.Y.(Z+1)` from fresh `develop`, change only `pubspec.yaml` to `X.Y.(Z+1)+(N+1)` (commit `chore: bump version to X.Y.(Z+1)+(N+1)`), open a PR into `develop` (`--assignee @me`), wait for green CI and the owner's merge.
+2. **Release PR `develop → main`:** `gh pr create --base main --head develop --title "release: vX.Y.(Z+1)" --assignee @me`, body = concise changelog of the PRs merged since the previous release (`git log --oneline --merges <prev-tag>..origin/develop`). Watch CI (`Version Bump` checks `X.Y.Z` and `N` against `main`) and leave it for the owner to merge with a **merge commit** (not squash) so `develop` and `main` share history.
+3. **Verify deployment:** after the merge, watch `Deploy Web (GitHub Pages)` (`gh run list --workflow deploy-web.yml --branch main --limit 1`, then `gh run watch <id>`) and open `https://dmytrokutko.github.io/street_bridge/` (smoke case `SMK-22`).
+4. **Tag (ask the owner first):** annotated tag on the merged `main` commit, then push it:
+   ```bash
+   git fetch origin main
+   git tag -a vX.Y.Z origin/main -m "vX.Y.Z: <one-line summary>"
+   git push origin vX.Y.Z
+   ```
+
+Historical milestone tags (`v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`) stay as they are; from `v1.0.1` on, tags follow `vX.Y.Z`.
+
+## 6. Pre-Push Safety Check
 
 Before committing or pushing, always verify `git status --short` to ensure no secrets (`.env*`, credentials, API keys) or unintended local files are staged.

@@ -18,6 +18,7 @@ This file is the single source of truth for all AI coding agents working on the 
 2. **Git Workflow (`main` + `develop` + `feature/*` / `bug/*`):**
    * Never commit directly to `main` or `develop`.
    * Create working branches from `develop` using `feature/*` or `bug/*` prefixes and merge via GitHub Pull Request into `develop`.
+   * Every PR bumps the `pubspec.yaml` version (`X.Y.Z+N`): `+N` by 1 into `develop`; patch `Z` by 1 on each `develop → main` release, which deploys the web build to GitHub Pages. CI enforces it.
    * Read [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) before performing Git operations.
 3. **Stay Strictly in Scope:**
    * Implement only the requested stage or task. Do not jump ahead into unrequested features, architecture layers, or UI code.
@@ -49,6 +50,6 @@ Read the relevant skill file **before** starting work in that area:
 | Subagent worker roles (`worker-coder`, `worker-lite`, `worker-docs`), solo vs. delegation, cost/parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |
 | Target selection (Phone/Tablet AVD, Chrome, Linux), `--profile` launch, `logcat` & `dumpsys gfxinfo` | [`skills/personal/my-emulator.md`](skills/personal/my-emulator.md) |
 | Root-cause debugging & runtime triage protocol | [`skills/personal/debugging.md`](skills/personal/debugging.md) |
-| Git branching, Conventional Commits, PRs, tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
+| Git branching, Conventional Commits, PRs, version bumps (`X.Y.Z+N`), release flow & tags | [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) |
 | Pre-commit and Pull Request self-review checklist | [`skills/personal/code-review.md`](skills/personal/code-review.md) |
 | Penpot MCP server connection & canvas automation | [`skills/personal/penpot-mcp.md`](skills/personal/penpot-mcp.md) |

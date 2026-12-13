@@ -86,7 +86,7 @@ This document is the authoritative functional and architectural specification fo
     * **`Leave Match`** secondary button — calls `POST /tables/:tableId/leave` so the player can abandon the table directly from Main Menu and immediately return to `online` status (and unblock remaining players).
 * **Bottom Status Bar:**
   * **Bottom-Left:** Connection dot + label (`Online` 🟢 `#22C55E`, `Reconnecting...` 🟡 `#F59E0B`, `Offline` ⚫ `#64748B`).
-  * **Bottom-Right:** Semantic app version from `package_info_plus` (e.g., `v0.2.0`).
+  * **Bottom-Right:** Full app version + build number from `package_info_plus`, formatted `v<semver> (<build>)` (e.g., `v1.0.1 (15)`; fallback `v1.0.0` if unavailable). Identifier `menu_app_version`.
 
 ### 2.4 Options Modal (Flutter Overlay)
 * Dark scrim (`rgba(6, 11, 22, 0.72)`) + pixel-notched Midnight Navy dialog (`#0E1D31`).
@@ -94,6 +94,7 @@ This document is the authoritative functional and architectural specification fo
 * **Account section (Stage 10.0):**
   * **Guest:** **`Sign in / Register`** button → `/account`.
   * **Registered:** nickname + email (`Email not verified · Resend` while unverified), **biometric switch** (only on supported devices, Android/iOS), **`Log out`** (confirmation dialog) → new anonymous `Guest_XXXX`.
+* **Version line:** subtle, read-only line `Version v1.0.1 (15)` below the Account section and above `Close` (identifier `options_app_version`). The version string is passed in from the Main Menu's already-loaded value (no extra plugin call).
 * **`Close`** button to dismiss.
 
 ### 2.4.1 Account Dialogs
@@ -309,8 +310,10 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_reconnect_button` | Contextual `Reconnect` button (long disconnect) |
 | Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |
 | Main Menu | `menu_online_status` | Bottom-left connection status label |
+| Main Menu | `menu_app_version` | Bottom-right app version label (`v1.0.1 (15)`) |
 | Options Modal | `options_sfx_toggle` | Single `Sound Effects` switch |
 | Options Modal | `options_close_button` | Dismiss Options modal |
+| Options Modal | `options_app_version` | Read-only app version line (`Version v1.0.1 (15)`) |
 | Options Modal | `options_account_sign_in_button` | Guest `Sign in / Register` button |
 | Options Modal | `options_resend_verification_button` | `Resend` verification email |
 | Options Modal | `options_biometric_switch` | Biometric unlock switch (Android/iOS only) |

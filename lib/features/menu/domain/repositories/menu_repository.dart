@@ -16,6 +16,7 @@ abstract interface class MenuRepository {
   /// to `'in_table'`, and returns the resumed match's `tableId`.
   Future<Either<Failure, String>> resumePausedMatch(String matchId);
 
-  /// Reads the semantic app version (e.g., `v1.0.0`) with a safe fallback.
+  /// Reads the app version label with build number (e.g., `v1.0.1 (15)`),
+  /// falling back to `v1.0.0` when platform info is unavailable.
   Future<String> getAppVersion();
 }
