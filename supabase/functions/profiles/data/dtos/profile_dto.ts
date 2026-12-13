@@ -1,12 +1,30 @@
 import type { Tables } from "../../../_shared/supabase/database.types.ts";
 import type {
+  AccountType,
+  GuestMergeResult,
   GuestProfile,
   MatchHistoryEntry,
+  NicknameAvailability,
   PlayerSearchItem,
 } from "../../domain/entities/profile.ts";
 
 /** Full `public.profiles` Postgres row shape. */
 export type ProfileRow = Tables<"profiles">;
+
+/** Column projection mapped into the `GuestProfile` entity. */
+export const PROFILE_ENTITY_COLUMNS =
+  "user_id, guest_code, display_name, account_type, merged_into_user_id, created_at";
+
+/** Projected `public.profiles` row selected with `PROFILE_ENTITY_COLUMNS`. */
+export type ProfileEntityRow = Pick<
+  ProfileRow,
+  | "user_id"
+  | "guest_code"
+  | "display_name"
+  | "account_type"
+  | "merged_into_user_id"
+  | "created_at"
+>;
 
 /** Projected `public.profiles` columns used by player search. */
 export type ProfileSearchRow = Pick<
@@ -20,12 +38,27 @@ export type MatchHistoryRow = Pick<
   "id" | "table_id" | "match_id" | "summary" | "finished_at"
 >;
 
-/** Wire snake_case representation of `GuestProfile`. */
+/** Wire snake_case representation of `GuestProfile` (merge bookkeeping stays server-side). */
 export interface GuestProfileWireDto {
   readonly user_id: string;
   readonly guest_code: string;
   readonly display_name: string;
+  readonly account_type: AccountType;
   readonly created_at: string;
+}
+
+/** Wire body of `GET /profiles/nickname-available`. */
+export interface NicknameAvailabilityWireDto {
+  readonly display_name: string;
+  readonly available: boolean;
+  readonly reason: "invalid" | "taken" | null;
+}
+
+/** Wire body of `POST /profiles/merge-guest`. */
+export interface GuestMergeResultWireDto {
+  readonly merged: boolean;
+  readonly already_merged: boolean;
+  readonly moved_matches: number;
 }
 
 /** Wire snake_case representation of `PlayerSearchItem`. */
@@ -46,11 +79,14 @@ export interface MatchHistoryEntryWireDto {
 }
 
 /** Maps a `public.profiles` row to the pure `GuestProfile` domain entity. */
-export function mapProfileRowToEntity(row: ProfileRow): GuestProfile {
+export function mapProfileRowToEntity(row: ProfileEntityRow): GuestProfile {
   return {
     userId: row.user_id,
     guestCode: row.guest_code,
     displayName: row.display_name,
+    // The `profiles_account_type_check` constraint allows only these two values.
+    accountType: row.account_type === "registered" ? "registered" : "guest",
+    mergedIntoUserId: row.merged_into_user_id,
     createdAt: row.created_at,
   };
 }
@@ -76,7 +112,30 @@ export function serializeGuestProfile(
     user_id: profile.userId,
     guest_code: profile.guestCode,
     display_name: profile.displayName,
+    account_type: profile.accountType,
     created_at: profile.createdAt,
+  };
+}
+
+/** Serializes `NicknameAvailability` into the HTTP wire snake_case contract. */
+export function serializeNicknameAvailability(
+  availability: NicknameAvailability,
+): NicknameAvailabilityWireDto {
+  return {
+    display_name: availability.displayName,
+    available: availability.available,
+    reason: availability.reason,
+  };
+}
+
+/** Serializes `GuestMergeResult` into the HTTP wire snake_case contract. */
+export function serializeGuestMergeResult(
+  result: GuestMergeResult,
+): GuestMergeResultWireDto {
+  return {
+    merged: result.merged,
+    already_merged: result.alreadyMerged,
+    moved_matches: result.movedMatches,
   };
 }
 

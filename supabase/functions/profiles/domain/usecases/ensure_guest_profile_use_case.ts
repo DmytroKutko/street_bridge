@@ -22,9 +22,18 @@ export function defaultGuestCodeGenerator(): string {
   return value.toString().padStart(4, "0");
 }
 
+/** Verified caller identity relevant to profile provisioning. */
+export interface EnsureProfileCaller {
+  readonly userId: string;
+  /** `true` only for Firebase `sign_in_provider == "anonymous"` tokens. */
+  readonly isAnonymous: boolean;
+}
+
 /**
- * Ensures the authenticated Firebase UID has a unique `Guest_XXXX` profile.
- * Returns `created: false` when already provisioned, or retries up to 15 times on code collisions.
+ * Ensures the authenticated Firebase UID has a profile.
+ * Anonymous callers get a unique `Guest_XXXX` profile (retrying up to 15 times
+ * on code collisions). Registered callers only ever read their existing row:
+ * a missing row yields `REGISTRATION_REQUIRED`, never an auto-created guest.
  */
 export class EnsureGuestProfileUseCase {
   constructor(
@@ -35,8 +44,9 @@ export class EnsureGuestProfileUseCase {
   ) {}
 
   async execute(
-    userId: string,
+    caller: EnsureProfileCaller,
   ): Promise<Result<EnsureProfileResult, BackendError>> {
+    const { userId } = caller;
     if (userId.trim().length === 0) {
       return err(backendError("VALIDATION_ERROR", "User ID is required."));
     }
@@ -51,6 +61,15 @@ export class EnsureGuestProfileUseCase {
         profile: existingResult.value,
         created: false,
       });
+    }
+
+    if (!caller.isAnonymous) {
+      return err(
+        backendError(
+          "REGISTRATION_REQUIRED",
+          "Registered accounts must choose a nickname via /register.",
+        ),
+      );
     }
 
     for (let attempt = 0; attempt < this.maxAttempts; attempt += 1) {

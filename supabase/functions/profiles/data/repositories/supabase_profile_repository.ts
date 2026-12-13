@@ -7,6 +7,7 @@ import {
 } from "../../../_shared/errors/result.ts";
 import type { SupabaseAdminClient } from "../../../_shared/supabase/clients.ts";
 import type {
+  GuestMergeOutcome,
   GuestProfile,
   MatchHistoryEntry,
   PlayerSearchItem,
@@ -14,13 +15,17 @@ import type {
 import type {
   InsertGuestProfileInput,
   InsertGuestProfileOutcome,
+  InsertRegisteredProfileInput,
   ProfileRepository,
+  RegisteredProfileWriteOutcome,
 } from "../../domain/repositories/profile_repository.ts";
 import {
   mapMatchHistoryRowToEntity,
   mapProfileRowToEntity,
   mapProfileSearchRowToEntity,
+  PROFILE_ENTITY_COLUMNS,
 } from "../dtos/profile_dto.ts";
+import * as accountQueries from "./profile_account_queries.ts";
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 
@@ -33,7 +38,7 @@ export class SupabaseProfileRepository implements ProfileRepository {
   ): Promise<Result<GuestProfile | null, BackendError>> {
     const { data, error } = await this.client
       .from("profiles")
-      .select("user_id, guest_code, display_name, created_at, updated_at")
+      .select(PROFILE_ENTITY_COLUMNS)
       .eq("user_id", userId)
       .maybeSingle();
 
@@ -58,7 +63,7 @@ export class SupabaseProfileRepository implements ProfileRepository {
         guest_code: input.guestCode,
         display_name: input.displayName,
       })
-      .select("user_id, guest_code, display_name, created_at, updated_at")
+      .select(PROFILE_ENTITY_COLUMNS)
       .single();
 
     if (error) {
@@ -96,7 +101,9 @@ export class SupabaseProfileRepository implements ProfileRepository {
     let query = this.client
       .from("profiles")
       .select("user_id, guest_code, display_name")
-      .neq("user_id", callerUserId);
+      .neq("user_id", callerUserId)
+      // A merged guest UID is retired: its history now lives on the account.
+      .is("merged_into_user_id", null);
 
     if (digits.length > 0) {
       query = query.ilike("guest_code", `%${digits}%`);
@@ -173,5 +180,50 @@ export class SupabaseProfileRepository implements ProfileRepository {
       }
     }
     return ok(entries);
+  }
+
+  insertRegisteredProfile(
+    input: InsertRegisteredProfileInput,
+  ): Promise<Result<RegisteredProfileWriteOutcome, BackendError>> {
+    return accountQueries.insertRegisteredProfile(this.client, input);
+  }
+
+  promoteGuestToRegistered(
+    userId: string,
+    displayName: string,
+  ): Promise<Result<RegisteredProfileWriteOutcome, BackendError>> {
+    return accountQueries.promoteGuestToRegistered(
+      this.client,
+      userId,
+      displayName,
+    );
+  }
+
+  isDisplayNameTaken(
+    displayName: string,
+    exceptUserId: string,
+  ): Promise<Result<boolean, BackendError>> {
+    return accountQueries.isDisplayNameTaken(
+      this.client,
+      displayName,
+      exceptUserId,
+    );
+  }
+
+  countMatchHistory(
+    callerUserId: string,
+  ): Promise<Result<number, BackendError>> {
+    return accountQueries.countMatchHistory(this.client, callerUserId);
+  }
+
+  mergeGuestIntoAccount(
+    guestUserId: string,
+    accountUserId: string,
+  ): Promise<Result<GuestMergeOutcome, BackendError>> {
+    return accountQueries.mergeGuestIntoAccount(
+      this.client,
+      guestUserId,
+      accountUserId,
+    );
   }
 }
