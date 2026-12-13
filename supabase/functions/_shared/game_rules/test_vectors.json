@@ -338,7 +338,8 @@
       "expectedRoundEnded": true,
       "expectedRoundEndReason": "bridge",
       "expectedUpdatedMatchScores": { "0": 15, "1": 10 },
-      "expectedNextRoundLeadSeat": 1
+      "expectedNextRoundLeadSeat": 1,
+      "expectedFinisherLastMove": null
     },
     {
       "name": "empty hand finish advances next round lead to previous round winner",
@@ -359,7 +360,8 @@
       "expectedRoundEnded": true,
       "expectedRoundEndReason": "empty_hand",
       "expectedUpdatedMatchScores": { "0": 10, "1": 15, "2": 0 },
-      "expectedNextRoundLeadSeat": 2
+      "expectedNextRoundLeadSeat": 2,
+      "expectedFinisherLastMove": [{ "suit": "diamonds", "rank": "9" }]
     }
   ],
   "scoring": [

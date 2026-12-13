@@ -12,6 +12,8 @@ import type {
 export const SHORT_NETWORK_GRACE_SECONDS = 15;
 export const PAUSE_AUTO_TIMEOUT_SECONDS = 120;
 export const INVITE_TTL_SECONDS = 300;
+/** AFK window on the round results screen before silent seats auto-continue. */
+export const ROUND_CONTINUE_TIMEOUT_SECONDS = 60;
 
 export type TableStatus = "waiting" | "playing" | "match_finished" | "closed";
 

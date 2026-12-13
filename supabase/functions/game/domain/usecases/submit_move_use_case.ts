@@ -6,10 +6,12 @@ import {
   type Result,
   ruleErrorToBackendError,
 } from "../../../_shared/errors/result.ts";
+import { withRoundContinueDeadline } from "../../../_shared/game_rules/index.ts";
 import {
   buildPersistedPublicState,
   type MoveReceipt,
   type PersistedMatchPrivateState,
+  ROUND_CONTINUE_TIMEOUT_SECONDS,
 } from "../../../_shared/multiplayer/index.ts";
 import type { RealtimeBroadcaster } from "../../../_shared/realtime/broadcaster.ts";
 import {
@@ -44,10 +46,16 @@ export interface SubmitMoveUseCase {
 export class SubmitMoveUseCaseImpl implements SubmitMoveUseCase {
   readonly #repository: GameRepository;
   readonly #broadcaster: RealtimeBroadcaster;
+  readonly #now: () => Date;
 
-  constructor(repository: GameRepository, broadcaster: RealtimeBroadcaster) {
+  constructor(
+    repository: GameRepository,
+    broadcaster: RealtimeBroadcaster,
+    now: () => Date = () => new Date(),
+  ) {
     this.#repository = repository;
     this.#broadcaster = broadcaster;
+    this.#now = now;
   }
 
   async execute(
@@ -106,7 +114,17 @@ export class SubmitMoveUseCaseImpl implements SubmitMoveUseCase {
       return err(ruleErrorToBackendError(ruleRes.code, ruleRes.message));
     }
 
-    const { session: nextSession, events } = ruleRes.value;
+    const { events } = ruleRes.value;
+    // A round that ended without ending the match waits for Continue
+    // confirmations; stamp the server-side AFK deadline.
+    const nextSession = ruleRes.value.session.match?.roundContinue
+      ? withRoundContinueDeadline(
+        ruleRes.value.session,
+        new Date(
+          this.#now().getTime() + ROUND_CONTINUE_TIMEOUT_SECONDS * 1000,
+        ).toISOString(),
+      )
+      : ruleRes.value.session;
     const nextMatch = nextSession.match;
     if (!nextMatch) {
       return err(

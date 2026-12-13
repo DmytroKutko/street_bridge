@@ -37,6 +37,7 @@ import type {
   SetPlayerConnectionInput,
 } from "./domain/repositories/game_repository.ts";
 import { AbortMatchUseCaseImpl } from "./domain/usecases/abort_match_use_case.ts";
+import { ContinueRoundUseCaseImpl } from "./domain/usecases/continue_round_use_case.ts";
 import { GetMatchStateUseCaseImpl } from "./domain/usecases/get_match_state_use_case.ts";
 import { PauseMatchUseCaseImpl } from "./domain/usecases/pause_match_use_case.ts";
 import { ResumeMatchUseCaseImpl } from "./domain/usecases/resume_match_use_case.ts";
@@ -1094,6 +1095,7 @@ Deno.test("Hono app.fetch transport handles OPTIONS CORS, 401 auth, 400 Zod, 409
     pauseMatchUseCase: new PauseMatchUseCaseImpl(repo, broadcaster),
     resumeMatchUseCase: new ResumeMatchUseCaseImpl(repo, broadcaster),
     abortMatchUseCase: new AbortMatchUseCaseImpl(repo, broadcaster),
+    continueRoundUseCase: new ContinueRoundUseCaseImpl(repo, broadcaster),
   });
 
   // 1. OPTIONS CORS preflight.
@@ -1259,4 +1261,214 @@ Deno.test("duplicate move_id PK race during commit gracefully replays stored mov
   assertEquals(res.value.events, [
     { type: "card_drawn", seatIndex: 0, count: 1, voluntary: true },
   ]);
+});
+
+// ---------------------------------------------------------------------------
+// Round-end Continue gate (`POST /:matchId/round/continue`)
+// ---------------------------------------------------------------------------
+
+const ROUND_END_NOW = new Date("2026-12-13T10:00:00.000Z");
+const DEADLINE_ISO = "2026-12-13T10:01:00.000Z";
+
+/** Host empties their hand with `10♥` on `9♥`; the guest keeps `Q♣ A♦`. */
+async function endRoundFixture() {
+  const fixture = createFixture({
+    hands: {
+      0: [{ suit: "hearts", rank: "10" }],
+      1: [
+        { suit: "clubs", rank: "Q" },
+        { suit: "diamonds", rank: "A" },
+      ],
+    },
+  });
+  const submit = new SubmitMoveUseCaseImpl(
+    fixture.repo,
+    fixture.broadcaster,
+    () => ROUND_END_NOW,
+  );
+  const res = await submit.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    moveId: MOVE_ID_1,
+    expectedVersion: 1,
+    command: { type: "play_turn", cards: [{ suit: "hearts", rank: "10" }] },
+  });
+  assert(res.ok);
+  fixture.broadcaster.messages.length = 0;
+  return fixture;
+}
+
+Deno.test("round end waits for Continue: deadline stamped, hands revealed, play blocked", async () => {
+  const { repo, broadcaster } = await endRoundFixture();
+  const gate = repo.privateState.session.match?.roundContinue;
+  assertEquals(gate?.deadlineAt, DEADLINE_ISO);
+  assertEquals(repo.privateState.session.match?.round.roundNumber, 1);
+
+  const state = await new GetMatchStateUseCaseImpl(repo).execute({
+    matchId: MATCH_ID,
+    callerUserId: GUEST1_UID,
+  });
+  assert(state.ok);
+  const view = state.value.playerView.view;
+  assertEquals(view.activeSeatIndex, null);
+  assertEquals(view.roundEnd?.finisherLastMove, [
+    { suit: "hearts", rank: "10" },
+  ]);
+  assertEquals(view.roundEnd?.finalHands[1]?.length, 2);
+  assertEquals(view.roundContinue?.deadlineAt, DEADLINE_ISO);
+
+  const blocked = await new SubmitMoveUseCaseImpl(repo, broadcaster).execute({
+    matchId: MATCH_ID,
+    callerUserId: GUEST1_UID,
+    moveId: MOVE_ID_2,
+    expectedVersion: 2,
+    command: { type: "draw_card" },
+  });
+  assert(!blocked.ok);
+  assertEquals(blocked.error.code, "RULE_ROUND_AWAITING_CONTINUE");
+});
+
+Deno.test("round/continue is idempotent per seat and deals once every seat confirmed", async () => {
+  const { repo, broadcaster } = await endRoundFixture();
+  const useCase = new ContinueRoundUseCaseImpl(
+    repo,
+    broadcaster,
+    () => ROUND_END_NOW,
+  );
+
+  const first = await useCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    mode: "confirm",
+  });
+  assert(first.ok);
+  assertEquals(first.value.stateVersion, 3);
+  assertEquals(
+    first.value.playerView.view.roundContinue?.confirmedSeatIndices,
+    [
+      0,
+    ],
+  );
+  const update = broadcaster.messages.find(
+    (m) => m.event === "round_continue_updated",
+  );
+  assertEquals(update?.payload.pending_seat_indices, [1]);
+  assertEquals(update?.payload.deadline_at, DEADLINE_ISO);
+  // 1 public update + 2 private player_state_synced.
+  assertEquals(broadcaster.messages.length, 3);
+
+  broadcaster.messages.length = 0;
+  const repeat = await useCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    mode: "confirm",
+  });
+  assert(repeat.ok);
+  assertEquals(repeat.value.events, []);
+  assertEquals(repeat.value.stateVersion, 3);
+  assertEquals(broadcaster.messages.length, 0);
+
+  const last = await useCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: GUEST1_UID,
+    mode: "confirm",
+  });
+  assert(last.ok);
+  assertEquals(last.value.stateVersion, 4);
+  assertEquals(last.value.playerView.view.roundNumber, 2);
+  assertEquals(last.value.playerView.view.activeSeatIndex, 0);
+  assertEquals(last.value.playerView.view.hand.length, 5);
+  assertEquals(last.value.playerView.view.roundContinue, null);
+  assertEquals(last.value.playerView.view.roundEnd, null);
+  assertExists(broadcaster.messages.find((m) => m.event === "round_started"));
+  assertEquals(repo.moves.size, 3);
+
+  // After dealing, a late Continue just replays the current snapshot.
+  const late = await useCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    mode: "confirm",
+  });
+  assert(late.ok);
+  assertEquals(late.value.events, []);
+  assertEquals(late.value.stateVersion, 4);
+});
+
+Deno.test("AFK deadline: a state read past the deadline auto-confirms silent seats and deals", async () => {
+  const { repo, broadcaster } = await endRoundFixture();
+  const afterDeadline = () => new Date("2026-12-13T10:01:00.500Z");
+  const continueRound = new ContinueRoundUseCaseImpl(
+    repo,
+    broadcaster,
+    afterDeadline,
+  );
+
+  // Before the deadline a read changes nothing.
+  const early = await new GetMatchStateUseCaseImpl(
+    repo,
+    continueRound,
+    () => ROUND_END_NOW,
+  ).execute({ matchId: MATCH_ID, callerUserId: GUEST1_UID });
+  assert(early.ok);
+  assertEquals(early.value.playerView.stateVersion, 2);
+
+  const res = await new GetMatchStateUseCaseImpl(
+    repo,
+    continueRound,
+    afterDeadline,
+  ).execute({ matchId: MATCH_ID, callerUserId: GUEST1_UID });
+  assert(res.ok);
+  assertEquals(res.value.playerView.stateVersion, 3);
+  assertEquals(res.value.playerView.view.roundNumber, 2);
+  const update = broadcaster.messages.find(
+    (m) => m.event === "round_continue_updated",
+  );
+  // The reading client counts as present; only the silent host is auto-confirmed.
+  assertEquals(update?.payload.auto_confirmed_seat_indices, [0]);
+});
+
+Deno.test("round/continue retries a concurrent confirmation and rejects while paused", async () => {
+  const { repo, broadcaster } = await endRoundFixture();
+  const useCase = new ContinueRoundUseCaseImpl(
+    repo,
+    broadcaster,
+    () => ROUND_END_NOW,
+  );
+
+  // The guest's confirmation lands first under the row lock.
+  let raced = false;
+  repo.onBeforeCommit = () => {
+    if (raced) return;
+    raced = true;
+    const session = repo.privateState.session;
+    const match = session.match!;
+    repo.privateState = {
+      ...repo.privateState,
+      session: {
+        ...session,
+        match: {
+          ...match,
+          roundContinue: { ...match.roundContinue!, confirmedSeatIndices: [1] },
+        },
+      },
+    };
+    repo.match = { ...repo.match!, stateVersion: 3 };
+  };
+  const res = await useCase.execute({
+    matchId: MATCH_ID,
+    callerUserId: HOST_UID,
+    mode: "confirm",
+  });
+  assert(res.ok);
+  assertEquals(res.value.stateVersion, 4);
+  assertEquals(res.value.playerView.view.roundNumber, 2);
+
+  const paused = await endRoundFixture();
+  paused.repo.match = { ...paused.repo.match!, status: "paused" };
+  const pausedRes = await new ContinueRoundUseCaseImpl(
+    paused.repo,
+    paused.broadcaster,
+  ).execute({ matchId: MATCH_ID, callerUserId: HOST_UID, mode: "confirm" });
+  assert(!pausedRes.ok);
+  assertEquals(pausedRes.error.code, "MATCH_PAUSED");
 });

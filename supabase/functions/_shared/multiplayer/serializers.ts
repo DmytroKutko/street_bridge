@@ -1,4 +1,9 @@
-import type { SanitizedPlayerView, TurnEvent } from "../game_rules/index.ts";
+import type {
+  Card,
+  RoundEndSummary,
+  SanitizedPlayerView,
+  TurnEvent,
+} from "../game_rules/index.ts";
 import type {
   ActiveMatchSummary,
   MatchHistorySummaryPayload,
@@ -116,6 +121,46 @@ export function serializeSanitizedPlayerView(
     uncovered_six_pending: view.uncoveredSixPending,
     winner_seat_index: view.winnerSeatIndex,
     loser_seat_indices: [...view.loserSeatIndices],
+    round_end: view.roundEnd ? serializeRoundEndSummary(view.roundEnd) : null,
+    round_continue: view.roundContinue
+      ? {
+        next_round_lead_seat: view.roundContinue.nextRoundLeadSeat,
+        confirmed_seat_indices: [...view.roundContinue.confirmedSeatIndices],
+        deadline_at: view.roundContinue.deadlineAt,
+      }
+      : null,
+  };
+}
+
+function serializeCard(card: Card): Record<string, unknown> {
+  return { suit: card.suit, rank: card.rank };
+}
+
+function serializeSeatCards(
+  hands: Readonly<Record<number, readonly Card[]>>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [seat, cards] of Object.entries(hands)) {
+    out[seat] = cards.map(serializeCard);
+  }
+  return out;
+}
+
+/** Serializes the public end-of-round tally (remaining hands + last move). */
+export function serializeRoundEndSummary(
+  summary: RoundEndSummary,
+): Record<string, unknown> {
+  return {
+    round_number: summary.roundNumber,
+    reason: summary.reason,
+    finisher_seat_index: summary.finisherSeatIndex,
+    trailing_jack_count: summary.trailingJackCount,
+    hand_penalties: { ...summary.handPenalties },
+    round_score_deltas: { ...summary.roundScoreDeltas },
+    updated_match_scores: { ...summary.updatedMatchScores },
+    reset_to_zero_seat_indices: [...summary.resetToZeroSeatIndices],
+    final_hands: serializeSeatCards(summary.finalHands),
+    finisher_last_move: summary.finisherLastMove?.map(serializeCard) ?? null,
   };
 }
 
@@ -187,6 +232,22 @@ export function serializeTurnEvent(
         round_score_deltas: { ...event.roundScoreDeltas },
         updated_match_scores: { ...event.updatedMatchScores },
         reset_to_zero_seat_indices: [...event.resetToZeroSeatIndices],
+        final_hands: serializeSeatCards(event.finalHands),
+        finisher_last_move: event.finisherLastMove?.map(serializeCard) ?? null,
+      };
+    case "round_continue_updated":
+      return {
+        type: event.type,
+        round_number: event.roundNumber,
+        confirmed_seat_indices: [...event.confirmedSeatIndices],
+        pending_seat_indices: [...event.pendingSeatIndices],
+        auto_confirmed_seat_indices: [...event.autoConfirmedSeatIndices],
+      };
+    case "round_started":
+      return {
+        type: event.type,
+        round_number: event.roundNumber,
+        starting_seat_index: event.startingSeatIndex,
       };
     case "match_ended":
       return {

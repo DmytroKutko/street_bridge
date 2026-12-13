@@ -37,10 +37,12 @@ export {
   applyDrawCard,
   applyPassTurn,
   applyTurn,
+  confirmRoundContinue,
   createTableSession,
   sanitizeViewForPlayer,
   startFirstMatch,
   startNextMatch,
+  withRoundContinueDeadline,
 } from "./turn_resolver.ts";
 
 export {
@@ -57,7 +59,9 @@ export {
   type Prng,
   type Rank,
   RANKS,
+  type RoundContinueState,
   type RoundEndReason,
+  type RoundEndSummary,
   type RoundState,
   type RuleErrorCode,
   type RuleResult,
