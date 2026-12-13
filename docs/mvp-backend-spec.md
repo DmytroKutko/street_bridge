@@ -438,6 +438,14 @@ Edge Functions push server-authoritative Broadcast events via the Supabase Realt
 
 All four channel scopes are **private channels** (`RealtimeChannelConfig(private: true)` on the client). The client's Realtime socket carries a short-lived Supabase-signed token from `POST /profiles/realtime-token` (Supabase client `accessToken` callback, cached and renewed 10 minutes before expiry) and re-pushes it with `realtime.setAuth()` before every join and every 4 minutes, because private channels are re-authorized against the current JWT. Edge Function HTTP calls keep using the Firebase ID token. In `prod`, disable **Allow public access** in Dashboard → Realtime → Settings so only private channels can be joined.
 
+**Client token gate & `Unauthorized` recovery:** a private channel is never joined without a Realtime token (without one `realtime_client` falls back to the anon apikey, RLS answers `Unauthorized`, and the client would rejoin forever). `RealtimeAuthGate` retries `POST /profiles/realtime-token` with backoff (`0.5 s`, `1 s`, `2 s`, `4 s`, `8 s`, `15 s`, then every `30 s`), applies the token with `realtime.setAuth(token)` and only then subscribes; joins run in the background, so callers are never blocked, and an expired cached token is never returned. A channel answering `Unauthorized` (also `InvalidJWTToken` / `Token has expired`) is handled per scope:
+
+| Topic | Recovery |
+| --- | --- |
+| `presence:players`, `user:<userId>` | Remove the channel (stops the client's endless rejoin), drop the cached token, fetch a new one, `setAuth`, resubscribe — at most `3` times per session; the budget resets after a successful subscribe. |
+| `table:<tableId>` | Same token refresh + resubscribe (`3` attempts) first. If still denied, the client emits the synthetic `realtime_channel_access_denied` event: the game resyncs (`POST /game/:matchId/resume`, falling back to `GET /game/:matchId/state`) and treats the player as removed only on `403 FORBIDDEN`, after which the table and hand channels are left. Otherwise the table channel keeps retrying in slow rounds (every `30 s`, max `10` rounds). |
+| `hand:<matchId>:<secret>` | Bounded token refresh (`3` attempts), then the channel is left (a finished match's hand topic is legitimately denied). |
+
 ### 6.1 Channel Topology
 
 | Topic Pattern | Mode | Who Subscribes | Lifecycle |

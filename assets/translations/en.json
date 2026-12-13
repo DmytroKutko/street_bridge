@@ -127,6 +127,11 @@
     "round_continue_waiting": "Waiting…",
     "deck_reshuffled": "Discard pile reshuffled into deck",
     "connection_unstable": "Connection unstable — reconnecting...",
+    "input_ignored": {
+      "move_in_flight": "Sending your move…",
+      "not_your_turn": "Wait for your turn",
+      "suit_picker_open": "Choose a suit first"
+    },
     "leave_confirm_title": "Leave Active Match?",
     "leave_confirm_body_guest": "Leaving aborts the current match and returns the remaining players to the lobby.",
     "leave_confirm_body_host": "Closing the table aborts the current match and disconnects all seated players.",

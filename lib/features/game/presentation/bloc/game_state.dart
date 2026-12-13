@@ -18,6 +18,25 @@ enum GameStatus {
   failure,
 }
 
+/// Why `GameBloc` ignored a tap or move request; the UI shows a short hint.
+enum GameInputRejection {
+  /// A move is still being submitted (the server has not answered yet).
+  moveInFlight,
+
+  /// It is another player's turn (or the match is not running).
+  notYourTurn,
+
+  /// The Jack suit picker is open and must be answered first.
+  suitPickerOpen,
+}
+
+/// Translation key of the hint shown for an ignored tap or move request.
+String inputRejectionKey(GameInputRejection reason) => switch (reason) {
+  GameInputRejection.moveInFlight => 'game.input_ignored.move_in_flight',
+  GameInputRejection.notYourTurn => 'game.input_ignored.not_your_turn',
+  GameInputRejection.suitPickerOpen => 'game.input_ignored.suit_picker_open',
+};
+
 /// Single immutable state class emitted by `GameBloc`.
 @freezed
 abstract class GameState with _$GameState {
@@ -35,6 +54,7 @@ abstract class GameState with _$GameState {
     @Default(false) bool isConfirmingRoundContinue,
     @Default(0) int roundContinueRemainingSeconds,
     String? toastMessage,
+    GameInputRejection? inputRejection,
     Failure? failure,
     String? abortedReason,
     @Default(<String>[]) List<String> removedUserIds,

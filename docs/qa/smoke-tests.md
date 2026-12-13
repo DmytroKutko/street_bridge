@@ -51,6 +51,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-26 | Match finished standings show cards | A, B |
 | SMK-27 | Draw / Pass breathing hint (incl. uncoverable 6, reduce motion) | A or B |
 | SMK-28 | Wide-layout 2×2 action cluster and phone no-regression | A, B |
+| SMK-29 | Realtime token outage and move feedback | A, B |
 
 ---
 
@@ -481,8 +482,8 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 Manual Web (Chrome) check run once after each release merge `release/vX.Y.Z → main`; it does not use devices A/B or the local dev stack.
 
 **Preconditions**
-* The Pages deploy workflow triggered by the `main` merge has finished successfully.
-* The prod Supabase backend has the current migrations and Edge Functions deployed, and the Firebase authorized domain `dmytrokutko.github.io` is configured.
+* The deploy workflow triggered by the `main` merge has finished successfully: its `backend` job (migrations, Edge Functions, `realtime-token` smoke) ran before the web build and deploy.
+* The Firebase authorized domain `dmytrokutko.github.io` is configured.
 
 **Steps**
 1. Open `https://dmytrokutko.github.io/street_bridge/` in Chrome (fresh profile or cleared site data).
@@ -609,3 +610,29 @@ Needs a round that ends without ending the match (a deck-exhaustion round with l
 * Step 2: buttons are `64 px` tall.
 * Step 3: the fanned hand stays clear of the cluster.
 * Step 4: the phone layout is unchanged (single action bar as before, only the hint of SMK-27 added).
+
+---
+
+## SMK-29 — Realtime token outage and move feedback
+
+Checks that private Realtime channels wait for a Realtime token instead of looping on `Unauthorized`, and that ignored taps during a move in flight give feedback. Log lines are read from the `flutter run` log of each device (`/tmp/street_bridge_smoke_<A|B>.log`) or `adb logcat`; how to stop and restart the local Edge Functions server is described in [`skills/project/qa-smoke-runner.md`](../../skills/project/qa-smoke-runner.md) §4.
+
+**Preconditions**
+* A and B are signed in and in the Main Menu (not seated at a table); `menu_online_status` reads `Online` on both.
+* The local Edge Functions server (`./scripts/supabase-dev-functions.sh`) is running.
+
+**Steps**
+1. Note the current end of both device logs. Stop the local Edge Functions server.
+2. On B, press `HOME`, then bring the app back to the foreground (B leaves and rejoins its Realtime channels, so it needs a fresh Realtime token while the token route is down). Keep the server stopped for about **20 s** and read `menu_online_status` on B.
+3. Restart the Edge Functions server; on B wait up to **30 s** and read `menu_online_status`.
+4. Read the device logs written since step 1.
+5. Start a 2-player match (A hosts, invites B, `lobby_start_game_button`, as in SMK-04 / SMK-06). While it is A's turn, tap a card of B's hand once (B is off-turn). Then, on B's turn, tap `game_draw_card_button` and immediately tap a card of B's hand (on Android send both taps in one shell command, e.g. `adb shell "input tap <draw>; input tap <card>"`, so the card tap lands while the draw is in flight). `game_draw_card_button` itself is disabled while a move is in flight, so a second Draw tap never reaches the game.
+6. On B, read `game_input_hint` right after each tap (the hint floats over the table for about `1.5 s` and never blocks the buttons), the local hand, and the B log; on A, read B's card-count badge.
+7. *(Manual)* On B's next turn, tap `game_draw_card_button`; right after the drawn card appears, tap a highlighted playable card on the canvas, wait about `2 s`, then tap `game_play_turn_button`.
+
+**Expected Result**
+* Step 2: B's `menu_online_status` reads `Reconnecting` (not `Online`) while the server is down; the B log shows `[Realtime] no realtime token (attempt n)` warnings with growing retry delays and **no** `status=channelError … Unauthorized` line for `presence:players` or `user`.
+* Step 3: within about `30 s` of the restart B's `menu_online_status` reads `Online` again (A sees B online again, e.g. a green dot in the lobby picker search for `codeB`).
+* Step 4: neither log contains an `Unauthorized` line for `presence:players` or `user` for the whole outage and recovery.
+* Step 6: the off-turn tap shows `game_input_hint` reading `Wait for your turn` and logs `[Game] card tap ignored: notYourTurn`; the card tap during the draw shows `Sending your move…` and logs `[Game] card tap ignored: moveInFlight`. Exactly **one** card was drawn: B's hand and A's badge for B grow by one. If the draw reply arrived before the card tap (the card simply gets selected, no `ignored` line), the step is inconclusive; repeat it on B's next turn.
+* Step 7 (if run): the selection stays (lifted card with its order badge) and is not reset by the late move reply; `game_play_turn_button` plays exactly that card and the discard pile updates on both devices.
