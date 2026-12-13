@@ -105,8 +105,12 @@ class PositionedOpponentPill extends StatelessWidget {
         matchScore: view.matchScores[seat.seatIndex] ?? 0,
         tableLosses: view.tableLosses[seat.seatIndex] ?? 0,
         isActiveTurn: view.activeSeatIndex == seat.seatIndex,
+        // Bots never join Realtime Presence, yet are always connected.
         isConnected:
-            presentUserIds.isEmpty || presentUserIds.contains(seat.userId),
+            seat.isBot ||
+            presentUserIds.isEmpty ||
+            presentUserIds.contains(seat.userId),
+        isBot: seat.isBot,
         compact: metrics.isPhone,
       ),
     );

@@ -36,6 +36,7 @@ SanitizedSeatSummary parseSanitizedSeatSummary(Map<String, dynamic> json) {
     userId: json['user_id'] as String,
     displayName: json['display_name'] as String,
     cardCount: (json['card_count'] as num).toInt(),
+    isBot: json['is_bot'] as bool? ?? false,
   );
 }
 
@@ -132,6 +133,18 @@ MoveReceipt parseMoveReceipt(Map<String, dynamic> json) {
     moveId: json['move_id'] as String,
     idempotentReplay: json['idempotent_replay'] as bool? ?? false,
     stateVersion: (json['state_version'] as num).toInt(),
+    events: parseTurnEventList(json['events']),
+    playerView: parseMultiplayerPlayerView(playerViewRaw),
+  );
+}
+
+/// Parses `POST /game/:matchId/bot-move` response `data`.
+BotMoveResult parseBotMoveResult(Map<String, dynamic> json) {
+  final playerViewRaw = json['player_view'] as Map<String, dynamic>;
+  return BotMoveResult(
+    matchId: json['match_id'] as String,
+    stateVersion: (json['state_version'] as num).toInt(),
+    advanced: json['advanced'] as bool? ?? false,
     events: parseTurnEventList(json['events']),
     playerView: parseMultiplayerPlayerView(playerViewRaw),
   );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
+import 'package:street_bridge/core/widgets/bot_icon.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 
@@ -75,6 +76,10 @@ class MatchStandingsRow extends StatelessWidget {
           style: AppTypography.mono(fontSize: 13, color: rankColor),
         ),
         const SizedBox(width: AppSpacing.xs),
+        if (seat.isBot) ...[
+          BotIcon(semanticsLabel: 'lobby.bot_label'.tr(), size: 14),
+          const SizedBox(width: 4),
+        ],
         Expanded(
           child: Text(
             seat.displayName,
@@ -120,7 +125,7 @@ class MatchStandingsRow extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           PixelButton(
             semanticsId: 'lobby_kick_player_${seat.seatIndex}',
-            label: 'lobby.kick'.tr(),
+            label: (seat.isBot ? 'lobby.remove_bot' : 'lobby.kick').tr(),
             variant: PixelButtonVariant.danger,
             height: 28,
             fontSize: 11.5,

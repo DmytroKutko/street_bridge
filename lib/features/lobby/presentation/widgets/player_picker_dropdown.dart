@@ -6,6 +6,7 @@ import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
+import 'package:street_bridge/features/lobby/presentation/widgets/add_bot_button.dart';
 import 'package:street_bridge/features/lobby/presentation/widgets/player_picker_row.dart';
 
 /// Live guest picker with immediate digit filtering (from the 1st digit)
@@ -18,6 +19,8 @@ class PlayerPickerDropdown extends StatefulWidget {
     required this.occupiedUserIds,
     required this.onDigitsChanged,
     required this.onSelectPlayer,
+    required this.canAddBot,
+    required this.onAddBot,
     super.key,
   });
 
@@ -27,6 +30,10 @@ class PlayerPickerDropdown extends StatefulWidget {
   final Set<String> occupiedUserIds;
   final ValueChanged<String> onDigitsChanged;
   final ValueChanged<String> onSelectPlayer;
+
+  /// True while an opponent slot is open and no lobby action is in flight.
+  final bool canAddBot;
+  final VoidCallback onAddBot;
 
   @override
   State<PlayerPickerDropdown> createState() => _PlayerPickerDropdownState();
@@ -64,6 +71,8 @@ class _PlayerPickerDropdownState extends State<PlayerPickerDropdown> {
             'lobby.search_placeholder'.tr(),
             style: AppTypography.body(fontSize: 12),
           ),
+          const SizedBox(height: AppSpacing.sm),
+          AddBotButton(isEnabled: widget.canAddBot, onPressed: widget.onAddBot),
           const SizedBox(height: AppSpacing.sm),
           _PickerSearchInput(
             controller: _controller,

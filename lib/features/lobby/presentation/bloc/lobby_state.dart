@@ -23,6 +23,10 @@ abstract class LobbyState with _$LobbyState {
     String? closedReason,
     @Default(false) bool wasKicked,
     String? declinedByDisplayName,
+
+    /// True after the first bot ever was added on this device, until the
+    /// one-time "Playing with bots" notice is dismissed.
+    @Default(false) bool showBotsNotice,
     Failure? failure,
   }) = _LobbyState;
   const LobbyState._();

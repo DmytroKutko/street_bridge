@@ -8,6 +8,7 @@ final class SanitizedSeatSummary extends Equatable {
     required this.userId,
     required this.displayName,
     required this.cardCount,
+    this.isBot = false,
   });
 
   final int seatIndex;
@@ -15,8 +16,11 @@ final class SanitizedSeatSummary extends Equatable {
   final String displayName;
   final int cardCount;
 
+  /// Server-driven bot seat: always connected, never in Realtime Presence.
+  final bool isBot;
+
   @override
-  List<Object?> get props => [seatIndex, userId, displayName, cardCount];
+  List<Object?> get props => [seatIndex, userId, displayName, cardCount, isBot];
 }
 
 /// Anti-cheat view for a specific seat: own hand + opponents' card counts only.
@@ -153,6 +157,7 @@ RuleResult<SanitizedPlayerView> sanitizeViewForPlayer(
             cardCount: round != null
                 ? (round.hands[seat.seatIndex]?.length ?? 0)
                 : 0,
+            isBot: seat.isBot,
           ),
       ]),
       drawDeckCount: round?.drawDeck.length ?? 0,

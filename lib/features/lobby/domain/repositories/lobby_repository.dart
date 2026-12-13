@@ -36,6 +36,9 @@ abstract interface class LobbyRepository {
     required String targetUserId,
   });
 
+  /// Seats a server-driven bot in the next open slot (host only).
+  Future<Either<Failure, TableLobby>> addBot(String tableId);
+
   Future<Either<Failure, StartMatchResult>> startMatch(String tableId);
 
   Future<Either<Failure, StartMatchResult>> playAgain(String tableId);

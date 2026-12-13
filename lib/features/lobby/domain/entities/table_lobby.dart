@@ -25,6 +25,9 @@ abstract class SeatedPlayer with _$SeatedPlayer {
     required int tableLosses,
     required bool isConnected,
     required DateTime joinedAt,
+
+    /// Server-driven bot seat (`bot:XXXX` id): never the viewer or the host.
+    @Default(false) bool isBot,
   }) = _SeatedPlayer;
 }
 

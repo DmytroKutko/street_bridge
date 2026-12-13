@@ -81,6 +81,8 @@ class _HostLobbyResponsiveBody extends StatelessWidget {
       occupiedUserIds: occupiedUserIds,
       onDigitsChanged: (digits) => bloc.add(SearchDigitsChanged(digits)),
       onSelectPlayer: (uid) => bloc.add(InvitePlayerRequested(uid)),
+      canAddBot: lobby.openInviteSlotCount > 0 && !state.isSubmittingAction,
+      onAddBot: () => bloc.add(const AddBotRequested()),
     );
 
     final mainPanel = ConstrainedBox(

@@ -97,6 +97,9 @@ class $AssetsIconsGen {
   /// File path: assets/icons/icon_apple.svg
   SvgGenImage get iconApple => const SvgGenImage('assets/icons/icon_apple.svg');
 
+  /// File path: assets/icons/icon_bot.svg
+  SvgGenImage get iconBot => const SvgGenImage('assets/icons/icon_bot.svg');
+
   /// File path: assets/icons/icon_exit.svg
   SvgGenImage get iconExit => const SvgGenImage('assets/icons/icon_exit.svg');
 
@@ -111,6 +114,7 @@ class $AssetsIconsGen {
   /// List of all assets
   List<SvgGenImage> get values => [
     iconApple,
+    iconBot,
     iconExit,
     iconGoogle,
     iconGuestAvatar,

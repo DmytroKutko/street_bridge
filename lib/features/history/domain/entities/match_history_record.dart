@@ -13,6 +13,9 @@ abstract class MatchHistoryPlayerSummary with _$MatchHistoryPlayerSummary {
     required int tableLossesAfter,
     required bool isWinner,
     required bool isLoser,
+
+    /// Server-driven bot seat (`bot:XXXX` id).
+    @Default(false) bool isBot,
   }) = _MatchHistoryPlayerSummary;
 }
 
@@ -27,6 +30,9 @@ abstract class MatchHistoryRecord with _$MatchHistoryRecord {
     required String endReason,
     required List<MatchHistoryPlayerSummary> players,
     required DateTime finishedAt,
+
+    /// True when at least one bot played: the match skips the rating.
+    @Default(false) bool withBots,
   }) = _MatchHistoryRecord;
 
   const MatchHistoryRecord._();

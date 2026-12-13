@@ -10,7 +10,9 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/lobby/domain/entities/lobby_realtime_event.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
+import 'package:street_bridge/features/lobby/domain/usecases/add_bot_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/cancel_invite_use_case.dart';
+import 'package:street_bridge/features/lobby/domain/usecases/claim_bots_notice_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/close_table_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/get_current_session_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/invite_player_use_case.dart';
@@ -36,6 +38,8 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
     this._invitePlayer,
     this._cancelInvite,
     this._kickPlayer,
+    this._addBot,
+    this._claimBotsNotice,
     this._startMatch,
     this._playAgain,
     this._leaveTable,
@@ -53,6 +57,8 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
     this._invitePlayer,
     this._cancelInvite,
     this._kickPlayer,
+    this._addBot,
+    this._claimBotsNotice,
     this._startMatch,
     this._leaveTable,
     this._closeTable,
@@ -69,6 +75,8 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
   final InvitePlayerUseCase _invitePlayer;
   final CancelInviteUseCase _cancelInvite;
   final KickPlayerUseCase _kickPlayer;
+  final AddBotUseCase _addBot;
+  final ClaimBotsNoticeUseCase _claimBotsNotice;
   final StartMatchUseCase _startMatch;
   final PlayAgainUseCase? _playAgain;
   final LeaveTableUseCase _leaveTable;
@@ -85,6 +93,10 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
     on<InvitePlayerRequested>(_onInvitePlayer, transformer: droppable());
     on<CancelInviteRequested>(_onCancelInvite, transformer: droppable());
     on<KickPlayerRequested>(_onKickPlayer, transformer: droppable());
+    on<AddBotRequested>(_onAddBot, transformer: droppable());
+    on<BotsNoticeDismissed>(
+      (_, emit) => emit(state.copyWith(showBotsNotice: false)),
+    );
     on<StartMatchRequested>(_onStartMatch, transformer: droppable());
     on<PlayAgainRequested>(_onPlayAgain, transformer: droppable());
     on<LeaveTableRequested>(_onLeaveTable, transformer: droppable());
@@ -254,6 +266,28 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
         ),
         (updated) => state.copyWith(isSubmittingAction: false, lobby: updated),
       );
+
+  Future<void> _onAddBot(AddBotRequested _, Emitter<LobbyState> emit) async {
+    final lobby = state.lobby;
+    if (lobby == null || lobby.openInviteSlotCount == 0) return;
+    emit(state.copyWith(isSubmittingAction: true, failure: null));
+    final result = await _addBot(AddBotParams(tableId: lobby.tableId));
+    final updated = result.fold<TableLobby?>((failure) {
+      emit(state.copyWith(isSubmittingAction: false, failure: failure));
+      return null;
+    }, (value) => value);
+    if (updated == null) return;
+    final firstBot = await _claimBotsNotice(const NoParams());
+    emit(
+      state.copyWith(
+        isSubmittingAction: false,
+        lobby: updated,
+        isPickerOpen: false,
+        showBotsNotice:
+            state.showBotsNotice || firstBot.getOrElse((_) => false),
+      ),
+    );
+  }
 
   Future<void> _onStartMatch(StartMatchRequested _, Emitter<LobbyState> emit) =>
       _launchMatch(
