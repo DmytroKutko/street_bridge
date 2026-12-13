@@ -51,10 +51,10 @@ Examples:
 | PR target | Required change | Example |
 | --- | --- | --- |
 | PR into `develop` (`feature/*`, `bug/*`) | Build number `N` **+1** over `develop`; `X.Y.Z` unchanged | `1.0.0+7 → 1.0.0+8` |
-| Release PR `release/vX.Y.Z → main` | Patch `Z` **+1** and `N` **+1** over the `develop` it was cut from; must be strictly greater than `main` in both `X.Y.Z` and `N` | `develop 1.0.0+8` → `1.0.1+9` |
-| Back-merge PR `main → develop` | No extra change: brings the released `X.Y.Z+N` into `develop` (passes because `N` is already +1) | `develop` becomes `1.0.1+9` |
+| Release PR `release/vX.Y.Z → main` | Patch `Z` **+1** only; `N` stays as on `develop` (a release changes the app version, not the build counter). `X.Y.Z` strictly greater than `main`, `N` not lower | `develop 1.0.1+8` → `1.0.2+8` |
+| Back-merge PR `main → develop` | No extra change: brings the released `X.Y.Z` into `develop` with the same `N` | `develop` becomes `1.0.2+8` |
 
-* `N` is the store build number: it **never resets** and only ever increases (patch/minor/major bumps keep counting from the previous `N`).
+* `N` is the store build number: it **never resets** and never decreases; it grows by 1 with every feature/bug PR into `develop` and is carried unchanged through the release (patch/minor/major bumps keep counting from the previous `N`).
 * The version bump is an ordinary change inside the PR (e.g. a commit `chore: bump version to 1.0.0+8`). No bot commits, no direct commits to `develop`/`main`.
 * Before opening (and again before merging) a PR, read the target's current version: `git fetch origin develop && git show origin/develop:pubspec.yaml | grep '^version:'`, then set `N = base N + 1`.
 * **Parallel PR collision:** if another PR merged first with the same `N`, rebase onto `origin/develop`, resolve the `pubspec.yaml` conflict by taking the new base version and bumping `N` again, re-run the gate, and push with `--force-with-lease`.
@@ -63,9 +63,9 @@ Examples:
 
 ## 5. Release Flow (`release/vX.Y.Z → main`, then back-merge)
 
-Develop `X.Y.Z+N` is released as `X.Y.(Z+1)+(N+1)`. Avoid merging into `develop` while a release PR is open (release freeze) so the back-merge stays conflict-free.
+Develop `X.Y.Z+N` is released as `X.Y.(Z+1)+N`. Avoid merging into `develop` while a release PR is open (release freeze) so the back-merge stays conflict-free.
 
-1. **Release candidate:** from fresh `develop` create `release/vX.Y.(Z+1)`; change only `pubspec.yaml` to `X.Y.(Z+1)+(N+1)` (commit `chore: bump version to X.Y.(Z+1)+(N+1)`); run `./scripts/check-version-bump.sh main` after `git fetch origin main`.
+1. **Release candidate:** from fresh `develop` create `release/vX.Y.(Z+1)`; change only `pubspec.yaml` to `X.Y.(Z+1)+N` (commit `chore: bump version to X.Y.(Z+1)+N`); run `./scripts/check-version-bump.sh main` after `git fetch origin main`.
 2. **Release PR into `main`:** `gh pr create --base main --title "release: vX.Y.(Z+1)" --assignee @me`, body = concise changelog of the PRs merged since the previous release (`git log --oneline --merges origin/main..origin/develop`). Watch CI and leave it for the owner to merge with a **merge commit** (not squash) so `develop` and `main` share history.
 3. **Verify deployment:** after the merge, watch `Deploy Web (GitHub Pages)` (`gh run list --workflow deploy-web.yml --branch main --limit 1`, then `gh run watch <id>`) and open `https://dmytrokutko.github.io/street_bridge/` (smoke case `SMK-22`).
 4. **Tag (ask the owner first):** annotated tag on the merged `main` commit, then push it:
@@ -74,7 +74,7 @@ Develop `X.Y.Z+N` is released as `X.Y.(Z+1)+(N+1)`. Avoid merging into `develop`
    git tag -a vX.Y.Z origin/main -m "vX.Y.Z: <one-line summary>"
    git push origin vX.Y.Z
    ```
-5. **Back-merge `main → develop`:** `gh pr create --base develop --head main --title "chore: back-merge vX.Y.Z into develop" --assignee @me`; the owner merges it with a merge commit. If `develop` moved on during the release (pubspec conflict or `Version Bump` failure), instead branch `release/vX.Y.Z-sync` from `develop`, `git merge origin/main`, set `pubspec.yaml` to the released `X.Y.Z` with `N` = max(`develop` N, `main` N) + 1, and open that PR into `develop`.
+5. **Back-merge `main → develop`:** `gh pr create --base develop --head main --title "chore: back-merge vX.Y.Z into develop" --assignee @me`; the owner merges it with a merge commit. If `develop` moved on during the release (pubspec conflict or `Version Bump` failure), instead branch `release/vX.Y.Z-sync` from `develop`, `git merge origin/main`, set `pubspec.yaml` to the released `X.Y.Z` with `N` = `develop`'s current `N`, and open that PR into `develop`.
 
 Historical milestone tags (`v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`) stay as they are; from `v1.0.1` on, tags follow `vX.Y.Z`.
 
