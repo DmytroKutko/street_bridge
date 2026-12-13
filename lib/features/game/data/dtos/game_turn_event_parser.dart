@@ -65,7 +65,41 @@ List<PlayingCard> parsePlayingCardList(Object? raw) {
   ]);
 }
 
-/// Parses any of the 7 serialized `TurnEvent` subtypes from `_shared/multiplayer/serializers.ts`.
+/// Parses `{"0": [cards], "1": [...]}` into an unmodifiable seat → cards map.
+Map<int, List<PlayingCard>> parseSeatCardsMap(Object? raw) {
+  if (raw is! Map) {
+    return const <int, List<PlayingCard>>{};
+  }
+  final parsed = <int, List<PlayingCard>>{};
+  for (final entry in raw.entries) {
+    final key = entry.key is int
+        ? entry.key as int
+        : int.tryParse('${entry.key}');
+    if (key != null) parsed[key] = parsePlayingCardList(entry.value);
+  }
+  return Map<int, List<PlayingCard>>.unmodifiable(parsed);
+}
+
+/// Parses a `round_ended` event or a view `round_end` summary (same shape).
+RoundEndedEvent parseRoundEndedEvent(Map<String, dynamic> json) {
+  final lastMoveRaw = json['finisher_last_move'];
+  return RoundEndedEvent(
+    roundNumber: (json['round_number'] as num).toInt(),
+    reason: RoundEndReason.fromWire(json['reason'] as String),
+    finisherSeatIndex: (json['finisher_seat_index'] as num?)?.toInt(),
+    trailingJackCount: (json['trailing_jack_count'] as num?)?.toInt() ?? 0,
+    handPenalties: parseIntKeyMap(json['hand_penalties']),
+    roundScoreDeltas: parseIntKeyMap(json['round_score_deltas']),
+    updatedMatchScores: parseIntKeyMap(json['updated_match_scores']),
+    resetToZeroSeatIndices: parseIntList(json['reset_to_zero_seat_indices']),
+    finalHands: parseSeatCardsMap(json['final_hands']),
+    finisherLastMove: lastMoveRaw is List
+        ? parsePlayingCardList(lastMoveRaw)
+        : null,
+  );
+}
+
+/// Parses any serialized `TurnEvent` subtype from `_shared/multiplayer/serializers.ts`.
 TurnEvent parseTurnEvent(Map<String, dynamic> json) {
   final type = json['type'] as String? ?? '';
   return switch (type) {
@@ -97,15 +131,18 @@ TurnEvent parseTurnEvent(Map<String, dynamic> json) {
     'deck_reshuffled' => DeckReshuffledEvent(
       newDrawDeckCount: (json['new_draw_deck_count'] as num).toInt(),
     ),
-    'round_ended' => RoundEndedEvent(
+    'round_ended' => parseRoundEndedEvent(json),
+    'round_continue_updated' => RoundContinueUpdatedEvent(
       roundNumber: (json['round_number'] as num).toInt(),
-      reason: RoundEndReason.fromWire(json['reason'] as String),
-      finisherSeatIndex: (json['finisher_seat_index'] as num?)?.toInt(),
-      trailingJackCount: (json['trailing_jack_count'] as num?)?.toInt() ?? 0,
-      handPenalties: parseIntKeyMap(json['hand_penalties']),
-      roundScoreDeltas: parseIntKeyMap(json['round_score_deltas']),
-      updatedMatchScores: parseIntKeyMap(json['updated_match_scores']),
-      resetToZeroSeatIndices: parseIntList(json['reset_to_zero_seat_indices']),
+      confirmedSeatIndices: parseIntList(json['confirmed_seat_indices']),
+      pendingSeatIndices: parseIntList(json['pending_seat_indices']),
+      autoConfirmedSeatIndices: parseIntList(
+        json['auto_confirmed_seat_indices'],
+      ),
+    ),
+    'round_started' => RoundStartedEvent(
+      roundNumber: (json['round_number'] as num).toInt(),
+      startingSeatIndex: (json['starting_seat_index'] as num).toInt(),
     ),
     'match_ended' => MatchEndedEvent(
       matchNumber: (json['match_number'] as num).toInt(),

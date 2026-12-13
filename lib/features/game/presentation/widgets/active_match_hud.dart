@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
+import 'package:street_bridge/features/game/domain/rules/legal_turn_finder.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 import 'package:street_bridge/features/game/presentation/widgets/active_match_hud_sections.dart';
@@ -57,6 +58,9 @@ class ActiveMatchHud extends StatelessWidget {
         : null;
 
     final slots = computeOpponentSlots(view.players, view.viewerSeatIndex);
+    // Only search the hand while Draw / Pass is actually on offer this turn.
+    final offersDrawOrPass = gameState.canDraw || gameState.canPass;
+    final noLegalTurn = offersDrawOrPass && !hasAnyLegalTurn(view);
     final actionBarBottom = math.max<double>(
       metrics.actionBarBottomOffset,
       padding.bottom + 10,
@@ -145,6 +149,12 @@ class ActiveMatchHud extends StatelessWidget {
             canCommit: gameState.draftTurn.canCommit,
             canDraw: gameState.canDraw,
             canPass: gameState.canPass,
+            hintDraw: gameState.canDraw && noLegalTurn,
+            hintPass: gameState.canPass && noLegalTurn,
+            clusterButtonSize: Size(
+              metrics.actionClusterButtonSize.x,
+              metrics.actionClusterButtonSize.y,
+            ),
             isSubmitting: gameState.isSubmittingMove,
             onPlayTurn: onPlayTurn,
             onClearDraft: onClearDraft,

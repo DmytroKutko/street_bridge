@@ -106,6 +106,8 @@ import 'package:street_bridge/features/game/domain/usecases/abort_match_use_case
     as _i423;
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart'
     as _i458;
+import 'package:street_bridge/features/game/domain/usecases/continue_round_use_case.dart'
+    as _i299;
 import 'package:street_bridge/features/game/domain/usecases/draw_card_use_case.dart'
     as _i584;
 import 'package:street_bridge/features/game/domain/usecases/get_match_state_use_case.dart'
@@ -368,6 +370,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i589.GetMatchHistoryUseCase>(
       () => _i589.GetMatchHistoryUseCaseImpl(gh<_i482.HistoryRepository>()),
     );
+    gh.lazySingleton<_i299.ContinueRoundUseCase>(
+      () => _i299.ContinueRoundUseCaseImpl(gh<_i955.GameRepository>()),
+    );
     gh.lazySingleton<_i351.AccountRepository>(
       () => _i337.AccountRepositoryImpl(
         gh<_i353.AccountAuthService>(),
@@ -409,23 +414,6 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i619.ShouldOfferBiometricUnlockUseCaseImpl(
         gh<_i351.AccountRepository>(),
         gh<_i468.BiometricRepository>(),
-      ),
-    );
-    gh.factory<_i139.GameBloc>(
-      () => _i139.GameBloc(
-        gh<_i289.GetMatchStateUseCase>(),
-        gh<_i668.PlayTurnUseCase>(),
-        gh<_i584.DrawCardUseCase>(),
-        gh<_i815.PassTurnUseCase>(),
-        gh<_i331.PauseMatchUseCase>(),
-        gh<_i564.ResumeMatchUseCase>(),
-        gh<_i423.AbortMatchUseCase>(),
-        gh<_i559.WatchGameRealtimeUseCase>(),
-        gh<_i91.WatchTablePresenceUseCase>(),
-        gh<_i458.ComputeDraftTurnUseCase>(),
-        gh<_i760.GetServerNowUseCase>(),
-        gh<_i808.ConnectivityService>(),
-        gh<_i42.AudioService>(),
       ),
     );
     gh.lazySingleton<_i480.LeaveTableUseCase>(
@@ -498,6 +486,24 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i192.SettingsBloc(
         gh<_i631.WatchSettingsUseCase>(),
         gh<_i705.SetSfxEnabledUseCase>(),
+      ),
+    );
+    gh.factory<_i139.GameBloc>(
+      () => _i139.GameBloc(
+        gh<_i289.GetMatchStateUseCase>(),
+        gh<_i668.PlayTurnUseCase>(),
+        gh<_i584.DrawCardUseCase>(),
+        gh<_i815.PassTurnUseCase>(),
+        gh<_i331.PauseMatchUseCase>(),
+        gh<_i564.ResumeMatchUseCase>(),
+        gh<_i423.AbortMatchUseCase>(),
+        gh<_i299.ContinueRoundUseCase>(),
+        gh<_i559.WatchGameRealtimeUseCase>(),
+        gh<_i91.WatchTablePresenceUseCase>(),
+        gh<_i458.ComputeDraftTurnUseCase>(),
+        gh<_i760.GetServerNowUseCase>(),
+        gh<_i808.ConnectivityService>(),
+        gh<_i42.AudioService>(),
       ),
     );
     gh.factory<_i208.HistoryBloc>(

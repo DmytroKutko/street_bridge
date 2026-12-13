@@ -89,9 +89,9 @@ RuleResult<TurnResolution> applyTurn(
       reason: RoundEndReason.bridge,
       finisherSeatIndex: actorEmptied ? actorSeatIndex : null,
       trailingJackCount: actorEmptied ? trailingJackCount : 0,
+      finisherLastMove: null,
       nextRoundLeadSeat: actorSeatIndex,
       events: events,
-      rng: rng,
     );
   }
 
@@ -144,9 +144,9 @@ RuleResult<TurnResolution> applyTurn(
           : RoundEndReason.deckExhausted,
       finisherSeatIndex: isEmptyHand ? actorSeatIndex : null,
       trailingJackCount: isEmptyHand ? trailingJackCount : 0,
+      finisherLastMove: isEmptyHand ? command.cards : null,
       nextRoundLeadSeat: actorSeatIndex,
       events: events,
-      rng: rng,
     );
   }
 

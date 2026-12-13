@@ -406,12 +406,37 @@ void main() {
             _parseIntMap(vector['expectedUpdatedMatchScores']),
             reason: '$name updatedMatchScores',
           );
+          final rawLastMove = vector['expectedFinisherLastMove'];
           expect(
-            nextMatch.round.activeSeatIndex,
+            roundEnded.finisherLastMove,
+            rawLastMove == null ? isNull : _parseCards(rawLastMove),
+            reason: '$name finisherLastMove',
+          );
+          expect(
+            roundEnded.finalHands,
+            nextMatch.round.hands,
+            reason: '$name finalHands',
+          );
+          expect(nextMatch.round.roundNumber, 1, reason: '$name gate holds');
+          expect(nextMatch.roundContinue, isNotNull, reason: '$name gate');
+
+          // The next round is dealt only after every seat confirms Continue.
+          var gated = resolution.session;
+          for (final seat in gated.seats) {
+            final confirmed = confirmRoundContinue(
+              gated,
+              seat.seatIndex,
+              createSeededPrng(7),
+            );
+            expect(confirmed, isA<RuleOk<TurnResolution>>());
+            gated = (confirmed as RuleOk<TurnResolution>).value.session;
+          }
+          expect(
+            gated.match!.round.activeSeatIndex,
             (vector['expectedNextRoundLeadSeat']! as num).toInt(),
             reason: '$name nextRoundLeadSeat',
           );
-          expect(nextMatch.round.roundNumber, 2, reason: '$name round 2 dealt');
+          expect(gated.match!.round.roundNumber, 2, reason: '$name round 2');
         } else {
           expect(
             nextMatch.round.activeSeatIndex,
@@ -619,8 +644,10 @@ void main() {
         expect(roundEnded.reason, RoundEndReason.deckExhausted);
         expect(roundEnded.finisherSeatIndex, isNull);
         expect(roundEnded.updatedMatchScores, {0: 10, 1: 15});
-        expect(res.session.match!.round.roundNumber, 2);
-        expect(res.session.match!.round.activeSeatIndex, 0);
+        expect(roundEnded.finisherLastMove, isNull);
+        // Next round waits for Continue; the drawing actor leads it.
+        expect(res.session.match!.round.roundNumber, 1);
+        expect(res.session.match!.roundContinue?.nextRoundLeadSeat, 0);
       },
     );
 
@@ -737,7 +764,7 @@ void main() {
         expect(roundEnded.resetToZeroSeatIndices, [1]);
         expect(roundEnded.updatedMatchScores, {0: 30, 1: 0});
         expect(res.session.status, TableSessionStatus.playing);
-        expect(res.session.match!.round.roundNumber, 2);
+        expect(res.session.match!.roundContinue, isNotNull);
       },
     );
 

@@ -349,6 +349,7 @@ extension _GameBlocLifecycle on GameBloc {
       isPaused: nextState.status == GameStatus.paused,
       onTick: () => add(const PauseTicked()),
     );
+    _syncRoundContinueTimer(nextState);
   }
 
   void _playSfx(GameSfx sfx) => unawaited(_audioService.play(sfx));

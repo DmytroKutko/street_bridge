@@ -48,6 +48,10 @@ abstract interface class GameRepository {
   /// Reconnects the caller and resumes the match once all disconnected players return.
   Future<Either<Failure, ResumeMatchResult>> resumeMatch(String matchId);
 
+  /// Confirms the round results (Continue) for the caller's seat. Idempotent:
+  /// past the AFK deadline the server deals the next round for everyone.
+  Future<Either<Failure, MultiplayerPlayerView>> continueRound(String matchId);
+
   /// Aborts a paused match (`user_decision` or `disconnect_timeout`).
   Future<Either<Failure, AbortMatchOutcome>> abortMatch({
     required String matchId,

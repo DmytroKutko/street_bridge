@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:street_bridge/core/widgets/breathing_shape_fill.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
 
 void main() {
@@ -86,6 +87,105 @@ void main() {
           hasEnabledState: true,
         ),
       );
+      handle.dispose();
+    });
+  });
+
+  group('PixelButton suggested hint', () {
+    Future<void> pumpHinted(
+      WidgetTester tester, {
+      required bool suggested,
+      VoidCallback? onPressed,
+      bool disableAnimations = false,
+    }) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: disableAnimations),
+            child: Scaffold(
+              body: Center(
+                child: PixelButton(
+                  label: 'Draw',
+                  semanticsId: 'test_button',
+                  suggested: suggested,
+                  onPressed: onPressed,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    bool fillActive(WidgetTester tester) => tester
+        .widget<BreathingShapeFill>(find.byType(BreathingShapeFill))
+        .active;
+
+    testWidgets('should not expose a hint value or tick when not suggested', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpHinted(tester, suggested: false, onPressed: () {});
+      await tester.pumpAndSettle();
+
+      expect(semanticsOf(tester).value, isEmpty);
+      expect(fillActive(tester), isFalse);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('should breathe and expose the hint value when suggested', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpHinted(tester, suggested: true, onPressed: () {});
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(semanticsOf(tester).value, PixelButton.suggestedSemanticsValue);
+      expect(fillActive(tester), isTrue);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('should show a static hint fill when motion is reduced', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpHinted(
+        tester,
+        suggested: true,
+        onPressed: () {},
+        disableAnimations: true,
+      );
+      await tester.pumpAndSettle();
+
+      expect(semanticsOf(tester).value, PixelButton.suggestedSemanticsValue);
+      expect(fillActive(tester), isTrue);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('should stop breathing once the hint is turned off', (
+      tester,
+    ) async {
+      await pumpHinted(tester, suggested: true, onPressed: () {});
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+
+      await pumpHinted(tester, suggested: false, onPressed: () {});
+      await tester.pumpAndSettle();
+
+      expect(fillActive(tester), isFalse);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('should ignore the hint while disabled', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpHinted(tester, suggested: true);
+      await tester.pumpAndSettle();
+
+      expect(semanticsOf(tester).value, isEmpty);
+      expect(fillActive(tester), isFalse);
       handle.dispose();
     });
   });

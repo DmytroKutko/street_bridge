@@ -62,6 +62,78 @@ Map<String, dynamic> _samplePlayerViewJson({
 
 void main() {
   group('game_dtos', () {
+    test(
+      'should parse round_end summary and round_continue gate in a view',
+      () {
+        final json = _samplePlayerViewJson();
+        final viewJson = json['view'] as Map<String, dynamic>;
+        viewJson['active_seat_index'] = null;
+        viewJson['round_end'] = <String, dynamic>{
+          'round_number': 3,
+          'reason': 'empty_hand',
+          'finisher_seat_index': 1,
+          'trailing_jack_count': 0,
+          'hand_penalties': {'0': 10, '1': 0},
+          'round_score_deltas': {'0': 10, '1': 0},
+          'updated_match_scores': {'0': 40, '1': 80},
+          'reset_to_zero_seat_indices': <int>[],
+          'final_hands': {
+            '0': [
+              {'suit': 'clubs', 'rank': 'K'},
+            ],
+            '1': <Object>[],
+          },
+          'finisher_last_move': [
+            {'suit': 'hearts', 'rank': '7'},
+            {'suit': 'spades', 'rank': '7'},
+          ],
+        };
+        viewJson['round_continue'] = <String, dynamic>{
+          'next_round_lead_seat': 1,
+          'confirmed_seat_indices': [1],
+          'deadline_at': '2026-12-13T10:01:00.000Z',
+        };
+
+        final view = parseMultiplayerPlayerView(json).view;
+
+        expect(view.isAwaitingRoundContinue, isTrue);
+        expect(view.roundEnd?.finalHands[0], const [
+          PlayingCard(suit: CardSuit.clubs, rank: CardRank.king),
+        ]);
+        expect(view.roundEnd?.finisherLastMove, const [
+          PlayingCard(suit: CardSuit.hearts, rank: CardRank.seven),
+          PlayingCard(suit: CardSuit.spades, rank: CardRank.seven),
+        ]);
+        expect(view.roundContinue?.confirmedSeatIndices, [1]);
+        expect(
+          view.roundContinue?.deadlineAt,
+          DateTime.utc(2026, 12, 13, 10, 1),
+        );
+      },
+    );
+
+    test('should parse round_continue_updated and round_started events', () {
+      final events = parseTurnEventList([
+        {
+          'type': 'round_continue_updated',
+          'round_number': 3,
+          'confirmed_seat_indices': [0],
+          'pending_seat_indices': [1],
+          'auto_confirmed_seat_indices': <int>[],
+        },
+        {'type': 'round_started', 'round_number': 4, 'starting_seat_index': 1},
+      ]);
+      expect(events, const [
+        RoundContinueUpdatedEvent(
+          roundNumber: 3,
+          confirmedSeatIndices: [0],
+          pendingSeatIndices: [1],
+          autoConfirmedSeatIndices: [],
+        ),
+        RoundStartedEvent(roundNumber: 4, startingSeatIndex: 1),
+      ]);
+    });
+
     test('should parse MultiplayerPlayerView with snake_case fields and int-key maps', () {
       final pauseJson = <String, dynamic>{
         'disconnected_user_ids': ['uid-guest'],

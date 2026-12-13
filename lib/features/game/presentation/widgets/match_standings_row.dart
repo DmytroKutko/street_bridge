@@ -18,6 +18,7 @@ class MatchStandingsRow extends StatelessWidget {
     required this.isLoser,
     required this.canKick,
     this.onKick,
+    this.cards,
     super.key,
   });
 
@@ -30,6 +31,9 @@ class MatchStandingsRow extends StatelessWidget {
   final bool isLoser;
   final bool canKick;
   final VoidCallback? onKick;
+
+  /// Final round cards line (remaining hand or the finisher's last move).
+  final Widget? cards;
 
   @override
   Widget build(BuildContext context) {
@@ -49,71 +53,79 @@ class MatchStandingsRow extends StatelessWidget {
           horizontal: AppSpacing.sm,
           vertical: 8,
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '#$rank',
-              style: AppTypography.mono(
-                fontSize: 13,
-                color: isWinner
-                    ? AppColors.statusOnline
-                    : AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Text(
-                seat.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.gameHud(
-                  fontSize: 14.5,
-                  color: AppColors.textLight,
-                ),
-              ),
-            ),
-            if (isHostSeat)
-              const _StatusChip(label: 'HOST', color: AppColors.accentNeonCyan),
-            if (isLoser)
-              _StatusChip(
-                label: 'match_end.loser'.tr(),
-                color: AppColors.statusError,
-              ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              '$score pts',
-              style: AppTypography.mono(
-                fontSize: 13,
-                color: isLoser
-                    ? AppColors.statusError
-                    : isWinner
-                    ? AppColors.statusOnline
-                    : AppColors.accentTextCyan,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              'game.losses_short'.tr(namedArgs: {'count': '$losses'}),
-              style: AppTypography.mono(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            if (canKick) ...[
-              const SizedBox(width: AppSpacing.xs),
-              PixelButton(
-                semanticsId: 'lobby_kick_player_${seat.seatIndex}',
-                label: 'lobby.kick'.tr(),
-                variant: PixelButtonVariant.danger,
-                height: 28,
-                fontSize: 11.5,
-                compact: true,
-                onPressed: onKick,
-              ),
-            ],
+            _scoreLine(),
+            if (cards != null) ...[const SizedBox(height: 4), cards!],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _scoreLine() {
+    final rankColor = isWinner
+        ? AppColors.statusOnline
+        : AppColors.textSecondary;
+    return Row(
+      children: [
+        Text(
+          '#$rank',
+          style: AppTypography.mono(fontSize: 13, color: rankColor),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            seat.displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.gameHud(
+              fontSize: 14.5,
+              color: AppColors.textLight,
+            ),
+          ),
+        ),
+        if (isHostSeat)
+          const _StatusChip(label: 'HOST', color: AppColors.accentNeonCyan),
+        if (isLoser)
+          _StatusChip(
+            label: 'match_end.loser'.tr(),
+            color: AppColors.statusError,
+          ),
+        const SizedBox(width: AppSpacing.xs),
+        Text(
+          '$score pts',
+          style: AppTypography.mono(
+            fontSize: 13,
+            color: isLoser
+                ? AppColors.statusError
+                : isWinner
+                ? AppColors.statusOnline
+                : AppColors.accentTextCyan,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Text(
+          'game.losses_short'.tr(namedArgs: {'count': '$losses'}),
+          style: AppTypography.mono(
+            fontSize: 12,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        if (canKick) ...[
+          const SizedBox(width: AppSpacing.xs),
+          PixelButton(
+            semanticsId: 'lobby_kick_player_${seat.seatIndex}',
+            label: 'lobby.kick'.tr(),
+            variant: PixelButtonVariant.danger,
+            height: 28,
+            fontSize: 11.5,
+            compact: true,
+            onPressed: onKick,
+          ),
+        ],
+      ],
     );
   }
 }

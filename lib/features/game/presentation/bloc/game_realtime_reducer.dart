@@ -161,6 +161,10 @@ RealtimeEventReduction reduceGameRealtimeEvent({
           uncoveredSixPending: false,
           winnerSeatIndex: event.winnerSeatIndex,
           loserSeatIndices: event.loserSeatIndices,
+          // Keep the final round tally (remaining hands / last move) from the
+          // `round_ended` event that precedes `match_ended` on the table topic:
+          // the same-version `player_state_synced` is skipped afterwards.
+          roundEnd: current.roundSummary ?? view.view.roundEnd,
         ),
       );
       final viewerSeat = view.view.viewerSeatIndex;

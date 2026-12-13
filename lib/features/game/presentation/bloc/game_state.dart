@@ -32,6 +32,8 @@ abstract class GameState with _$GameState {
     @Default(false) bool isNetworkUnstable,
     @Default(false) bool isSubmittingMove,
     @Default(0) int pauseRemainingSeconds,
+    @Default(false) bool isConfirmingRoundContinue,
+    @Default(0) int roundContinueRemainingSeconds,
     String? toastMessage,
     Failure? failure,
     String? abortedReason,
@@ -53,6 +55,18 @@ abstract class GameState with _$GameState {
       (playerView?.canPass ?? false) &&
       draftTurn.selectedCards.isEmpty &&
       !isSubmittingMove;
+
+  /// True while the round results gate waits for Continue confirmations.
+  bool get isAwaitingRoundContinue =>
+      playerView?.view.isAwaitingRoundContinue ?? false;
+
+  /// True once the local seat confirmed the current round results.
+  bool get hasConfirmedRoundContinue {
+    final view = playerView?.view;
+    final gate = view?.roundContinue;
+    if (view == null || gate == null) return false;
+    return gate.confirmedSeatIndices.contains(view.viewerSeatIndex);
+  }
 
   /// True when the local player is seat 0 (table host).
   bool get isViewerHost => playerView?.isViewerHost ?? false;
