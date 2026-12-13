@@ -116,7 +116,7 @@ Once the user finishes manual testing (keeping the emulator open):
 
 1. **Ask Confirmation:** Report the clean verification and performance summary, and ask the user whether to create the Pull Request.
 2. **Create PR (on confirmation):**
-   * **Bump the version first:** fetch the target branch and set `pubspec.yaml` `version` per `skills/personal/git-workflow.md` §4 (`develop`: build number `N` + 1; releases `develop → main` follow §5), then run `./scripts/check-version-bump.sh develop`.
+   * **Bump the version first:** fetch the target branch and set `pubspec.yaml` `version` per `skills/personal/git-workflow.md` §4 (`develop`: build number `N` + 1; releases go `release/vX.Y.Z → main` per §5), then run `./scripts/check-version-bump.sh develop`.
    * Commit cleanly using Conventional Commits (`skills/personal/git-workflow.md`), push the branch, and open a Pull Request into `develop` with `--assignee @me`.
    * Write a concise PR description containing strictly the implemented changes and concrete verification results.
    * Share the direct PR link and leave the PR open for the user to review and merge.

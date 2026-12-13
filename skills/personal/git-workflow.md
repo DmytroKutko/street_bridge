@@ -10,6 +10,7 @@ This skill defines the branching model, commit conventions, Pull Request flow, a
 | `develop` | Primary integration branch. All working branches start from and merge into `develop`. Never commit directly to `develop`. |
 | `feature/<name>` | All stages, features, infrastructure, documentation, design, and test work (e.g., `feature/02-ai-skills-and-docs`). |
 | `bug/<name>` | Bug fixes (e.g., `bug/fix-lobby-reconnect`). |
+| `release/vX.Y.Z` | Release candidate cut from `develop`; only bumps the version and merges into `main` (see §5). |
 
 ## 2. Pull Request Workflow
 
@@ -26,7 +27,7 @@ This skill defines the branching model, commit conventions, Pull Request flow, a
    * Keep PR descriptions concise and focused strictly on the concrete changes and technical verifications for that branch (do not add boilerplate workflow or language checklists).
 4. **Preserve stage branches:** Do **not** delete stage branches (`feature/01-*`, `feature/02-*`, etc.) after merging the Pull Request so milestone history stays visible in the repository.
 5. **Version bump in every PR:** Every PR bumps `pubspec.yaml` `version` per §4 (Versioning) as part of the PR itself; the `Version Bump` CI check fails otherwise.
-6. **Releases to `main`:** Merge `develop` → `main` only through the release flow in §5. Every push to `main` deploys the web build to GitHub Pages (`.github/workflows/deploy-web.yml`).
+6. **Releases to `main`:** Only `release/vX.Y.Z` branches merge into `main` (§5), followed by a `main → develop` back-merge. Every push to `main` deploys the web build to GitHub Pages (`.github/workflows/deploy-web.yml`).
 
 ## 3. Conventional Commits
 
@@ -49,8 +50,9 @@ Examples:
 
 | PR target | Required change | Example |
 | --- | --- | --- |
-| Any PR into `develop` (`feature/*`, `bug/*`, release prep) | Build number `N` **+1** over `develop`; `X.Y.Z` unchanged (only the release-prep PR also bumps the patch) | `1.0.0+7 → 1.0.0+8` |
-| Release PR `develop → main` | `X.Y.Z` strictly greater than `main` (patch `Z` **+1** per release) and `N` strictly greater than `main` | `main 1.0.0+1`, PR `1.0.1+9` |
+| PR into `develop` (`feature/*`, `bug/*`) | Build number `N` **+1** over `develop`; `X.Y.Z` unchanged | `1.0.0+7 → 1.0.0+8` |
+| Release PR `release/vX.Y.Z → main` | Patch `Z` **+1** and `N` **+1** over the `develop` it was cut from; must be strictly greater than `main` in both `X.Y.Z` and `N` | `develop 1.0.0+8` → `1.0.1+9` |
+| Back-merge PR `main → develop` | No extra change: brings the released `X.Y.Z+N` into `develop` (passes because `N` is already +1) | `develop` becomes `1.0.1+9` |
 
 * `N` is the store build number: it **never resets** and only ever increases (patch/minor/major bumps keep counting from the previous `N`).
 * The version bump is an ordinary change inside the PR (e.g. a commit `chore: bump version to 1.0.0+8`). No bot commits, no direct commits to `develop`/`main`.
@@ -59,10 +61,12 @@ Examples:
 * CI enforces the rule: job `Version Bump` in `.github/workflows/ci.yml` runs `./scripts/check-version-bump.sh <base-branch>` (run it locally the same way after `git fetch origin <base-branch>`).
 * The app shows the version as `v<X.Y.Z> (<N>)` (Main Menu footer `menu_app_version`, Options `options_app_version`).
 
-## 5. Release Flow (`develop → main`)
+## 5. Release Flow (`release/vX.Y.Z → main`, then back-merge)
 
-1. **Release prep PR into `develop`:** branch `feature/release-vX.Y.(Z+1)` from fresh `develop`, change only `pubspec.yaml` to `X.Y.(Z+1)+(N+1)` (commit `chore: bump version to X.Y.(Z+1)+(N+1)`), open a PR into `develop` (`--assignee @me`), wait for green CI and the owner's merge.
-2. **Release PR `develop → main`:** `gh pr create --base main --head develop --title "release: vX.Y.(Z+1)" --assignee @me`, body = concise changelog of the PRs merged since the previous release (`git log --oneline --merges <prev-tag>..origin/develop`). Watch CI (`Version Bump` checks `X.Y.Z` and `N` against `main`) and leave it for the owner to merge with a **merge commit** (not squash) so `develop` and `main` share history.
+Develop `X.Y.Z+N` is released as `X.Y.(Z+1)+(N+1)`. Avoid merging into `develop` while a release PR is open (release freeze) so the back-merge stays conflict-free.
+
+1. **Release candidate:** from fresh `develop` create `release/vX.Y.(Z+1)`; change only `pubspec.yaml` to `X.Y.(Z+1)+(N+1)` (commit `chore: bump version to X.Y.(Z+1)+(N+1)`); run `./scripts/check-version-bump.sh main` after `git fetch origin main`.
+2. **Release PR into `main`:** `gh pr create --base main --title "release: vX.Y.(Z+1)" --assignee @me`, body = concise changelog of the PRs merged since the previous release (`git log --oneline --merges origin/main..origin/develop`). Watch CI and leave it for the owner to merge with a **merge commit** (not squash) so `develop` and `main` share history.
 3. **Verify deployment:** after the merge, watch `Deploy Web (GitHub Pages)` (`gh run list --workflow deploy-web.yml --branch main --limit 1`, then `gh run watch <id>`) and open `https://dmytrokutko.github.io/street_bridge/` (smoke case `SMK-22`).
 4. **Tag (ask the owner first):** annotated tag on the merged `main` commit, then push it:
    ```bash
@@ -70,6 +74,7 @@ Examples:
    git tag -a vX.Y.Z origin/main -m "vX.Y.Z: <one-line summary>"
    git push origin vX.Y.Z
    ```
+5. **Back-merge `main → develop`:** `gh pr create --base develop --head main --title "chore: back-merge vX.Y.Z into develop" --assignee @me`; the owner merges it with a merge commit. If `develop` moved on during the release (pubspec conflict or `Version Bump` failure), instead branch `release/vX.Y.Z-sync` from `develop`, `git merge origin/main`, set `pubspec.yaml` to the released `X.Y.Z` with `N` = max(`develop` N, `main` N) + 1, and open that PR into `develop`.
 
 Historical milestone tags (`v0.1-design`, `v0.2-architecture`, `v0.3-playable-mvp`) stay as they are; from `v1.0.1` on, tags follow `vX.Y.Z`.
 
