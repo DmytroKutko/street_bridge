@@ -1,38 +1,55 @@
 #!/usr/bin/env bash
-# Verifies that a Pull Request bumps the `pubspec.yaml` version as required by
-# the release rules in `skills/personal/git-workflow.md` (§ Versioning):
+# Verifies the `pubspec.yaml` version of a Pull Request against the release
+# rules in `skills/personal/git-workflow.md` (§ Versioning). `develop` always
+# carries the version of the NEXT release, so a release never adds commits that
+# `develop` lacks and no `main → develop` back-merge is needed:
 #
-#   * PR into `develop` → build number N strictly greater, X.Y.Z not lower
-#                         (feature/bug PRs); the `main → develop` back-merge
-#                         passes with a greater X.Y.Z and the same N.
-#   * PR into `main`    → X.Y.Z strictly greater (patch bump per release);
-#                         build number N unchanged from `develop` (never lower).
+#   * PR into `develop` → build number N strictly greater than `develop`,
+#                         X.Y.Z not lower than `develop` and strictly greater
+#                         than `main` (the first PR after a release raises it).
+#   * PR into `main`    → release candidate `release/vX.Y.Z` cut from `develop`
+#                         without own commits: version equal to `develop`,
+#                         X.Y.Z strictly greater than `main`, N not lower.
 #
 # Usage:
 #   ./scripts/check-version-bump.sh <base-branch>
-#       Compares the working tree `pubspec.yaml` with `origin/<base-branch>`.
-#   ./scripts/check-version-bump.sh <base-branch> <base-version> <head-version>
-#       Compares two explicit `X.Y.Z+N` strings (used by self-tests).
+#       Compares the working tree `pubspec.yaml` with `origin/<base-branch>`
+#       and the other long-lived branch (`origin/main` for a `develop` PR,
+#       `origin/develop` for a `main` PR). Fetch both before running.
+#   ./scripts/check-version-bump.sh <base-branch> <base-version> <head-version> <other-version>
+#       Compares explicit `X.Y.Z+N` strings (used by self-tests); <other-version>
+#       is `main`'s version for a `develop` PR and `develop`'s for a `main` PR.
 set -euo pipefail
 
 usage() {
-  echo "Usage: $0 <develop|main> [<base-version> <head-version>]" >&2
+  echo "Usage: $0 <develop|main> [<base-version> <head-version> <other-version>]" >&2
   exit 2
 }
 
-[[ $# -eq 1 || $# -eq 3 ]] || usage
+[[ $# -eq 1 || $# -eq 4 ]] || usage
 base_branch="$1"
+
+case "$base_branch" in
+  develop) other_branch="main" ;;
+  main) other_branch="develop" ;;
+  *)
+    echo "No version rule for base branch '${base_branch}'; skipping."
+    exit 0
+    ;;
+esac
 
 read_pubspec_version() {
   sed -n 's/^version:[[:space:]]*\([^[:space:]#]*\).*/\1/p' | head -n 1
 }
 
-if [[ $# -eq 3 ]]; then
+if [[ $# -eq 4 ]]; then
   base_version="$2"
   head_version="$3"
+  other_version="$4"
 else
   base_version="$(git show "origin/${base_branch}:pubspec.yaml" | read_pubspec_version)"
   head_version="$(read_pubspec_version < pubspec.yaml)"
+  other_version="$(git show "origin/${other_branch}:pubspec.yaml" | read_pubspec_version)"
 fi
 
 version_regex='^([0-9]+)\.([0-9]+)\.([0-9]+)\+([0-9]+)$'
@@ -46,24 +63,24 @@ parse() {
 }
 
 parse "Base (${base_branch})" "$base_version"
-[[ "$base_version" =~ $version_regex ]]
-base_semver=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-base_build="${BASH_REMATCH[4]}"
-
 parse "PR" "$head_version"
-[[ "$head_version" =~ $version_regex ]]
-head_semver=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-head_build="${BASH_REMATCH[4]}"
+parse "Other (${other_branch})" "$other_version"
 
-# Prints -1, 0 or 1 comparing head X.Y.Z with base X.Y.Z.
+semver_of() { [[ "$1" =~ $version_regex ]] && echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]}"; }
+build_of() { [[ "$1" =~ $version_regex ]] && echo "${BASH_REMATCH[4]}"; }
+
+# compare_semver <a> <b> → 1 when a > b, -1 when a < b, 0 when equal (X.Y.Z only).
 compare_semver() {
+  local -a a b
+  read -r -a a <<< "$(semver_of "$1")"
+  read -r -a b <<< "$(semver_of "$2")"
   local i
   for i in 0 1 2; do
-    if ((10#${head_semver[$i]} > 10#${base_semver[$i]})); then
+    if ((10#${a[$i]} > 10#${b[$i]})); then
       echo 1
       return
     fi
-    if ((10#${head_semver[$i]} < 10#${base_semver[$i]})); then
+    if ((10#${a[$i]} < 10#${b[$i]})); then
       echo -1
       return
     fi
@@ -71,33 +88,37 @@ compare_semver() {
   echo 0
 }
 
-semver_cmp="$(compare_semver)"
-build_bumped=$((10#$head_build > 10#$base_build))
-build_lowered=$((10#$head_build < 10#$base_build))
+head_build="$(build_of "$head_version")"
+base_build="$(build_of "$base_version")"
 
 echo "Base ${base_branch}: ${base_version}"
+echo "Other ${other_branch}: ${other_version}"
 echo "PR head:      ${head_version}"
 
 fail() {
   echo "::error::$1" >&2
-  echo "Fix: rebase on origin/${base_branch} and set pubspec.yaml version as described in skills/personal/git-workflow.md (Versioning)." >&2
+  echo "Fix: set pubspec.yaml version as described in skills/personal/git-workflow.md (Versioning)." >&2
   exit 1
 }
 
 case "$base_branch" in
   develop)
-    ((semver_cmp >= 0)) || fail "PR lowers X.Y.Z below develop (${base_version} → ${head_version})."
-    ((build_lowered == 0)) || fail "PR lowers the build number below develop (+${head_build} < +${base_build})."
-    # A release back-merge raises X.Y.Z and keeps N; every other PR bumps N.
-    ((build_bumped == 1 || semver_cmp == 1)) || fail "PR into develop must bump the build number: expected +$((10#$base_build + 1)), got +${head_build}."
+    main_version="$other_version"
+    (($(compare_semver "$head_version" "$base_version") >= 0)) ||
+      fail "PR lowers X.Y.Z below develop (${base_version} → ${head_version})."
+    ((10#$head_build > 10#$base_build)) ||
+      fail "PR into develop must bump the build number: expected +$((10#$base_build + 1)), got +${head_build}."
+    (($(compare_semver "$head_version" "$main_version") == 1)) ||
+      fail "develop must carry the next release version: X.Y.Z must be greater than main (${main_version}); the first PR after a release raises it (e.g. patch +1)."
     ;;
   main)
-    ((semver_cmp == 1)) || fail "Release PR into main must bump X.Y.Z (patch +1), got ${head_version} vs ${base_version}."
-    ((build_lowered == 0)) || fail "Release PR into main must not lower the build number: got +${head_build} vs +${base_build}."
-    ;;
-  *)
-    echo "No version rule for base branch '${base_branch}'; skipping."
-    exit 0
+    develop_version="$other_version"
+    [[ "$head_version" == "$develop_version" ]] ||
+      fail "Release PR into main must carry develop's version unchanged (${develop_version}), got ${head_version}: cut release/vX.Y.Z from the latest develop without own commits."
+    (($(compare_semver "$head_version" "$base_version") == 1)) ||
+      fail "Release PR into main must raise X.Y.Z above main (${base_version}), got ${head_version}."
+    ((10#$head_build >= 10#$base_build)) ||
+      fail "Release PR into main must not lower the build number: got +${head_build} vs +${base_build}."
     ;;
 esac
 

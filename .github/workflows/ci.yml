@@ -20,10 +20,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch base branch
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+      # The rule compares against both long-lived branches: a `develop` PR must
+      # stay above `main`, a release PR into `main` must equal `develop`.
+      - name: Fetch develop and main
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/develop:refs/remotes/origin/develop" "+refs/heads/main:refs/remotes/origin/main"
 
       - name: Check version bump against base branch
         env:
