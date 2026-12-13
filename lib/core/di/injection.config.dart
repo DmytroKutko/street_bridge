@@ -15,31 +15,87 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:street_bridge/core/audio/audio_service.dart' as _i42;
+import 'package:street_bridge/core/auth/account_auth_service.dart' as _i353;
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart' as _i543;
+import 'package:street_bridge/core/auth/biometric_service.dart' as _i571;
 import 'package:street_bridge/core/concurrency/compute_runner.dart' as _i618;
 import 'package:street_bridge/core/network/connectivity_service.dart' as _i808;
 import 'package:street_bridge/core/network/realtime_connection_service.dart'
     as _i225;
+import 'package:street_bridge/core/network/realtime_token_provider.dart'
+    as _i681;
 import 'package:street_bridge/core/network/supabase_edge_client.dart' as _i486;
 import 'package:street_bridge/core/storage/reactive_preferences.dart' as _i698;
 import 'package:street_bridge/core/storage/secure_storage_service.dart'
     as _i583;
+import 'package:street_bridge/features/auth/data/datasources/account_remote_data_source.dart'
+    as _i232;
 import 'package:street_bridge/features/auth/data/datasources/auth_local_data_source.dart'
     as _i921;
 import 'package:street_bridge/features/auth/data/datasources/auth_remote_data_source.dart'
     as _i339;
+import 'package:street_bridge/features/auth/data/repositories/account_repository_impl.dart'
+    as _i337;
 import 'package:street_bridge/features/auth/data/repositories/auth_repository_impl.dart'
     as _i52;
+import 'package:street_bridge/features/auth/data/repositories/biometric_repository_impl.dart'
+    as _i971;
+import 'package:street_bridge/features/auth/domain/repositories/account_repository.dart'
+    as _i351;
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart'
     as _i431;
+import 'package:street_bridge/features/auth/domain/repositories/biometric_repository.dart'
+    as _i468;
+import 'package:street_bridge/features/auth/domain/usecases/check_nickname_availability_use_case.dart'
+    as _i218;
+import 'package:street_bridge/features/auth/domain/usecases/complete_registration_use_case.dart'
+    as _i1016;
+import 'package:street_bridge/features/auth/domain/usecases/discard_guest_import_use_case.dart'
+    as _i897;
 import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart'
     as _i395;
 import 'package:street_bridge/features/auth/domain/usecases/ensure_guest_session_use_case.dart'
     as _i147;
+import 'package:street_bridge/features/auth/domain/usecases/get_account_info_use_case.dart'
+    as _i233;
+import 'package:street_bridge/features/auth/domain/usecases/get_biometric_availability_use_case.dart'
+    as _i1021;
 import 'package:street_bridge/features/auth/domain/usecases/get_cached_guest_profile_use_case.dart'
     as _i50;
+import 'package:street_bridge/features/auth/domain/usecases/import_guest_history_use_case.dart'
+    as _i457;
+import 'package:street_bridge/features/auth/domain/usecases/is_biometric_unlock_required_use_case.dart'
+    as _i616;
+import 'package:street_bridge/features/auth/domain/usecases/mark_biometric_offer_shown_use_case.dart'
+    as _i641;
+import 'package:street_bridge/features/auth/domain/usecases/prepare_account_upgrade_use_case.dart'
+    as _i525;
+import 'package:street_bridge/features/auth/domain/usecases/register_with_email_use_case.dart'
+    as _i228;
+import 'package:street_bridge/features/auth/domain/usecases/resend_email_verification_use_case.dart'
+    as _i476;
+import 'package:street_bridge/features/auth/domain/usecases/send_password_reset_use_case.dart'
+    as _i655;
+import 'package:street_bridge/features/auth/domain/usecases/set_biometric_unlock_use_case.dart'
+    as _i517;
+import 'package:street_bridge/features/auth/domain/usecases/should_offer_biometric_unlock_use_case.dart'
+    as _i619;
+import 'package:street_bridge/features/auth/domain/usecases/sign_in_with_email_use_case.dart'
+    as _i850;
+import 'package:street_bridge/features/auth/domain/usecases/sign_in_with_social_use_case.dart'
+    as _i362;
+import 'package:street_bridge/features/auth/domain/usecases/sign_out_use_case.dart'
+    as _i530;
+import 'package:street_bridge/features/auth/domain/usecases/unlock_with_biometrics_use_case.dart'
+    as _i13;
+import 'package:street_bridge/features/auth/domain/usecases/watch_biometric_unlock_use_case.dart'
+    as _i847;
+import 'package:street_bridge/features/auth/presentation/bloc/account_bloc.dart'
+    as _i229;
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart'
     as _i194;
+import 'package:street_bridge/features/auth/presentation/bloc/nickname_bloc.dart'
+    as _i732;
 import 'package:street_bridge/features/game/data/datasources/game_remote_data_source.dart'
     as _i528;
 import 'package:street_bridge/features/game/data/repositories/game_repository_impl.dart'
@@ -89,7 +145,7 @@ import 'package:street_bridge/features/lobby/data/repositories/lobby_repository_
 import 'package:street_bridge/features/lobby/domain/repositories/lobby_repository.dart'
     as _i549;
 import 'package:street_bridge/features/lobby/domain/usecases/cancel_invite_use_case.dart'
-    as _i218;
+    as _i219;
 import 'package:street_bridge/features/lobby/domain/usecases/close_table_use_case.dart'
     as _i242;
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart'
@@ -136,6 +192,8 @@ import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_
     as _i705;
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart'
     as _i631;
+import 'package:street_bridge/features/settings/presentation/bloc/account_settings_bloc.dart'
+    as _i775;
 import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.dart'
     as _i192;
 import 'package:talker_flutter/talker_flutter.dart' as _i207;
@@ -153,6 +211,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i808.ConnectivityService>(
       () => _i808.ConnectivityPlusService(gh<_i895.Connectivity>()),
     );
+    gh.lazySingleton<_i468.BiometricRepository>(
+      () => _i971.BiometricRepositoryImpl(
+        gh<_i571.BiometricService>(),
+        gh<_i698.ReactivePreferences>(),
+        gh<_i207.Talker>(),
+      ),
+    );
     gh.lazySingleton<_i618.ComputeRunner>(
       () => const _i618.FlutterComputeRunner(),
     );
@@ -160,6 +225,11 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i42.FlameAudioService(
         gh<_i698.ReactivePreferences>(),
         gh<_i207.Talker>(),
+      ),
+    );
+    gh.lazySingleton<_i847.WatchBiometricUnlockUseCase>(
+      () => _i847.WatchBiometricUnlockUseCaseImpl(
+        gh<_i468.BiometricRepository>(),
       ),
     );
     gh.lazySingleton<_i27.MenuRepository>(
@@ -180,6 +250,11 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i467.SupabaseLobbyRemoteDataSource(
         gh<_i486.SupabaseEdgeClient>(),
         gh<_i225.RealtimeConnectionService>(),
+      ),
+    );
+    gh.lazySingleton<_i641.MarkBiometricOfferShownUseCase>(
+      () => _i641.MarkBiometricOfferShownUseCaseImpl(
+        gh<_i468.BiometricRepository>(),
       ),
     );
     gh.lazySingleton<_i261.SettingsRepository>(
@@ -221,6 +296,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i423.AbortMatchUseCase>(
       () => _i423.AbortMatchUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.lazySingleton<_i232.AccountRemoteDataSource>(
+      () => _i232.AccountRemoteDataSourceImpl(gh<_i486.SupabaseEdgeClient>()),
+    );
     gh.lazySingleton<_i431.AuthRepository>(
       () => _i52.AuthRepositoryImpl(
         gh<_i339.AuthRemoteDataSource>(),
@@ -250,11 +328,24 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i668.PlayTurnUseCase>(
       () => _i668.PlayTurnUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.lazySingleton<_i1021.GetBiometricAvailabilityUseCase>(
+      () => _i1021.GetBiometricAvailabilityUseCaseImpl(
+        gh<_i468.BiometricRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i517.SetBiometricUnlockUseCase>(
+      () =>
+          _i517.SetBiometricUnlockUseCaseImpl(gh<_i468.BiometricRepository>()),
+    );
     gh.lazySingleton<_i50.GetCachedGuestProfileUseCase>(
       () => _i50.GetCachedGuestProfileUseCaseImpl(gh<_i431.AuthRepository>()),
     );
     gh.lazySingleton<_i705.SetSfxEnabledUseCase>(
       () => _i705.SetSfxEnabledUseCaseImpl(gh<_i261.SettingsRepository>()),
+    );
+    gh.lazySingleton<_i13.UnlockWithBiometricsUseCase>(
+      () =>
+          _i13.UnlockWithBiometricsUseCaseImpl(gh<_i468.BiometricRepository>()),
     );
     gh.lazySingleton<_i549.LobbyRepository>(
       () => _i579.LobbyRepositoryImpl(
@@ -277,6 +368,16 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i589.GetMatchHistoryUseCase>(
       () => _i589.GetMatchHistoryUseCaseImpl(gh<_i482.HistoryRepository>()),
     );
+    gh.lazySingleton<_i351.AccountRepository>(
+      () => _i337.AccountRepositoryImpl(
+        gh<_i353.AccountAuthService>(),
+        gh<_i232.AccountRemoteDataSource>(),
+        gh<_i921.AuthLocalDataSource>(),
+        gh<_i225.RealtimeConnectionService>(),
+        gh<_i681.RealtimeTokenProvider>(),
+        gh<_i207.Talker>(),
+      ),
+    );
     gh.lazySingleton<_i559.WatchGameRealtimeUseCase>(
       () => _i559.WatchGameRealtimeUseCaseImpl(gh<_i955.GameRepository>()),
     );
@@ -286,11 +387,29 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i760.GetServerNowUseCase>(
       () => _i760.GetServerNowUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.lazySingleton<_i616.IsBiometricUnlockRequiredUseCase>(
+      () => _i616.IsBiometricUnlockRequiredUseCaseImpl(
+        gh<_i351.AccountRepository>(),
+        gh<_i468.BiometricRepository>(),
+      ),
+    );
     gh.lazySingleton<_i815.PassTurnUseCase>(
       () => _i815.PassTurnUseCaseImpl(gh<_i955.GameRepository>()),
     );
     gh.lazySingleton<_i331.PauseMatchUseCase>(
       () => _i331.PauseMatchUseCaseImpl(gh<_i955.GameRepository>()),
+    );
+    gh.lazySingleton<_i530.SignOutUseCase>(
+      () => _i530.SignOutUseCaseImpl(
+        gh<_i351.AccountRepository>(),
+        gh<_i468.BiometricRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i619.ShouldOfferBiometricUnlockUseCase>(
+      () => _i619.ShouldOfferBiometricUnlockUseCaseImpl(
+        gh<_i351.AccountRepository>(),
+        gh<_i468.BiometricRepository>(),
+      ),
     );
     gh.factory<_i139.GameBloc>(
       () => _i139.GameBloc(
@@ -309,20 +428,27 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i42.AudioService>(),
       ),
     );
-    gh.factory<_i194.AuthBloc>(
-      () => _i194.AuthBloc(
-        gh<_i147.EnsureGuestSessionUseCase>(),
-        gh<_i50.GetCachedGuestProfileUseCase>(),
-      ),
-    );
     gh.lazySingleton<_i480.LeaveTableUseCase>(
       () => _i480.LeaveTableUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
     gh.lazySingleton<_i661.KickPlayerUseCase>(
       () => _i661.KickPlayerUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
+    gh.lazySingleton<_i897.DiscardGuestImportUseCase>(
+      () => _i897.DiscardGuestImportUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i525.PrepareAccountUpgradeUseCase>(
+      () =>
+          _i525.PrepareAccountUpgradeUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
     gh.lazySingleton<_i438.WatchTableLobbyUseCase>(
       () => _i438.WatchTableLobbyUseCaseImpl(gh<_i549.LobbyRepository>()),
+    );
+    gh.lazySingleton<_i655.SendPasswordResetUseCase>(
+      () => _i655.SendPasswordResetUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i850.SignInWithEmailUseCase>(
+      () => _i850.SignInWithEmailUseCaseImpl(gh<_i351.AccountRepository>()),
     );
     gh.lazySingleton<_i802.StartMatchUseCase>(
       () => _i802.StartMatchUseCaseImpl(gh<_i549.LobbyRepository>()),
@@ -339,14 +465,34 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i516.RespondInviteUseCase>(
       () => _i516.RespondInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
+    gh.lazySingleton<_i362.SignInWithSocialUseCase>(
+      () => _i362.SignInWithSocialUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i218.CheckNicknameAvailabilityUseCase>(
+      () => _i218.CheckNicknameAvailabilityUseCaseImpl(
+        gh<_i351.AccountRepository>(),
+      ),
+    );
     gh.lazySingleton<_i361.InvitePlayerUseCase>(
       () => _i361.InvitePlayerUseCaseImpl(gh<_i549.LobbyRepository>()),
+    );
+    gh.lazySingleton<_i457.ImportGuestHistoryUseCase>(
+      () => _i457.ImportGuestHistoryUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i476.ResendEmailVerificationUseCase>(
+      () => _i476.ResendEmailVerificationUseCaseImpl(
+        gh<_i351.AccountRepository>(),
+      ),
     );
     gh.lazySingleton<_i678.PlayAgainUseCase>(
       () => _i678.PlayAgainUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
-    gh.lazySingleton<_i218.CancelInviteUseCase>(
-      () => _i218.CancelInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
+    gh.lazySingleton<_i1016.CompleteRegistrationUseCase>(
+      () =>
+          _i1016.CompleteRegistrationUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i219.CancelInviteUseCase>(
+      () => _i219.CancelInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
     gh.factory<_i192.SettingsBloc>(
       () => _i192.SettingsBloc(
@@ -356,6 +502,31 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.factory<_i208.HistoryBloc>(
       () => _i208.HistoryBloc(gh<_i589.GetMatchHistoryUseCase>()),
+    );
+    gh.lazySingleton<_i233.GetAccountInfoUseCase>(
+      () => _i233.GetAccountInfoUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i228.RegisterWithEmailUseCase>(
+      () => _i228.RegisterWithEmailUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.factoryParam<_i732.NicknameBloc, Duration?, dynamic>(
+      (debounce, _) => _i732.NicknameBloc(
+        gh<_i218.CheckNicknameAvailabilityUseCase>(),
+        gh<_i1016.CompleteRegistrationUseCase>(),
+        gh<_i530.SignOutUseCase>(),
+        debounce: debounce,
+      ),
+    );
+    gh.factory<_i775.AccountSettingsBloc>(
+      () => _i775.AccountSettingsBloc(
+        gh<_i233.GetAccountInfoUseCase>(),
+        gh<_i50.GetCachedGuestProfileUseCase>(),
+        gh<_i1021.GetBiometricAvailabilityUseCase>(),
+        gh<_i847.WatchBiometricUnlockUseCase>(),
+        gh<_i517.SetBiometricUnlockUseCase>(),
+        gh<_i476.ResendEmailVerificationUseCase>(),
+        gh<_i530.SignOutUseCase>(),
+      ),
     );
     gh.factory<_i396.MenuBloc>(
       () => _i396.MenuBloc(
@@ -372,19 +543,45 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i42.AudioService>(),
       ),
     );
+    gh.factory<_i194.AuthBloc>(
+      () => _i194.AuthBloc(
+        gh<_i147.EnsureGuestSessionUseCase>(),
+        gh<_i50.GetCachedGuestProfileUseCase>(),
+        gh<_i233.GetAccountInfoUseCase>(),
+        gh<_i616.IsBiometricUnlockRequiredUseCase>(),
+        gh<_i13.UnlockWithBiometricsUseCase>(),
+        gh<_i619.ShouldOfferBiometricUnlockUseCase>(),
+        gh<_i641.MarkBiometricOfferShownUseCase>(),
+        gh<_i517.SetBiometricUnlockUseCase>(),
+        gh<_i530.SignOutUseCase>(),
+      ),
+    );
     gh.factory<_i374.LobbyBloc>(
       () => _i374.LobbyBloc(
         gh<_i97.GetCurrentSessionUseCase>(),
         gh<_i438.WatchTableLobbyUseCase>(),
         gh<_i203.SearchPlayersUseCase>(),
         gh<_i361.InvitePlayerUseCase>(),
-        gh<_i218.CancelInviteUseCase>(),
+        gh<_i219.CancelInviteUseCase>(),
         gh<_i661.KickPlayerUseCase>(),
         gh<_i802.StartMatchUseCase>(),
         gh<_i678.PlayAgainUseCase>(),
         gh<_i480.LeaveTableUseCase>(),
         gh<_i242.CloseTableUseCase>(),
         gh<_i42.AudioService>(),
+      ),
+    );
+    gh.factoryParam<_i229.AccountBloc, Duration?, dynamic>(
+      (nicknameDebounce, _) => _i229.AccountBloc(
+        gh<_i525.PrepareAccountUpgradeUseCase>(),
+        gh<_i228.RegisterWithEmailUseCase>(),
+        gh<_i850.SignInWithEmailUseCase>(),
+        gh<_i362.SignInWithSocialUseCase>(),
+        gh<_i457.ImportGuestHistoryUseCase>(),
+        gh<_i897.DiscardGuestImportUseCase>(),
+        gh<_i218.CheckNicknameAvailabilityUseCase>(),
+        gh<_i655.SendPasswordResetUseCase>(),
+        nicknameDebounce: nicknameDebounce,
       ),
     );
     return this;

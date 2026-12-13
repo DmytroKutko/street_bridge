@@ -7,10 +7,11 @@ import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/supabase_edge_client.dart';
 import 'package:street_bridge/features/auth/data/dtos/guest_profile_dto.dart';
 
-/// Thin remote I/O wrapper orchestrating persistent anonymous sign-in, profile
-/// ensure, global Realtime registration, and SFX preload.
+/// Thin remote I/O wrapper orchestrating the persistent Firebase session
+/// (anonymous guest, or a restored registered account), profile ensure,
+/// global Realtime registration, and SFX preload.
 abstract interface class AuthRemoteDataSource {
-  /// UID of the anonymous Firebase user persisted on this device, if already
+  /// UID of the Firebase user persisted on this device, if already
   /// restored by the SDK.
   String? get currentUid;
 

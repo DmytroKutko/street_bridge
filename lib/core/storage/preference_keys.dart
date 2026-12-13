@@ -44,10 +44,25 @@ abstract final class PreferenceKeys {
     defaultValue: '',
   );
 
+  /// Whether a persisted registered session must be unlocked with
+  /// biometrics / device PIN on cold start.
+  static const PreferenceKey<bool> biometricUnlockEnabled = PreferenceKey<bool>(
+    name: 'auth_biometric_unlock_enabled',
+    defaultValue: false,
+  );
+
+  /// Whether the one-time biometric opt-in prompt was already shown.
+  static const PreferenceKey<bool> biometricOfferShown = PreferenceKey<bool>(
+    name: 'auth_biometric_offer_shown',
+    defaultValue: false,
+  );
+
   static final Set<String> allowList = {
     sfxEnabled.name,
     themeMode.name,
     webHistoryCache.name,
     guestProfileCache.name,
+    biometricUnlockEnabled.name,
+    biometricOfferShown.name,
   };
 }

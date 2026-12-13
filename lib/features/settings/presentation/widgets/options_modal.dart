@@ -1,19 +1,53 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:street_bridge/core/router/app_routes.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
+import 'package:street_bridge/features/settings/presentation/bloc/account_settings_bloc.dart';
+import 'package:street_bridge/features/settings/presentation/bloc/account_settings_state.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/settings_event.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/settings_state.dart';
+import 'package:street_bridge/features/settings/presentation/widgets/logout_confirm_dialog.dart';
+import 'package:street_bridge/features/settings/presentation/widgets/options_account_section.dart';
 import 'package:street_bridge/features/settings/presentation/widgets/pixel_sfx_switch_widget.dart';
 
-/// Midnight Club Options modal hosting the MVP Sound Effects (SFX) toggle.
+/// Midnight Club Options modal: Sound Effects toggle and the Account section.
 class OptionsModal extends StatelessWidget {
   const OptionsModal({required this.onClose, super.key});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AccountSettingsBloc, AccountSettingsState>(
+      listenWhen: (previous, current) =>
+          previous.status != current.status &&
+          current.status == AccountSettingsStatus.signedOut,
+      listener: (context, _) =>
+          context.go(AppRoutes.splash, extra: 'account.toasts.signed_out'.tr()),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _OptionsPanel(onClose: onClose),
+          BlocSelector<AccountSettingsBloc, AccountSettingsState, bool>(
+            selector: (state) => state.isLogoutConfirmOpen,
+            builder: (context, isOpen) =>
+                isOpen ? const LogoutConfirmDialog() : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OptionsPanel extends StatelessWidget {
+  const _OptionsPanel({required this.onClose});
 
   final VoidCallback onClose;
 
@@ -42,6 +76,8 @@ class OptionsModal extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: AppSpacing.md),
+          const OptionsAccountSection(),
           const SizedBox(height: AppSpacing.lg),
           SizedBox(
             width: 220,

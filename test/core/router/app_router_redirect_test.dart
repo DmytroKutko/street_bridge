@@ -21,6 +21,17 @@ void main() {
       );
     });
 
+    test('lets the nickname step through and guards the Account screen', () {
+      expect(
+        redirectWithoutSession(AppRoutes.nickname, sessionReady: false),
+        isNull,
+      );
+      expect(
+        redirectWithoutSession(AppRoutes.account, sessionReady: false),
+        AppRoutes.splash,
+      );
+    });
+
     test('leaves Splash and signed-in navigation untouched', () {
       expect(
         redirectWithoutSession(AppRoutes.splash, sessionReady: false),

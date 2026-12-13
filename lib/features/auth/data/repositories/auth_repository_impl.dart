@@ -8,12 +8,14 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:street_bridge/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:street_bridge/features/auth/data/dtos/guest_profile_dto.dart';
+import 'package:street_bridge/features/auth/domain/entities/auth_failure_codes.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
-/// Single source of truth for the active anonymous [GuestProfile]: the
-/// `/profiles/ensure` response wins, the local cache is only a fast hint.
+/// Single source of truth for the active [GuestProfile] (anonymous guest or
+/// restored registered account): the `/profiles/ensure` response wins, the
+/// local cache is only a fast hint.
 @LazySingleton(as: AuthRepository)
 final class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(
@@ -66,6 +68,19 @@ final class AuthRepositoryImpl implements AuthRepository {
         stackTrace,
         '[AuthRepository] ensureGuestSession auth failure',
       );
+      return Left(mapExceptionToFailure(error));
+    } on ServerException catch (error, stackTrace) {
+      // A registered Firebase user without a profile (interrupted sign-up):
+      // an expected state the splash routes to the nickname screen.
+      if (error.code == AuthFailureCodes.registrationRequired) {
+        _talker.info('[AuthRepository] registered account needs a nickname.');
+      } else {
+        _talker.handle(
+          error,
+          stackTrace,
+          '[AuthRepository] ensureGuestSession failed',
+        );
+      }
       return Left(mapExceptionToFailure(error));
     } on Object catch (error, stackTrace) {
       _talker.handle(
