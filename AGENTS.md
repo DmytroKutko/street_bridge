@@ -18,7 +18,7 @@ This file is the single source of truth for all AI coding agents working on the 
 2. **Git Workflow (`main` + `develop` + `feature/*` / `bug/*` / `release/*`):**
    * Never commit directly to `main` or `develop`.
    * Create working branches from `develop` using `feature/*` or `bug/*` prefixes and merge via GitHub Pull Request into `develop`.
-   * Every PR bumps the `pubspec.yaml` version (`X.Y.Z+N`): `+N` by 1 into `develop`; releases branch `release/vX.Y.Z` from `develop` (patch `Z` +1, `N` unchanged), merge into `main` (deploys the web build to GitHub Pages), then back-merge `main → develop`. CI enforces the bump.
+   * Every PR into `develop` bumps the `pubspec.yaml` build number `+N` by 1; `develop` always carries the next release `X.Y.Z` (greater than `main`). A release is a `release/vX.Y.Z` branch cut from `develop` without own commits and merged into `main`, which deploys the Supabase backend and then the web build to GitHub Pages. No `main → develop` back-merge. CI enforces the versions.
    * Read [`skills/personal/git-workflow.md`](skills/personal/git-workflow.md) before performing Git operations.
 3. **Stay Strictly in Scope:**
    * Implement only the requested stage or task. Do not jump ahead into unrequested features, architecture layers, or UI code.
