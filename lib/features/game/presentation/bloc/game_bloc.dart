@@ -184,6 +184,13 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     on<InputRejectionCleared>(
       (_, emit) => emit(state.copyWith(inputRejection: null)),
     );
+    on<LastMoveToggled>((_, emit) {
+      if (state.playerView?.view.topDiscardCard == null) return;
+      emit(state.copyWith(isLastMoveVisible: !state.isLastMoveVisible));
+    });
+    on<LastMoveHidden>(
+      (_, emit) => emit(state.copyWith(isLastMoveVisible: false)),
+    );
   }
 
   void _onCardTapped(CardTapped event, Emitter<GameState> emit) {

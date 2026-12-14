@@ -156,3 +156,13 @@ final class ToastCleared extends GameEvent {
 final class InputRejectionCleared extends GameEvent {
   const InputRejectionCleared();
 }
+
+/// Tap on the top discard card: opens or closes the «Last move» panel.
+final class LastMoveToggled extends GameEvent {
+  const LastMoveToggled();
+}
+
+/// Closes the «Last move» panel (its display time ran out).
+final class LastMoveHidden extends GameEvent {
+  const LastMoveHidden();
+}

@@ -98,6 +98,8 @@ class GameTableOverlays extends StatelessWidget {
           onClearDraft: () => gameBloc.add(const ClearDraftTapped()),
           onDrawCard: () => gameBloc.add(const DrawCardRequested()),
           onPassTurn: () => gameBloc.add(const PassTurnRequested()),
+          onDiscardTapped: () => gameBloc.add(const LastMoveToggled()),
+          onLastMoveExpired: () => gameBloc.add(const LastMoveHidden()),
         ),
         if (gameState.isNetworkUnstable) const UnstableNetworkBanner(),
         if (gameState.inputRejection != null)

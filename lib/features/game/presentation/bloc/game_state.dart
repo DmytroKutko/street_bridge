@@ -47,6 +47,14 @@ abstract class GameState with _$GameState {
     @Default(false) bool pendingSuitPicker,
     @Default(<TurnEvent>[]) List<TurnEvent> latestEvents,
     @Default(0) int eventBatchId,
+
+    /// Most recent card play of the current round, kept from the `events` the
+    /// backend returns with moves, bot ticks and `turn_resolved` broadcasts.
+    CardsPlayedEvent? lastPlayedMove,
+
+    /// True while the non-blocking «Last move» panel near the discard pile is
+    /// open (toggled by tapping the top discard card).
+    @Default(false) bool isLastMoveVisible,
     RoundEndedEvent? roundSummary,
     @Default(false) bool isNetworkUnstable,
     @Default(false) bool isSubmittingMove,
@@ -92,6 +100,15 @@ abstract class GameState with _$GameState {
 
   /// True when the local player is seat 0 (table host).
   bool get isViewerHost => playerView?.isViewerHost ?? false;
+
+  /// [lastPlayedMove] when it still explains the top discard card, otherwise
+  /// null (e.g. after a reconnect that skipped the play's events).
+  CardsPlayedEvent? get lastMoveOnDiscard {
+    final move = lastPlayedMove;
+    final top = playerView?.view.topDiscardCard;
+    if (move == null || top == null || move.cards.isEmpty) return null;
+    return move.cards.last == top ? move : null;
+  }
 
   /// Active match ID if loaded.
   String? get matchId => playerView?.matchId;

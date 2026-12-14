@@ -14,6 +14,8 @@ extension _GameBlocLifecycle on GameBloc {
       nextMatchId: null,
       roundSummary: null,
       latestEvents: const [],
+      lastPlayedMove: null,
+      isLastMoveVisible: false,
       removedUserIds: const [],
       abortedReason: null,
       failure: null,
