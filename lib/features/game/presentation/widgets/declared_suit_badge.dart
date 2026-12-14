@@ -20,7 +20,6 @@ class DeclaredSuitBadge extends StatelessWidget {
     return Semantics(
       identifier: 'game_declared_suit',
       label: 'game.declared_suit'.tr(namedArgs: {'suit': suitName(suit)}),
-      value: suit.wireValue,
       child: ExcludeSemantics(
         child: Container(
           key: ValueKey<String>('game_declared_suit_${suit.wireValue}'),

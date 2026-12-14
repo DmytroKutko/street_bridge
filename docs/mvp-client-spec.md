@@ -379,8 +379,8 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Active Game HUD | `game_sfx_toggle_button` | Compact in-match SFX toggle |
 | Active Game HUD | `game_input_hint` | Ignored-input hint over the table, read-only and non-blocking (`Semantics` only): `Sending your move…` / `Wait for your turn` / `Choose a suit first` |
 | Active Game HUD | `game_discard_pile` | Tap target over the top discard card; toggles the last-move panel (`Discard pile. Tap to see the last move`) |
-| Active Game HUD | `game_declared_suit` | Declared suit badge under a Jack on the discard pile (read-only; label `Suit in play: <suit>`, value = suit wire name) |
-| Active Game HUD | `game_last_move_panel` | Non-blocking last-move panel (read-only; label `Last move by <player>: <cards>` or `This move was not received`) |
+| Active Game HUD | `game_declared_suit` | Declared suit badge under a Jack on the discard pile (read-only; label `Suit in play: <suit>`) |
+| Active Game HUD | `game_last_move_panel` | Non-blocking last-move panel (read-only; label `Last move by <player>: <cards>`, plus `. Suit in play: <suit>` after a Jack, or `This move was not received`) |
 | Round Summary | `round_summary_continue_button` | Confirm Continue (then `Waiting…`, disabled) |
 | Round Summary | `round_summary_waiting_label` | `Waiting for: <names>` |
 | Round Summary | `round_summary_countdown` | `Next round starts in {N}s` |

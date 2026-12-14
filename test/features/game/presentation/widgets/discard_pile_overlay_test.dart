@@ -193,7 +193,8 @@ void main() {
       expect(cards.map((c) => c.card), const [_queenHearts, _jackClubs]);
       expect(
         _label(tester, 'game_last_move_panel'),
-        'Last move by Bot_1001: Queen of Hearts, Jack of Clubs',
+        'Last move by Bot_1001: Queen of Hearts, Jack of Clubs. '
+        'Suit in play: Diamonds',
       );
     });
 
@@ -202,7 +203,8 @@ void main() {
       expect(find.text('ОСТАННІЙ ХІД'), findsOneWidget);
       expect(
         _label(tester, 'game_last_move_panel'),
-        'Останній хід — Bot_1001: Дама чирв, Валет треф',
+        'Останній хід — Bot_1001: Дама чирв, Валет треф. '
+        'Масть у грі: Бубни',
       );
     });
 

@@ -66,11 +66,19 @@ class _LastMovePanelState extends State<LastMovePanel> {
   Widget build(BuildContext context) {
     final move = widget.move;
     final playerLabel = _playerLabel;
+    final declared = move?.declaredSuit;
     final semanticsLabel = move == null || playerLabel == null
         ? 'game.last_move.unknown'.tr()
-        : 'game.last_move.semantics'.tr(
-            namedArgs: {'player': playerLabel, 'cards': cardNames(move.cards)},
-          );
+        : [
+            'game.last_move.semantics'.tr(
+              namedArgs: {
+                'player': playerLabel,
+                'cards': cardNames(move.cards),
+              },
+            ),
+            if (declared != null)
+              'game.declared_suit'.tr(namedArgs: {'suit': suitName(declared)}),
+          ].join('. ');
 
     return Semantics(
       identifier: 'game_last_move_panel',

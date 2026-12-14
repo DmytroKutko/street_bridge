@@ -777,7 +777,7 @@ After a Jack is played and a suit chosen, the Jack stays on top of the discard p
 5. *(Manual, optional on B phone)* As a human, play a sequence ending in a Jack, pick a suit in `suit_picker_<suit>`, and look at the pile on both devices.
 
 **Expected Result**
-* Step 2: `game_declared_suit` has label `Suit in play: <Suit>` (e.g. `Suit in play: Hearts`) and value = the suit wire name (`hearts`); the screenshot shows the Jack on top and directly under it a small light tile with the suit glyph (red for hearts / diamonds, dark navy for spades / clubs) with a cyan border; there is **no** text such as `HEARTS` near the pile.
+* Step 2: `game_declared_suit` has label `Suit in play: <Suit>` (e.g. `Suit in play: Hearts`); the screenshot shows the Jack on top and directly under it a small light tile with the suit glyph (red for hearts / diamonds, dark navy for spades / clubs) with a cyan border; there is **no** text such as `HEARTS` near the pile.
 * Step 3: the label reads `Масть у грі: <Масть>` (e.g. `Масть у грі: Чирви`); the icon itself is unchanged.
 * Step 4: `game_declared_suit` disappears once the top card is not a Jack.
 * Step 5: both devices show the chosen suit as the icon under the Jack; on the phone the icon is readable and does not overlap the hand or the draw deck.
@@ -801,7 +801,7 @@ Tapping the top discard card opens a small panel above the pile with the player 
 7. Switch both devices to Ukrainian and repeat step 1 on A and step 6 on B.
 
 **Expected Result**
-* Step 1: `game_last_move_panel` appears above the pile with label `Last move by <player>: <cards>` (e.g. `Last move by Bot_1234: Queen of Hearts, Jack of Clubs`); the screenshot shows `LAST MOVE`, the player name (robot icon for a bot, `(You)` suffix for A's own play), the played cards as mini cards in play order (the last one matches the top discard card), and the declared suit icon after a Jack. The panel does not cover the hand, the draw deck, or the action buttons, and the table is not dimmed.
+* Step 1: `game_last_move_panel` appears above the pile with label `Last move by <player>: <cards>` (e.g. `Last move by Bot_1234: Queen of Hearts, Jack of Clubs. Suit in play: Diamonds` — the suit sentence only after a Jack); the screenshot shows `LAST MOVE`, the player name (robot icon for a bot, `(You)` suffix for A's own play), the played cards as mini cards in play order (the last one matches the top discard card), and the declared suit icon after a Jack. The panel does not cover the hand, the draw deck, or the action buttons, and the table is not dimmed.
 * Step 2: the button works while the panel is open (draw happens / SFX toggles); a draw is a new move, so the panel closes.
 * Step 3: the second tap closes the panel.
 * Step 4: the panel closes on its own after about `5 s`.
