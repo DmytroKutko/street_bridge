@@ -163,6 +163,18 @@ GameReduction applyPlayerViewSnapshot({
   // its summary while awaiting confirmations, hide it once the next round is
   // dealt (the match-finished overlay owns the final results).
   final view = playerView.view;
+  final previousView = current.playerView;
+  final isSameRound =
+      previousView != null &&
+      previousView.matchId == playerView.matchId &&
+      previousView.view.roundNumber == view.roundNumber;
+  final lastPlayedMove =
+      lastCardsPlayed(events) ?? (isSameRound ? current.lastPlayedMove : null);
+  // A new move (events or a newer version) replaces what the panel shows.
+  final keepsLastMovePanel =
+      (events == null || events.isEmpty) &&
+      previousView?.stateVersion == playerView.stateVersion;
+
   if (view.isAwaitingRoundContinue) {
     nextRoundSummary = view.roundEnd ?? nextRoundSummary;
   } else if (nextStatus != GameStatus.finished) {
@@ -178,6 +190,8 @@ GameReduction applyPlayerViewSnapshot({
       isSubmittingMove: false,
       latestEvents: nextEvents,
       eventBatchId: nextBatchId,
+      lastPlayedMove: lastPlayedMove,
+      isLastMoveVisible: current.isLastMoveVisible && keepsLastMovePanel,
       roundSummary: nextRoundSummary,
       pauseRemainingSeconds: pauseRemaining,
       roundContinueRemainingSeconds: computeRoundContinueRemainingSeconds(
@@ -216,8 +230,16 @@ GameReduction applyTurnEventBatch({
     state: current.copyWith(
       latestEvents: List<TurnEvent>.unmodifiable(events),
       eventBatchId: current.eventBatchId + 1,
+      lastPlayedMove: lastCardsPlayed(events) ?? current.lastPlayedMove,
+      isLastMoveVisible: false,
       roundSummary: ended ?? current.roundSummary,
     ),
     sfxToPlay: sfx,
   );
+}
+
+/// The last card play in [events] (one move commits at most one), if any.
+CardsPlayedEvent? lastCardsPlayed(List<TurnEvent>? events) {
+  if (events == null) return null;
+  return events.whereType<CardsPlayedEvent>().lastOrNull;
 }

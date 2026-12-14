@@ -9,6 +9,7 @@ import 'package:street_bridge/features/game/domain/rules/legal_turn_finder.dart'
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 import 'package:street_bridge/features/game/presentation/widgets/active_match_hud_sections.dart';
+import 'package:street_bridge/features/game/presentation/widgets/discard_pile_overlay.dart';
 import 'package:street_bridge/features/game/presentation/widgets/player_score_pill.dart';
 import 'package:street_bridge/features/game/presentation/widgets/turn_action_bar.dart';
 
@@ -23,6 +24,8 @@ class ActiveMatchHud extends StatelessWidget {
     required this.onClearDraft,
     required this.onDrawCard,
     required this.onPassTurn,
+    required this.onDiscardTapped,
+    required this.onLastMoveExpired,
     super.key,
   });
 
@@ -34,6 +37,8 @@ class ActiveMatchHud extends StatelessWidget {
   final VoidCallback onClearDraft;
   final VoidCallback onDrawCard;
   final VoidCallback onPassTurn;
+  final VoidCallback onDiscardTapped;
+  final VoidCallback onLastMoveExpired;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +83,14 @@ class ActiveMatchHud extends StatelessWidget {
               presentUserIds: gameState.presentUserIds,
               metrics: metrics,
             ),
+        DiscardPileOverlay(
+          metrics: metrics,
+          view: view,
+          lastMove: gameState.lastMoveOnDiscard,
+          isLastMoveVisible: gameState.isLastMoveVisible,
+          onDiscardTapped: onDiscardTapped,
+          onLastMoveExpired: onLastMoveExpired,
+        ),
         SafeArea(
           bottom: false,
           child: Stack(

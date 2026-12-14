@@ -212,7 +212,33 @@
     "pill_self_full": "Очки: {score} / 125 • Поразки: {losses}",
     "pill_self_compact": "{score}/125 • П:{losses}",
     "pill_other_full": "{cards} • {score}/125 • П:{losses}",
-    "pill_other_compact": "{cards}к • {score}оч • П:{losses}"
+    "pill_other_compact": "{cards}к • {score}оч • П:{losses}",
+    "ranks": {
+      "six": "Шістка",
+      "seven": "Сімка",
+      "eight": "Вісімка",
+      "nine": "Дев'ятка",
+      "ten": "Десятка",
+      "jack": "Валет",
+      "queen": "Дама",
+      "king": "Король",
+      "ace": "Туз"
+    },
+    "suits_of": {
+      "spades": "пік",
+      "hearts": "чирв",
+      "diamonds": "бубон",
+      "clubs": "треф"
+    },
+    "card_label": "{rank} {suit}",
+    "declared_suit": "Масть у грі: {suit}",
+    "discard_pile_hint": "Відбій. Торкніться, щоб побачити останній хід",
+    "last_move": {
+      "title": "Останній хід",
+      "declared": "Масть",
+      "unknown": "Цей хід не отримано",
+      "semantics": "Останній хід — {player}: {cards}"
+    }
   },
   "pause": {
     "title": "Гру призупинено",

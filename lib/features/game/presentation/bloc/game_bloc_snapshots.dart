@@ -70,7 +70,8 @@ extension _GameBlocSnapshots on GameBloc {
       state.copyWith(
         isSubmittingMove: _keepsLockAfter(moveId),
         failure: failure,
-        toastMessage: failure.message,
+        // Toasts carry translation keys: never the raw (English) message.
+        toastMessage: failureMessageKey(failure),
       ),
     );
   }
