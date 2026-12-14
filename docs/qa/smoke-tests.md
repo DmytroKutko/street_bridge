@@ -15,7 +15,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 * **Waits:** Realtime-driven UI may take a few seconds. Poll the UI tree for up to **10 s** before failing an expected state, unless the step states a longer window (pause grace = `15 s`, pause timeout = `120 s`).
 * **Run order:** Cases are ordered so each leaves the state the next one needs. When run in isolation, satisfy the listed Preconditions first.
 * **Account cases (SMK-13+):** need the Firebase **Email/Password** provider enabled in the dev Firebase project (Console → Authentication → Sign-in method) and use throwaway addresses such as `smk-<n>+<ts>@example.com` with a password of at least 6 characters (record each address; they persist in Firebase). Verification emails are not required to play. Google / Apple cases additionally require owner console setup (see SMK-21). These cases change the signed-in identity; run them after SMK-12, which leaves both A and B guests with at least one completed match (the *guest history* the import cases need).
-* **Flame canvas:** cards, deck, and table felt are rendered by Flame and expose no `Semantics` nodes. Smoke cases therefore drive turns through the HUD (`Draw` / `Pass Turn`) only; selecting and playing cards stays a manual check (SMK-06 step 8).
+* **Flame canvas:** cards, deck, and table felt are rendered by Flame and expose no `Semantics` nodes. Smoke cases therefore drive turns through the HUD (`Draw` / `Pass Turn`) only; selecting and playing cards stays a manual check (SMK-06 step 8). The discard pile is the exception: a Flutter layer over it exposes `game_discard_pile` (tap target on the top card), `game_declared_suit` and `game_last_move_panel` (SMK-34, SMK-35); bots play cards on their own, so bot tables give these cases card plays without touching the hand.
 
 ---
 
@@ -56,6 +56,8 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-31 | Solo host with 3 bots: notice, paced bot moves, round end | A |
 | SMK-32 | Mixed table (2 humans + 1 bot): BOT badge, Play Again, Remove bot | A, B |
 | SMK-33 | History "With bots" badge after a finished bot match (manual / optional) | A |
+| SMK-34 | Declared suit icon under a Jack on the discard pile | A (B optional) |
+| SMK-35 | Last move panel on tap of the top discard card | A, B |
 
 ---
 
@@ -757,3 +759,52 @@ Reaching `±125` against bots through Draw/Pass only can take many rounds; run t
 **Expected Result**
 * Step 2: the bot match card shows `history_with_bots_badge` (`With bots`) under the result badge and a robot icon before each `Bot_<XXXX>` name; the human-only match cards show no such badge or icon.
 * Step 3: B sees the same badge and robot icon for the match it played with the bot; bots have no history of their own (they never appear as a viewer).
+
+---
+
+## SMK-34 — Declared suit icon under a Jack on the discard pile
+
+After a Jack is played and a suit chosen, the Jack stays on top of the discard pile and a separate suit icon (card-face tile with the suit glyph, no text) shows the suit in play directly under it. Bots finish with a Jack from time to time; a human Jack play (choosing the suit in `suit_picker_<suit>`) is a manual check.
+
+**Preconditions**
+* A hosts a match against bots (SMK-31 state, or start one the same way), in English.
+
+**Steps**
+1. On A, keep the Draw/Pass loop (`game_draw_card_button`, `game_pass_turn_button`) running and poll the UI tree after every bot move for `game_declared_suit`. Stop after **60** turns or **6 min** without a Jack on top and mark the case `Skipped (no Jack played)`.
+2. When `game_declared_suit` appears, read its label and value and take a screenshot of the pile.
+3. Switch A to Ukrainian (Options → `options_language_selector` → `Українська`), close Options and read `game_declared_suit` again (before the next move).
+4. Continue until a non-Jack card lands on the pile; poll for `game_declared_suit`.
+5. *(Manual, optional on B phone)* As a human, play a sequence ending in a Jack, pick a suit in `suit_picker_<suit>`, and look at the pile on both devices.
+
+**Expected Result**
+* Step 2: `game_declared_suit` has label `Suit in play: <Suit>` (e.g. `Suit in play: Hearts`) and value = the suit wire name (`hearts`); the screenshot shows the Jack on top and directly under it a small light tile with the suit glyph (red for hearts / diamonds, dark navy for spades / clubs) with a cyan border; there is **no** text such as `HEARTS` near the pile.
+* Step 3: the label reads `Масть у грі: <Масть>` (e.g. `Масть у грі: Чирви`); the icon itself is unchanged.
+* Step 4: `game_declared_suit` disappears once the top card is not a Jack.
+* Step 5: both devices show the chosen suit as the icon under the Jack; on the phone the icon is readable and does not overlap the hand or the draw deck.
+
+---
+
+## SMK-35 — Last move panel on tap of the top discard card
+
+Tapping the top discard card opens a small panel above the pile with the player who moved and the cards they put down in play order. It is not modal: everything else stays tappable while it is open.
+
+**Preconditions**
+* A hosts a mixed match with B and at least one bot (SMK-32 state, or start one the same way), both in English, with at least one card on the discard pile.
+
+**Steps**
+1. Wait until a bot has played cards (its card count drops and the discard pile changes). On A, tap `game_discard_pile`; read `game_last_move_panel` and take a screenshot.
+2. On A, with the panel open, tap `game_draw_card_button` if it is A's turn (otherwise tap `game_sfx_toggle_button` twice); read the panel state afterwards.
+3. On A, tap `game_discard_pile` to open the panel, then tap `game_discard_pile` again; poll for `game_last_move_panel`.
+4. On A, open the panel and wait **6 s** without touching anything; poll for `game_last_move_panel`.
+5. On A, open the panel shortly before a bot or B moves; poll for `game_last_move_panel` after the move lands.
+6. On B (phone), after A or B played cards, tap `game_discard_pile`; read the panel and take a screenshot.
+7. Switch both devices to Ukrainian and repeat step 1 on A and step 6 on B.
+
+**Expected Result**
+* Step 1: `game_last_move_panel` appears above the pile with label `Last move by <player>: <cards>` (e.g. `Last move by Bot_1234: Queen of Hearts, Jack of Clubs`); the screenshot shows `LAST MOVE`, the player name (robot icon for a bot, `(You)` suffix for A's own play), the played cards as mini cards in play order (the last one matches the top discard card), and the declared suit icon after a Jack. The panel does not cover the hand, the draw deck, or the action buttons, and the table is not dimmed.
+* Step 2: the button works while the panel is open (draw happens / SFX toggles); a draw is a new move, so the panel closes.
+* Step 3: the second tap closes the panel.
+* Step 4: the panel closes on its own after about `5 s`.
+* Step 5: the panel closes as soon as the new move arrives; tapping again shows the new move.
+* Step 6: B sees the same information sized for the phone, fully inside the screen and above the pile; if the move was missed (e.g. right after a reconnect) the panel reads `This move was not received` instead.
+* Step 7: the label reads `Останній хід — <гравець>: <карти>` (e.g. `Дама чирв, Валет треф`), the title `ОСТАННІЙ ХІД`; long names shrink to fit without clipping.
