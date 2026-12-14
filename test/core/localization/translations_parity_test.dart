@@ -4,6 +4,22 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:street_bridge/core/error/failure_message_key.dart';
 
+/// Keys whose Ukrainian text is legitimately identical to English.
+const _sameInEveryLocale = {'common.app_name', 'game.score_pill'};
+
+/// Static `'a.b.c'.tr(` / `.plural(` / `.tr(...)` keys referenced in `lib/`.
+Set<String> _keysUsedInLib() {
+  final keyCall = RegExp(
+    r"'([a-z0-9_]+(?:\.[a-z0-9_]+)+)'\s*\.(?:tr|plural)\(",
+  );
+  return {
+    for (final file in Directory('lib').listSync(recursive: true))
+      if (file is File && file.path.endsWith('.dart'))
+        for (final match in keyCall.allMatches(file.readAsStringSync()))
+          match[1]!,
+  };
+}
+
 const _pluralForms = {'zero', 'one', 'two', 'few', 'many', 'other'};
 
 /// Plural categories every plural key must define, per locale (CLDR).
@@ -98,6 +114,31 @@ void main() {
             );
           }
         }
+      }
+    });
+
+    test('should define every static key the client translates', () {
+      final used = _keysUsedInLib();
+      expect(used, isNotEmpty);
+      for (final key in used) {
+        for (final locale in flat.keys) {
+          expect(
+            flat[locale]!.containsKey(key),
+            isTrue,
+            reason: '$locale:$key',
+          );
+        }
+      }
+    });
+
+    test('should not leave English copies in uk.json', () {
+      for (final MapEntry(:key, value: enValue) in flat['en']!.entries) {
+        if (_sameInEveryLocale.contains(key)) continue;
+        expect(
+          flat['uk']![key],
+          isNot(enValue),
+          reason: 'uk:$key is still the English text',
+        );
       }
     });
 

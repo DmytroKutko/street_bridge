@@ -1101,4 +1101,146 @@ void main() {
       },
     );
   });
+
+  group('GameBloc last move panel', () {
+    const kingSpades = PlayingCard(suit: CardSuit.spades, rank: CardRank.king);
+    const botPlay = CardsPlayedEvent(
+      seatIndex: 1,
+      cards: [_heart9, kingSpades],
+      activeSuit: CardSuit.spades,
+      consecutiveSameRankCount: 1,
+    );
+
+    Future<void> start(GameBloc bloc) async {
+      bloc.add(
+        GameStarted(
+          tableId: 'table-1',
+          matchId: 'match-1',
+          initialPlayerView: _buildView(),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    blocTest<GameBloc, GameState>(
+      'should open and close the panel on taps of the top discard card',
+      build: buildBloc,
+      act: (bloc) async {
+        await start(bloc);
+        bloc.add(const LastMoveToggled());
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.isLastMoveVisible, isTrue);
+        bloc.add(const LastMoveToggled());
+      },
+      verify: (bloc) => expect(bloc.state.isLastMoveVisible, isFalse),
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should close the panel when its display time runs out',
+      build: buildBloc,
+      act: (bloc) async {
+        await start(bloc);
+        bloc
+          ..add(const LastMoveToggled())
+          ..add(const LastMoveHidden());
+      },
+      verify: (bloc) => expect(bloc.state.isLastMoveVisible, isFalse),
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should ignore taps while no card is on the discard pile',
+      build: buildBloc,
+      act: (bloc) => bloc.add(const LastMoveToggled()),
+      expect: () => const <GameState>[],
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should remember a broadcast card play (bot or human) and close an '
+      'open panel when that new move arrives',
+      build: buildBloc,
+      act: (bloc) async {
+        await start(bloc);
+        bloc.add(const LastMoveToggled());
+        await Future<void>.delayed(Duration.zero);
+        realtimeController.add(
+          const Right(
+            TurnResolvedRealtimeEvent(
+              stateVersion: 2,
+              actorSeatIndex: 1,
+              events: [botPlay],
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        expect(bloc.state.lastPlayedMove, botPlay);
+        expect(bloc.state.lastMoveOnDiscard, botPlay);
+        expect(bloc.state.isLastMoveVisible, isFalse);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should remember the card play returned with the own move receipt',
+      build: () {
+        const ownPlay = CardsPlayedEvent(
+          seatIndex: 0,
+          cards: [_spade9],
+          activeSuit: CardSuit.spades,
+          consecutiveSameRankCount: 1,
+        );
+        when(() => playTurn(any())).thenAnswer(
+          (_) async => Right(
+            MoveReceipt(
+              matchId: 'match-1',
+              moveId: 'move-1',
+              idempotentReplay: false,
+              stateVersion: 2,
+              events: const [ownPlay],
+              playerView: _buildView(version: 2, activeSeat: 1),
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        await start(bloc);
+        bloc
+          ..add(const CardTapped(_spade9))
+          ..add(const CommitTurnRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        expect(bloc.state.lastPlayedMove?.seatIndex, 0);
+        expect(bloc.state.lastPlayedMove?.cards, const [_spade9]);
+        // The test view keeps K♠ on top, so the play does not explain it.
+        expect(bloc.state.lastMoveOnDiscard, isNull);
+      },
+    );
+
+    blocTest<GameBloc, GameState>(
+      'should toast a translation key, never the raw backend message, when '
+      'a move is refused',
+      build: () {
+        when(() => drawCard(any())).thenAnswer(
+          (_) async => const Left(
+            RuleFailure(
+              'Must draw before passing',
+              code: 'RULE_MUST_DRAW_BEFORE_PASS',
+            ),
+          ),
+        );
+        return buildBloc();
+      },
+      act: (bloc) async {
+        await start(bloc);
+        bloc.add(const DrawCardRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) => expect(
+        bloc.state.toastMessage,
+        'common.errors.rules.must_draw_before_pass',
+      ),
+    );
+  });
 }

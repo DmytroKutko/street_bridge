@@ -110,6 +110,8 @@ Playing cards MUST be rendered **100% procedurally** (both in Flutter previews a
   * `Selected (Lifted)` — `#7CE8FF` border + cyan glow + `-10 px` vertical lift + **sequence order badge (`1`, `2`, `3`, ...)** indicating the card's exact position in the atomic turn array (`PlayTurnCommand.cards`).
   * `Unplayable` — translucent `#060B16` (`45%` opacity) scrim over the face.
   * `Card Back` — `card_back.png`.
+* **Declared Suit Badge:** after a Jack, the declared suit is shown as an icon, never as text: a card-face (`#F8F6F0`) tile with the suit SVG in its card colour, `2 px` `#7CE8FF` border and soft cyan glow, directly under the discard pile (`28 px` phone / `34 px` otherwise). It is a Flutter widget over the Flame pile with a localized `Semantics` label.
+* **Last Move Panel:** tapping the top discard card opens a compact `PixelPanel` (`#38BDF8` border, max `260 px`) just above the pile with the player and the played cards as mini card faces in play order. It is passive (`IgnorePointer`, no scrim) and must never cover the hand, draw deck or turn action controls.
 
 ---
 

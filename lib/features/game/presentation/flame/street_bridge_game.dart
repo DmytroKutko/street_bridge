@@ -154,9 +154,6 @@ final class StreetBridgeGame extends FlameGame {
     );
     _discardPile.updateDiscardState(
       topCard: view.topDiscardCard,
-      activeSuit: view.activeSuit,
-      topRank: view.topRank,
-      consecutiveSameRankCount: view.consecutiveSameRankCount,
       visible: isMatchVisible,
     );
 
@@ -194,13 +191,7 @@ final class StreetBridgeGame extends FlameGame {
 
   void _clearMatchVisuals(GameState state) {
     _drawDeck.updateDeckState(cardCount: 0, visible: false, drawable: false);
-    _discardPile.updateDiscardState(
-      topCard: null,
-      activeSuit: null,
-      topRank: null,
-      consecutiveSameRankCount: 0,
-      visible: false,
-    );
+    _discardPile.updateDiscardState(topCard: null, visible: false);
     _playerHand.syncHand(
       hand: const <PlayingCard>[],
       draftTurn: state.draftTurn,
