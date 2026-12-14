@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
-import 'package:street_bridge/core/widgets/procedural_card_widget.dart';
 import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
+import 'package:street_bridge/features/game/presentation/widgets/card_names.dart';
+import 'package:street_bridge/features/game/presentation/widgets/mini_card.dart';
 
 /// Cards line under a player in the round/match results: the cards left in
 /// hand (penalty basis) or, for the player who emptied their hand, the cards
@@ -31,9 +32,7 @@ class RoundResultCards extends StatelessWidget {
       identifier: isLastMove
           ? 'round_result_last_move_$seatIndex'
           : 'round_result_hand_$seatIndex',
-      label: cards
-          .map((c) => '${c.rank.wireValue} ${c.suit.wireValue}')
-          .join(', '),
+      label: cardNames(cards),
       child: Wrap(
         spacing: 3,
         runSpacing: 3,
@@ -58,39 +57,7 @@ class RoundResultCards extends StatelessWidget {
                 color: AppColors.textMuted,
               ),
             ),
-          for (final card in cards) _MiniCard(card: card),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniCard extends StatelessWidget {
-  const _MiniCard({required this.card});
-
-  final PlayingCard card;
-
-  @override
-  Widget build(BuildContext context) {
-    final isRed =
-        card.suit == CardSuit.hearts || card.suit == CardSuit.diamonds;
-    final color = isRed ? AppColors.cardSuitRed : AppColors.cardSuitBlack;
-    return Container(
-      width: 26,
-      height: 34,
-      decoration: BoxDecoration(
-        color: AppColors.cardFace,
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: AppColors.cardBorderDefault),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            card.rank.wireValue,
-            style: AppTypography.cardRank(fontSize: 11, color: color),
-          ),
-          SuitSvgIcon(suitWire: card.suit.wireValue, size: 11),
+          for (final card in cards) MiniCard(card: card),
         ],
       ),
     );

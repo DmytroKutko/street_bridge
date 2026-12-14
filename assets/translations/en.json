@@ -210,7 +210,33 @@
     "pill_self_full": "Score: {score} / 125 • Table Losses: {losses}",
     "pill_self_compact": "{score}/125 • L:{losses}",
     "pill_other_full": "{cards} • {score}/125 • L:{losses}",
-    "pill_other_compact": "{cards}c • {score}p • L:{losses}"
+    "pill_other_compact": "{cards}c • {score}p • L:{losses}",
+    "ranks": {
+      "six": "Six",
+      "seven": "Seven",
+      "eight": "Eight",
+      "nine": "Nine",
+      "ten": "Ten",
+      "jack": "Jack",
+      "queen": "Queen",
+      "king": "King",
+      "ace": "Ace"
+    },
+    "suits_of": {
+      "spades": "Spades",
+      "hearts": "Hearts",
+      "diamonds": "Diamonds",
+      "clubs": "Clubs"
+    },
+    "card_label": "{rank} of {suit}",
+    "declared_suit": "Suit in play: {suit}",
+    "discard_pile_hint": "Discard pile. Tap to see the last move",
+    "last_move": {
+      "title": "Last move",
+      "declared": "Suit",
+      "unknown": "This move was not received",
+      "semantics": "Last move by {player}: {cards}"
+    }
   },
   "pause": {
     "title": "Game Paused",
