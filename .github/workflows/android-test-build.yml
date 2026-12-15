@@ -1,0 +1,55 @@
+name: Android Test Build
+
+# Every merge into `develop` replaces the single `test-build` pre-release with a
+# signed prod APK. Pull Requests that touch the Android build only check that it
+# compiles: no secrets, nothing published.
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'android/**'
+      - 'scripts/build-release-apk.sh'
+      - 'scripts/publish-apk.sh'
+      - '.github/workflows/android-test-build.yml'
+      - '.github/workflows/build-android.yml'
+
+permissions:
+  contents: read
+
+# Never cancel a publication half-way; a newer PR push replaces the older check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Android
+    uses: ./.github/workflows/build-android.yml
+    with:
+      sign: ${{ github.event_name == 'push' }}
+    secrets: inherit
+
+  publish:
+    name: Publish test build
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download signed APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: build/release-apk
+
+      - name: Replace the test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/publish-apk.sh test
