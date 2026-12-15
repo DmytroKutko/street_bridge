@@ -58,6 +58,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-33 | History "With bots" badge after a finished bot match (manual / optional) | A |
 | SMK-34 | Declared suit icon under a Jack on the discard pile | A (B optional) |
 | SMK-35 | Last move panel on tap of the top discard card | A, B |
+| SMK-36 | Opponent pills follow the characters at any window size | A |
 
 ---
 
@@ -808,3 +809,23 @@ Tapping the top discard card opens a small panel above the pile with the player 
 * Step 5: the panel closes as soon as the new move arrives; tapping again shows the new move.
 * Step 6: B sees the same information sized for the phone, fully inside the screen and above the pile; if the move was missed (e.g. right after a reconnect) the panel reads `This move was not received` instead.
 * Step 7: the label reads `Останній хід — <гравець>: <карти>` (e.g. `Дама чирв, Валет треф`), the title `ОСТАННІЙ ХІД`; long names shrink to fit without clipping.
+
+---
+
+## SMK-36 — Opponent pills follow the characters at any window size
+
+The pills have no `Semantics` identifier of their own, so this case is checked on screenshots.
+
+**Preconditions**
+* A is on the Main Menu, not seated, on Web (Chrome).
+
+**Steps**
+1. On A, start a match against 3 bots (SMK-31 steps 1–6).
+2. Resize the window to `1920×1080`, `2560×1080`, `1440×900`, `1280×720`, `1280×600`, `1024×768`, `900×500`, `768×1024`, `390×844` and `390×560`, taking a screenshot at each size.
+3. Drag the window edge slowly between a wide and a narrow size.
+4. Leave the table and repeat step 2 at `1440×900` and `390×844` with 1 bot, then with 2 bots.
+
+**Expected Result**
+* Step 2: at every size each pill is right above its own character's head; the left and right pills mirror each other; no pill leaves the window or covers another pill, the own panel, the SFX / exit buttons, a face, an opponent's cards or the discard pile. The top discard card stays centered on the pile.
+* Step 3: the pills move together with the characters, without jumping to the window edges.
+* Step 4: with 1 bot the only pill is above the top character; with 2 bots the pills are above the left and the top character.
