@@ -5,11 +5,7 @@ import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/theme/app_typography.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
 import 'package:street_bridge/core/widgets/pixel_panel.dart';
-import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
-import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
-import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 import 'package:street_bridge/features/game/presentation/widgets/leave_match_confirm_modal.dart';
-import 'package:street_bridge/features/game/presentation/widgets/player_score_pill.dart';
 import 'package:street_bridge/gen/assets.gen.dart';
 
 /// Top-right compact SFX toggle and Leave Table control cluster.
@@ -75,65 +71,6 @@ class HudTopControlsRow extends StatelessWidget {
     if (confirmed == true) {
       onLeaveConfirmed();
     }
-  }
-}
-
-/// Positions an opponent [PlayerScorePill] cleanly above/beside their seated character.
-class PositionedOpponentPill extends StatelessWidget {
-  const PositionedOpponentPill({
-    required this.slot,
-    required this.seat,
-    required this.mpView,
-    required this.presentUserIds,
-    required this.metrics,
-    super.key,
-  });
-
-  final OpponentSlot slot;
-  final SanitizedSeatSummary seat;
-  final MultiplayerPlayerView mpView;
-  final Set<String> presentUserIds;
-  final TableLayoutMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    final view = mpView.view;
-    final pill = IgnorePointer(
-      child: PlayerScorePill(
-        displayName: seat.displayName,
-        cardCount: seat.cardCount,
-        matchScore: view.matchScores[seat.seatIndex] ?? 0,
-        tableLosses: view.tableLosses[seat.seatIndex] ?? 0,
-        isActiveTurn: view.activeSeatIndex == seat.seatIndex,
-        // Bots never join Realtime Presence, yet are always connected.
-        isConnected:
-            seat.isBot ||
-            presentUserIds.isEmpty ||
-            presentUserIds.contains(seat.userId),
-        isBot: seat.isBot,
-        compact: metrics.isPhone,
-      ),
-    );
-    final viewportHeight = metrics.viewportSize.y;
-
-    return switch (slot) {
-      OpponentSlot.top => Positioned(
-        bottom: viewportHeight - metrics.opponentTopPillBottomY,
-        left: AppSpacing.sm,
-        right: AppSpacing.sm,
-        child: Center(child: pill),
-      ),
-      OpponentSlot.left => Positioned(
-        bottom: viewportHeight - metrics.opponentSidePillBottomY,
-        left: metrics.opponentLeftPillX,
-        child: pill,
-      ),
-      OpponentSlot.right => Positioned(
-        bottom: viewportHeight - metrics.opponentSidePillBottomY,
-        right: metrics.opponentRightPillRightInset,
-        child: pill,
-      ),
-    };
   }
 }
 

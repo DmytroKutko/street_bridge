@@ -58,6 +58,8 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-33 | History "With bots" badge after a finished bot match (manual / optional) | A |
 | SMK-34 | Declared suit icon under a Jack on the discard pile | A (B optional) |
 | SMK-35 | Last move panel on tap of the top discard card | A, B |
+| SMK-36 | Opponent pills follow the characters at any window size | A |
+| SMK-37 | Release APK downloads, installs and updates (release check) | B (manual) |
 
 ---
 
@@ -808,3 +810,47 @@ Tapping the top discard card opens a small panel above the pile with the player 
 * Step 5: the panel closes as soon as the new move arrives; tapping again shows the new move.
 * Step 6: B sees the same information sized for the phone, fully inside the screen and above the pile; if the move was missed (e.g. right after a reconnect) the panel reads `This move was not received` instead.
 * Step 7: the label reads `Останній хід — <гравець>: <карти>` (e.g. `Дама чирв, Валет треф`), the title `ОСТАННІЙ ХІД`; long names shrink to fit without clipping.
+
+---
+
+## SMK-36 — Opponent pills follow the characters at any window size
+
+The pills have no `Semantics` identifier of their own, so this case is checked on screenshots.
+
+**Preconditions**
+* A is on the Main Menu, not seated, on Web (Chrome).
+
+**Steps**
+1. On A, start a match against 3 bots (SMK-31 steps 1–6).
+2. Resize the window to `1920×1080`, `2560×1080`, `1440×900`, `1280×720`, `1280×600`, `1024×768`, `900×500`, `768×1024`, `390×844` and `390×560`, taking a screenshot at each size.
+3. Drag the window edge slowly between a wide and a narrow size.
+4. Leave the table and repeat step 2 at `1440×900` and `390×844` with 1 bot, then with 2 bots.
+
+**Expected Result**
+* Step 2: at every size each pill is right above its own character's head; the left and right pills mirror each other; no pill leaves the window or covers another pill, the own panel, the SFX / exit buttons, a face, an opponent's cards or the discard pile. The top discard card stays centered on the pile.
+* Step 3: the pills move together with the characters, without jumping to the window edges.
+* Step 4: with 1 bot the only pill is above the top character; with 2 bots the pills are above the left and the top character.
+
+---
+
+## SMK-37 — Release APK downloads, installs and updates (release check)
+
+Manual Android check run once after each release merge `release/vX.Y.Z → main`, on a phone or an emulator. It uses the prod server, not the local dev stack. After a merge into `develop`, run steps 1–3 with the test link to check the test build.
+
+**Preconditions**
+* The `Android` and `Publish stable APK` jobs of the deploy workflow have finished successfully.
+* The previous stable version from GitHub Releases is installed and has been opened once, so a profile exists. For the first signed release, uninstall any debug or `--profile` build instead: its signature differs.
+
+**Steps**
+1. Open the stable link from the README on the device and download the APK.
+2. Open the downloaded file and confirm the update.
+3. Launch the game, wait for the Main Menu and read `menu_guest_pill` and `menu_app_version`.
+4. Open the Releases page of the repository.
+5. Sign in with Google from the Account screen (see `SMK-21`).
+
+**Expected Result**
+* Step 1: the link downloads `street-bridge.apk` without a 404.
+* Step 2: the APK installs over the previous version without a signature conflict.
+* Step 3: the same profile as before the update is shown, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)`.
+* Step 4: `vX.Y.Z` is marked `Latest` and holds `street-bridge-vX.Y.Z.apk` and `street-bridge.apk`; `test-build` is marked `Pre-release`.
+* Step 5: sign-in succeeds. A failure here usually means the SHA-1 of the release key is not registered in Firebase.
