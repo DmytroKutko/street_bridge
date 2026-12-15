@@ -105,14 +105,12 @@ class PlayerScorePill extends StatelessWidget {
                       ),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(
+                      child: _ShrinkingLine(
                         isSelf && !compact
                             ? 'game.you_suffix'.tr(
                                 namedArgs: {'name': displayName},
                               )
                             : displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.gameHud(
                           fontSize: compact ? 12.5 : 14.5,
                           color: AppColors.textLight,
@@ -126,10 +124,8 @@ class PlayerScorePill extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 3),
-            Text(
+            _ShrinkingLine(
               statsLine,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppTypography.mono(
                 fontSize: compact ? 10.5 : 11.5,
                 fontWeight: FontWeight.w500,
@@ -137,6 +133,37 @@ class PlayerScorePill extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One line that shrinks a little when space is tight, then ellipsizes.
+class _ShrinkingLine extends StatelessWidget {
+  const _ShrinkingLine(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  static const double _minScale = 0.85;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: constraints.maxWidth / _minScale,
+          ),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
         ),
       ),
     );

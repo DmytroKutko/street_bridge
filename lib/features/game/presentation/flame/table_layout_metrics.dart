@@ -74,8 +74,9 @@ final class TableLayoutMetrics {
     required this.opponentRightAnchor,
     required this.opponentTopPillBottomY,
     required this.opponentSidePillBottomY,
-    required this.opponentLeftPillX,
-    required this.opponentRightPillRightInset,
+    required this.opponentSideHeadDistance,
+    required this.opponentSidePillInnerInset,
+    required this.opponentPillsShareRow,
   });
 
   factory TableLayoutMetrics.compute(Vector2 viewportSize) {
@@ -94,11 +95,6 @@ final class TableLayoutMetrics {
         : (math.min(w, h * 1.45) * 0.074).clamp(74.0, 92.0);
     final handCardH = handCardW / cardRatio;
     final handSelectedLift = handCardH * selectedLiftRatio;
-
-    final discardCardW = isPhone
-        ? (handCardW * 0.90).clamp(56.0, 65.0)
-        : (handCardW * 0.90).clamp(68.0, 84.0);
-    final discardCardH = discardCardW / cardRatio;
 
     final oppCardW = isPhone ? 30.0 : 40.0;
     final oppCardH = oppCardW / cardRatio;
@@ -127,15 +123,6 @@ final class TableLayoutMetrics {
           )
         : h - handCardH * 0.48 - 22;
 
-    // Scale `1024×576` table sprite large enough that the local hand gently
-    // meets/overlaps the front wooden rim as if seated at the table.
-    final spriteW = isPhone
-        ? math.min<double>(w * 2.08, h * 1.02)
-        : isPortrait
-        ? math.min<double>(w * 1.72, h * 1.12)
-        : math.min<double>(w * 1.38, h * 1.88);
-    final spriteH = spriteW / _spriteAspect;
-
     // Position the front wooden rim (`_rimBottomNormY`) so the player's fanned
     // hand subtly overlaps the front rim / table edge on every form factor.
     final handTopY = handCenterY - handCardH * 0.5;
@@ -144,6 +131,32 @@ final class TableLayoutMetrics {
         : isPortrait
         ? handTopY + 14.0
         : handTopY + 16.0;
+
+    // The top opponent's pill sits above their head and below the HUD row; a
+    // wide landscape window is roomy enough for the pill to share that row.
+    final pillHeight = isPhone ? 48.0 : 58.0;
+    final topPillGap = isPhone ? 8.0 : 10.0;
+    final pillSharesHudRow = !useStackedActionBar && w >= 1120;
+    final topPillMinTop = pillSharesHudRow
+        ? AppSpacing.xs
+        : (isPhone ? 80.0 : 72.0);
+    final minTopHeadY = topPillMinTop + pillHeight + topPillGap;
+
+    // Scale `1024×576` table sprite large enough that the local hand gently
+    // meets/overlaps the front wooden rim as if seated at the table, but never
+    // so tall that a short window leaves no room above the top opponent.
+    final preferredSpriteW = isPhone
+        ? math.min<double>(w * 2.08, h * 1.02)
+        : isPortrait
+        ? math.min<double>(w * 1.72, h * 1.12)
+        : math.min<double>(w * 1.38, h * 1.88);
+    final maxSpriteH =
+        (targetRimBottomY - minTopHeadY) / (_rimBottomNormY - _topHeadNormY);
+    final spriteH = math.min<double>(
+      preferredSpriteW / _spriteAspect,
+      maxSpriteH,
+    );
+    final spriteW = spriteH * _spriteAspect;
     final spriteTop = targetRimBottomY - spriteH * _rimBottomNormY;
     final tableCenterY = spriteTop + spriteH * 0.5;
     final spriteLeft = w * 0.5 - spriteW * 0.5;
@@ -156,10 +169,22 @@ final class TableLayoutMetrics {
       spriteH * _feltNormHeight,
     );
 
+    // Both piles shrink with the felt on tiny windows so they never overlap.
+    final discardCardW = math.min<double>(
+      feltRect.width * 0.38,
+      isPhone
+          ? (handCardW * 0.90).clamp(56.0, 65.0)
+          : (handCardW * 0.90).clamp(68.0, 84.0),
+    );
+    final discardCardH = discardCardW / cardRatio;
+
     // Anchor Draw Deck strictly inside the lower-left blue felt on all screens.
-    final drawDeckW = isPhone
-        ? (feltRect.width * 0.21).clamp(40.0, 50.0)
-        : (feltRect.width * 0.165).clamp(52.0, 68.0);
+    final drawDeckW = math.min<double>(
+      feltRect.width * 0.28,
+      isPhone
+          ? (feltRect.width * 0.21).clamp(40.0, 50.0)
+          : (feltRect.width * 0.165).clamp(52.0, 68.0),
+    );
     final drawDeckH = drawDeckW * 0.86;
     final drawDeckPos = Vector2(
       feltRect.left + feltRect.width * (isPhone ? 0.24 : 0.20),
@@ -219,23 +244,11 @@ final class TableLayoutMetrics {
       spriteTop + spriteH * 0.455,
     );
 
-    // Opponent info pill anchors directly adjacent to each illustrated character.
-    final topHeadTopY = spriteTop + spriteH * 0.174;
-    final sideHeadTopY = spriteTop + spriteH * 0.307;
-    final opponentTopPillBottomY = math.max<double>(
-      isPhone ? 184 : 112,
-      topHeadTopY - (isPhone ? 8 : 10),
-    );
-    final opponentSidePillBottomY = math.max<double>(
-      isPhone ? 242 : 176,
-      sideHeadTopY - (isPhone ? 6 : 8),
-    );
-    final opponentLeftPillX = isPhone
-        ? 10.0
-        : isPortrait
-        ? math.max<double>(16, spriteLeft + spriteW * 0.16)
-        : math.max<double>(20, spriteLeft + spriteW * 0.10);
-    final opponentRightPillRightInset = opponentLeftPillX;
+    // Opponent info pills hang right above the illustrated heads.
+    final opponentTopPillBottomY =
+        spriteTop + spriteH * _topHeadNormY - topPillGap;
+    final opponentSidePillBottomY =
+        spriteTop + spriteH * _sideHeadNormY - (isPhone ? 6 : 8);
 
     return TableLayoutMetrics(
       viewportSize: Vector2(w, h),
@@ -264,8 +277,10 @@ final class TableLayoutMetrics {
       opponentRightAnchor: opponentRightAnchor,
       opponentTopPillBottomY: opponentTopPillBottomY,
       opponentSidePillBottomY: opponentSidePillBottomY,
-      opponentLeftPillX: opponentLeftPillX,
-      opponentRightPillRightInset: opponentRightPillRightInset,
+      opponentSideHeadDistance: spriteW * _sideHeadNormDx,
+      opponentSidePillInnerInset: spriteW * _topFigureNormDx,
+      opponentPillsShareRow:
+          opponentSidePillBottomY - opponentTopPillBottomY < pillHeight + 2,
     );
   }
 
@@ -276,6 +291,13 @@ final class TableLayoutMetrics {
   static const double _feltNormTop = 0.354;
   static const double _feltNormHeight = 0.415;
   static const double _rimBottomNormY = 0.825;
+
+  /// Normalized head tops, the side heads' distance from the table axis, and
+  /// half the width of the top opponent's hood and cards (same sprites).
+  static const double _topHeadNormY = 0.174;
+  static const double _sideHeadNormY = 0.307;
+  static const double _sideHeadNormDx = 0.175;
+  static const double _topFigureNormDx = 0.025;
 
   /// Subtle selected hand card vertical lift ratio (natural fan z-order keeps
   /// neighboring cards readable without needing an exaggerated lift).
@@ -310,8 +332,18 @@ final class TableLayoutMetrics {
   final Vector2 opponentRightAnchor;
   final double opponentTopPillBottomY;
   final double opponentSidePillBottomY;
-  final double opponentLeftPillX;
-  final double opponentRightPillRightInset;
+
+  /// Distance from the table axis to the center of each side opponent's head;
+  /// each side pill is centered on its own one.
+  final double opponentSideHeadDistance;
+
+  /// Distance from the table axis a side pill must keep, so that a long name
+  /// never covers the top opponent's face or cards.
+  final double opponentSidePillInnerInset;
+
+  /// True when the table is too small to fit the top pill above the side ones,
+  /// so all three have to stand side by side.
+  final bool opponentPillsShareRow;
 
   Vector2 anchorForOpponentSlot(OpponentSlot slot) => switch (slot) {
     OpponentSlot.top => opponentTopAnchor,
