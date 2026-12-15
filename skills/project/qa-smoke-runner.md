@@ -64,7 +64,7 @@ Read alongside `skills/personal/my-emulator.md` (targets, `--profile` launch, te
 
 ## 4. Running the Suite
 
-1. Run cases **in index order** (`SMK-01` → `SMK-35`); each leaves the state the next one needs. To run a single case, first satisfy its Preconditions.
+1. Run cases **in index order** (`SMK-01` → `SMK-36`); each leaves the state the next one needs. To run a single case, first satisfy its Preconditions.
 2. For each case:
    * Record `start` (`date +%s`), then execute every step on the named device (switch the tool target between the browser and the Android serial).
    * After each step, poll the tree for the Expected Result for up to **10 s** (or the window the case states: pause grace `15 s` → poll **25 s**; the overlay typically appears ~16–17 s after B is backgrounded or force-stopped).

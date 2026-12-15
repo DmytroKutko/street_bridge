@@ -10,6 +10,7 @@ import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:street_bridge/features/game/presentation/flame/table_layout_metrics.dart';
 import 'package:street_bridge/features/game/presentation/widgets/active_match_hud_sections.dart';
 import 'package:street_bridge/features/game/presentation/widgets/discard_pile_overlay.dart';
+import 'package:street_bridge/features/game/presentation/widgets/opponent_pills.dart';
 import 'package:street_bridge/features/game/presentation/widgets/player_score_pill.dart';
 import 'package:street_bridge/features/game/presentation/widgets/turn_action_bar.dart';
 
@@ -62,7 +63,6 @@ class ActiveMatchHud extends StatelessWidget {
         ? 'game.waiting_turn'.tr(namedArgs: {'player': activeSeat.displayName})
         : null;
 
-    final slots = computeOpponentSlots(view.players, view.viewerSeatIndex);
     // Only search the hand while Draw / Pass is actually on offer this turn.
     final offersDrawOrPass = gameState.canDraw || gameState.canPass;
     final noLegalTurn = offersDrawOrPass && !hasAnyLegalTurn(view);
@@ -74,15 +74,11 @@ class ActiveMatchHud extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        for (final seat in view.players)
-          if (slots.containsKey(seat.seatIndex))
-            PositionedOpponentPill(
-              slot: slots[seat.seatIndex]!,
-              seat: seat,
-              mpView: mpView,
-              presentUserIds: gameState.presentUserIds,
-              metrics: metrics,
-            ),
+        OpponentPills(
+          mpView: mpView,
+          presentUserIds: gameState.presentUserIds,
+          metrics: metrics,
+        ),
         DiscardPileOverlay(
           metrics: metrics,
           view: view,

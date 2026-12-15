@@ -113,6 +113,10 @@ Playing cards MUST be rendered **100% procedurally** (both in Flutter previews a
 * **Declared Suit Badge:** after a Jack, the declared suit is shown as an icon, never as text: a card-face (`#F8F6F0`) tile with the suit SVG in its card colour, `2 px` `#7CE8FF` border and soft cyan glow, directly under the discard pile (`28 px` phone / `34 px` otherwise). It is a Flutter widget over the Flame pile with a localized `Semantics` label.
 * **Last Move Panel:** tapping the top discard card opens a compact `PixelPanel` (`#38BDF8` border, max `260 px`) just above the pile with the player and the played cards as mini card faces in play order. It is passive (`IgnorePointer`, no scrim) and must never cover the hand, draw deck or turn action controls.
 
+### Opponent Pills
+* Never position an opponent pill by a viewport inset: anchor it to its character's head in normalized `1024 × 576` table-sprite coordinates (`TableLayoutMetrics`: side heads at `0.5 ± 0.175` of the width, head tops at `0.174` / `0.307` of the height) and let `OpponentPillsLayout` center and clamp it using its real size.
+* New or redrawn `table_*_players.png` art must keep these head positions, or the constants (and `opponent_pills_test.dart`) change with it.
+
 ---
 
 ## 5. Responsive Breakpoints & Orientation Rules
