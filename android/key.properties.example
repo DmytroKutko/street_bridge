@@ -1,0 +1,7 @@
+# Local release signing (optional). Copy to `android/key.properties`
+# (gitignored) to sign local release builds with the permanent release key.
+# CI uses the ANDROID_KEYSTORE_* secrets instead. Never commit the real file.
+#
+# Absolute path, or relative to `android/`; the key alias is `street-bridge`.
+storeFile=
+storePassword=
