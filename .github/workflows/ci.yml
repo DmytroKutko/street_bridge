@@ -68,10 +68,11 @@ jobs:
         run: ./scripts/verify-backend.sh
 
   # A release PR (`release/vX.Y.Z → main`) must be able to deploy the Supabase
-  # backend in the same push as the web app (`deploy-web.yml`, job `backend`).
-  # This preflight fails the PR — before anything is merged — when a deploy
-  # secret or the prod `REALTIME_JWT_SECRET` is missing, and prints the
-  # migrations the release will apply. `--dry-run` changes nothing in prod.
+  # backend in the same push as the web app (`deploy-web.yml`, job `backend`)
+  # and to sign the Android APK (job `android`). This preflight fails the PR —
+  # before anything is merged — when a deploy or signing secret or the prod
+  # `REALTIME_JWT_SECRET` is missing, and prints the migrations the release will
+  # apply. `--dry-run` changes nothing in prod.
   release-preflight:
     name: Release Preflight — Supabase Backend Deploy
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
@@ -89,17 +90,25 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check deploy secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FIREBASE_ANDROID_API_KEY: ${{ secrets.FIREBASE_ANDROID_API_KEY }}
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ secrets.GOOGLE_SERVER_CLIENT_ID }}
         run: |
           keys=(
             SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF
             SUPABASE_URL SUPABASE_PUBLISHABLE_KEY FIREBASE_WEB_API_KEY
+            ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD
+            FIREBASE_ANDROID_API_KEY FIREBASE_ANDROID_APP_ID GOOGLE_SERVER_CLIENT_ID
           )
           missing=()
           for key in "${keys[@]}"; do
             [[ -n "${!key}" ]] || missing+=("$key")
           done
           if (( ${#missing[@]} > 0 )); then
-            echo "::error::Missing repository secrets: ${missing[*]} — the release would not deploy the Supabase backend."
+            echo "::error::Missing repository secrets: ${missing[*]} — the release would not deploy the Supabase backend or publish the APK."
             exit 1
           fi
 

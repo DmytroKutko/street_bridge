@@ -4,6 +4,15 @@
 
 > This repository is in early active development. Architecture, UI design, backend services, and gameplay features are being added iteratively.
 
+## Download (Android)
+
+* **[Download the latest stable APK](https://github.com/DmytroKutko/street_bridge/releases/latest/download/street-bridge.apk)**. Every version is listed on the [Releases page](https://github.com/DmytroKutko/street_bridge/releases).
+* **[Download the test build](https://github.com/DmytroKutko/street_bridge/releases/download/test-build/street-bridge-test.apk)**, rebuilt on every merge into `develop`. It uses the production server, so unreleased features may not work until the next release.
+
+Open the file on the phone and allow installing apps from this source. Both builds are signed with the same key, so a newer one installs over the older one and keeps your data. To go from the test build back to an older stable version, uninstall the test build first.
+
+Prefer the browser? Play at [dmytrokutko.github.io/street_bridge](https://dmytrokutko.github.io/street_bridge/).
+
 ## Repository Structure
 
 ```text
@@ -83,6 +92,9 @@ flutter run -t lib/main_prod.dart --dart-define-from-file=.env.prod
 
 # Prod Web build
 flutter build web -t lib/main_prod.dart --dart-define-from-file=.env.prod
+
+# Signed prod APK (needs the release key, see android/key.properties.example)
+./scripts/build-release-apk.sh
 ```
 
 ## Verification & CI

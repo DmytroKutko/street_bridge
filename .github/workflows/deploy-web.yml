@@ -3,7 +3,8 @@ name: Deploy Web (GitHub Pages)
 # Releases prod on every push to `main` (i.e. after a `release/vX.Y.Z → main`
 # PR is merged): first the Supabase backend (migrations + Edge Functions,
 # smoke-checked), then the Flutter Web app to
-# https://dmytrokutko.github.io/street_bridge/. The web job needs the backend
+# https://dmytrokutko.github.io/street_bridge/ and, in parallel, the signed
+# Android APK to the GitHub Release `vX.Y.Z`. Both client jobs need the backend
 # job, so a client can never ship ahead of the API it calls.
 on:
   push:
@@ -207,3 +208,36 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  android:
+    name: Android
+    needs: backend
+    uses: ./.github/workflows/build-android.yml
+    with:
+      sign: true
+    secrets: inherit
+
+  # Creates the tag `vX.Y.Z` together with the release. A manual run from
+  # another branch must never publish a stable version.
+  publish-apk:
+    name: Publish stable APK
+    if: github.ref == 'refs/heads/main'
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download signed APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: build/release-apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/publish-apk.sh stable

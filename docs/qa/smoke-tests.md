@@ -59,6 +59,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-34 | Declared suit icon under a Jack on the discard pile | A (B optional) |
 | SMK-35 | Last move panel on tap of the top discard card | A, B |
 | SMK-36 | Opponent pills follow the characters at any window size | A |
+| SMK-37 | Release APK downloads, installs and updates (release check) | B (manual) |
 
 ---
 
@@ -829,3 +830,27 @@ The pills have no `Semantics` identifier of their own, so this case is checked o
 * Step 2: at every size each pill is right above its own character's head; the left and right pills mirror each other; no pill leaves the window or covers another pill, the own panel, the SFX / exit buttons, a face, an opponent's cards or the discard pile. The top discard card stays centered on the pile.
 * Step 3: the pills move together with the characters, without jumping to the window edges.
 * Step 4: with 1 bot the only pill is above the top character; with 2 bots the pills are above the left and the top character.
+
+---
+
+## SMK-37 — Release APK downloads, installs and updates (release check)
+
+Manual Android check run once after each release merge `release/vX.Y.Z → main`, on a phone or an emulator. It uses the prod server, not the local dev stack. After a merge into `develop`, run steps 1–3 with the test link to check the test build.
+
+**Preconditions**
+* The `Android` and `Publish stable APK` jobs of the deploy workflow have finished successfully.
+* The previous stable version from GitHub Releases is installed and has been opened once, so a profile exists. For the first signed release, uninstall any debug or `--profile` build instead: its signature differs.
+
+**Steps**
+1. Open the stable link from the README on the device and download the APK.
+2. Open the downloaded file and confirm the update.
+3. Launch the game, wait for the Main Menu and read `menu_guest_pill` and `menu_app_version`.
+4. Open the Releases page of the repository.
+5. Sign in with Google from the Account screen (see `SMK-21`).
+
+**Expected Result**
+* Step 1: the link downloads `street-bridge.apk` without a 404.
+* Step 2: the APK installs over the previous version without a signature conflict.
+* Step 3: the same profile as before the update is shown, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)`.
+* Step 4: `vX.Y.Z` is marked `Latest` and holds `street-bridge-vX.Y.Z.apk` and `street-bridge.apk`; `test-build` is marked `Pre-release`.
+* Step 5: sign-in succeeds. A failure here usually means the SHA-1 of the release key is not registered in Firebase.
