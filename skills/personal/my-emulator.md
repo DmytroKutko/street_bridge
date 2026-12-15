@@ -82,6 +82,15 @@ flutter run --profile -d chrome -t lib/main_dev.dart --dart-define-from-file=.en
 flutter run --profile -d linux -t lib/main_dev.dart --dart-define-from-file=.env.dev 2>&1 | tee /tmp/street_bridge_profile_linux.log
 ```
 
+### Release APK (Signing, R8, Install & Update Checks)
+Use the release APK instead of `--profile` when a change touches signing, Gradle, R8 or the release workflows (it talks to **prod**):
+```bash
+./scripts/build-release-apk.sh                  # release key; add --allow-debug-signing for a compile check only
+adb -s <serial> install -r build/release-apk/street-bridge-v<X.Y.Z>.apk
+adb -s <serial> shell dumpsys package io.github.dkutko.streetbridge | grep -E 'versionName|versionCode'
+```
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE` means the installed app has another signature (usually a debug or `--profile` build), and `INSTALL_FAILED_VERSION_DOWNGRADE` means its build number is higher: uninstall it first, which deletes its local data.
+
 ---
 
 ## 4. Post-QA Log & Performance Inspection (Before PR)
