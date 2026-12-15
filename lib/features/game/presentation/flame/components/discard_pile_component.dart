@@ -51,8 +51,10 @@ final class DiscardPileComponent extends PositionComponent {
     _cardSize = metrics.discardCardSize.clone();
     size.setFrom(_cardSize);
     _rebuildCachedShapes();
-    _topCardComponent?.position.setValues(_cardSize.x * 0.5, _cardSize.y * 0.5);
-    _topCardComponent?.updateVisuals(
+    final topCard = _topCardComponent;
+    // The card eases back to its slot every frame, so the slot itself moves.
+    topCard?.animateToSlot(_cardSize * 0.5, topCard.angle, instant: true);
+    topCard?.updateVisuals(
       playable: false,
       selected: false,
       dimmed: false,

@@ -10,6 +10,7 @@ import 'package:street_bridge/features/game/domain/rules/game_rules.dart';
 import 'package:street_bridge/features/game/domain/usecases/compute_draft_turn_use_case.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_realtime_reducer.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
+import 'package:street_bridge/features/game/presentation/flame/components/discard_pile_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/player_hand_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/components/procedural_card_component.dart';
 import 'package:street_bridge/features/game/presentation/flame/street_bridge_game.dart';
@@ -230,6 +231,32 @@ void main() {
             final actionBarBottomY = vp.y - m.actionBarBottomOffset;
             expect(actionBarBottomY, greaterThan(handBottomY));
           }
+        }
+      },
+    );
+
+    testWithGame<StreetBridgeGame>(
+      'should keep the top discard card centered on the pile after a resize',
+      () => StreetBridgeGame(audioService: audioService, labels: _labels),
+      (game) async {
+        game
+          ..onGameResize(Vector2(1920, 1080))
+          ..syncState(
+            GameState(status: GameStatus.active, playerView: _sampleView()),
+          )
+          ..update(0.016);
+
+        for (final vp in [Vector2(900, 500), Vector2(390, 844)]) {
+          game
+            ..onGameResize(vp)
+            ..update(0.016);
+          final pile = game
+              .descendants()
+              .whereType<DiscardPileComponent>()
+              .single;
+          final top = pile.children.whereType<ProceduralCardComponent>().single;
+          expect(top.position.x, closeTo(pile.size.x / 2, 0.01));
+          expect(top.position.y, closeTo(pile.size.y / 2, 0.01));
         }
       },
     );
