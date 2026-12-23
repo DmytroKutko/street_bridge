@@ -11,6 +11,7 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/network/connectivity_service.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
 import 'package:street_bridge/features/game/domain/entities/game_realtime_event.dart';
 import 'package:street_bridge/features/game/domain/entities/move_receipt.dart';
 import 'package:street_bridge/features/game/domain/entities/multiplayer_player_view.dart';
@@ -63,6 +64,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._connectivityService,
     this._audioService,
     this._talker,
+    this._analytics,
   ) : _timers = GameTimerCoordinator(
         graceDuration: const Duration(seconds: 15),
         pauseTickInterval: const Duration(seconds: 1),
@@ -88,7 +90,8 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
     this._getServerNow,
     this._connectivityService,
     this._audioService,
-    this._talker, {
+    this._talker,
+    this._analytics, {
     Duration graceDuration = const Duration(seconds: 15),
     Duration pauseTickInterval = const Duration(seconds: 1),
     Duration botHostDelay = BotTurnPacing.hostDelay,
@@ -122,6 +125,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
   final ConnectivityService _connectivityService;
   final AudioService _audioService;
   final Talker _talker;
+  final GameAnalytics _analytics;
   final GameTimerCoordinator _timers;
   int _lastAppliedEventVersion = 0;
 
@@ -355,6 +359,7 @@ final class GameBloc extends Bloc<GameEvent, GameState> {
   void onChange(Change<GameState> change) {
     super.onChange(change);
     _syncBotTurnTimer(change.nextState);
+    _reportMatchEnd(change);
   }
 
   @override

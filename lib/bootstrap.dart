@@ -1,17 +1,18 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:street_bridge/app.dart';
+import 'package:street_bridge/core/analytics/analytics_mode.dart';
+import 'package:street_bridge/core/analytics/analytics_service.dart';
 import 'package:street_bridge/core/auth/account_auth_service.dart';
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
 import 'package:street_bridge/core/auth/biometric_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
-import 'package:street_bridge/core/config/firebase_config.dart';
+import 'package:street_bridge/core/crash/crash_reporting_hooks.dart';
+import 'package:street_bridge/core/crash/crash_reporting_service.dart';
 import 'package:street_bridge/core/di/injection.dart';
 import 'package:street_bridge/core/lifecycle/app_lifecycle_service.dart';
 import 'package:street_bridge/core/localization/app_locales.dart';
@@ -20,6 +21,7 @@ import 'package:street_bridge/core/logging/frame_timing_monitor.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/realtime_lifecycle_binder.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
+import 'package:street_bridge/core/router/app_router.dart';
 import 'package:street_bridge/core/storage/preference_keys.dart';
 import 'package:street_bridge/core/storage/reactive_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,19 +39,27 @@ Future<void> bootstrap(AppFlavor flavor) async {
   AnonymousAuthService authService = const UnsupportedPlatformAuthService();
   AccountAuthService accountAuthService =
       const UnsupportedPlatformAccountAuthService();
-  var analyticsEnabled = false;
+  AnalyticsService analyticsService = const NoopAnalyticsService();
+  CrashReportingService crashReporting = const NoopCrashReportingService();
 
   final firebaseOptions = config.firebaseConfig.toFirebaseOptions();
   if (firebaseOptions != null) {
     try {
       await Firebase.initializeApp(options: firebaseOptions);
-      _configureCrashlyticsIfSupported();
+      crashReporting = await FirebaseCrashReportingService.create(flavor);
+      installCrashReporting(crashReporting, talker);
       authService = FirebaseAnonymousAuthService();
       accountAuthService = FirebaseAccountAuthService(
         googleConfig: config.googleSignInConfig,
       );
-      analyticsEnabled = true;
-      await _logAppOpenAnalytics();
+      analyticsService = FirebaseAnalyticsService(
+        talker,
+        mode: AnalyticsMode.resolve(
+          flavor: flavor,
+          isReleaseBuild: kReleaseMode,
+        ),
+      );
+      unawaited(analyticsService.logEvent('app_open'));
     } on Object catch (error, stackTrace) {
       talker.handle(error, stackTrace, 'Firebase initialization failed');
     }
@@ -75,7 +85,8 @@ Future<void> bootstrap(AppFlavor flavor) async {
     biometricService: _createBiometricService(),
     preferences: preferences,
     talker: talker,
-    analyticsEnabled: analyticsEnabled,
+    analyticsService: analyticsService,
+    crashReporting: crashReporting,
     supabaseClient: supabaseClient,
   );
 
@@ -90,6 +101,9 @@ Future<void> bootstrap(AppFlavor flavor) async {
     ).start();
   }
 
+  final router = createAppRouter();
+  trackCrashScreen(crashReporting, router);
+
   runApp(
     EasyLocalization(
       supportedLocales: AppLocales.supported,
@@ -103,7 +117,7 @@ Future<void> bootstrap(AppFlavor flavor) async {
       saveLocale: false,
       // Use CLDR plural categories (uk needs one/few/many), not the 0/1/2 rule.
       ignorePluralRules: false,
-      child: StreetBridgeApp(config: config),
+      child: StreetBridgeApp(config: config, router: router),
     ),
   );
 }
@@ -116,29 +130,4 @@ BiometricService _createBiometricService() {
       )
       ? LocalAuthBiometricService()
       : const UnsupportedPlatformBiometricService();
-}
-
-void _configureCrashlyticsIfSupported() {
-  if (!FirebaseConfig.isCrashlyticsSupported(
-    isWeb: kIsWeb,
-    platform: defaultTargetPlatform,
-  )) {
-    return;
-  }
-
-  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-  PlatformDispatcher.instance.onError = (error, stack) {
-    unawaited(
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true),
-    );
-    return true;
-  };
-}
-
-Future<void> _logAppOpenAnalytics() async {
-  try {
-    await FirebaseAnalytics.instance.logAppOpen();
-  } on Object {
-    // Analytics must never block app startup (e.g., browser privacy extensions).
-  }
 }

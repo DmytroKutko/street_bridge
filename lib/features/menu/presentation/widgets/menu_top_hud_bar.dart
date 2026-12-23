@@ -4,11 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
 import 'package:street_bridge/core/router/app_routes.dart';
-import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
-import 'package:street_bridge/core/theme/pixel_notched_border.dart';
 import 'package:street_bridge/core/widgets/guest_avatar_pill.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
+import 'package:street_bridge/core/widgets/pixel_icon_button.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_event.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_state.dart';
@@ -77,7 +76,10 @@ class MenuTopHudBar extends StatelessWidget {
                 state.status == MenuStatus.busy ||
                 state.status == MenuStatus.exited,
             builder: (context, isDisabled) {
-              return _ExitHudButton(
+              return PixelIconButton(
+                semanticsId: 'menu_exit_button',
+                label: 'main_menu.exit'.tr(),
+                icon: Assets.icons.iconExit,
                 compact: isPhone,
                 onPressed: isDisabled
                     ? null
@@ -88,107 +90,6 @@ class MenuTopHudBar extends StatelessWidget {
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ExitHudButton extends StatefulWidget {
-  const _ExitHudButton({required this.compact, required this.onPressed});
-
-  final bool compact;
-  final VoidCallback? onPressed;
-
-  @override
-  State<_ExitHudButton> createState() => _ExitHudButtonState();
-}
-
-class _ExitHudButtonState extends State<_ExitHudButton> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  bool get _enabled => widget.onPressed != null;
-
-  @override
-  Widget build(BuildContext context) {
-    final dimension = widget.compact ? 44.0 : 52.0;
-    final iconSize = widget.compact ? 22.0 : 24.0;
-    final borderColor = !_enabled
-        ? AppColors.textMuted
-        : (_hovered || _pressed)
-        ? AppColors.accentNeonCyan
-        : AppColors.borderHud;
-    final fillColor = !_enabled
-        ? AppColors.bgPanelDark
-        : _pressed
-        ? AppColors.surfaceAvatarBg
-        : _hovered
-        ? AppColors.surfaceButtonHover
-        : AppColors.surfaceHud;
-    final iconColor = !_enabled
-        ? AppColors.textMuted
-        : (_hovered || _pressed)
-        ? AppColors.textLight
-        : AppColors.accentTextCyan;
-
-    return Semantics(
-      identifier: 'menu_exit_button',
-      button: true,
-      enabled: _enabled,
-      label: 'main_menu.exit'.tr(),
-      onTap: _enabled ? widget.onPressed : null,
-      // Single node: the Tooltip would otherwise repeat the label.
-      excludeSemantics: true,
-      child: Tooltip(
-        message: 'main_menu.exit'.tr(),
-        child: MouseRegion(
-          key: const ValueKey<String>('menu_exit_button'),
-          cursor: _enabled
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() {
-            _hovered = false;
-            _pressed = false;
-          }),
-          child: GestureDetector(
-            onTapDown: _enabled ? (_) => setState(() => _pressed = true) : null,
-            onTapUp: _enabled ? (_) => setState(() => _pressed = false) : null,
-            onTapCancel: _enabled
-                ? () => setState(() => _pressed = false)
-                : null,
-            onTap: _enabled ? widget.onPressed : null,
-            child: AnimatedScale(
-              scale: _pressed ? 0.95 : 1.0,
-              duration: const Duration(milliseconds: 90),
-              curve: Curves.easeOutCubic,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: dimension,
-                height: dimension,
-                decoration: ShapeDecoration(
-                  color: fillColor,
-                  shape: PixelNotchedBorder(
-                    borderColor: borderColor,
-                    strokeWidth: AppSpacing.pixelStrokeSm,
-                    notchSize: AppSpacing.pixelNotchSm,
-                    glowColor: _enabled && _hovered
-                        ? AppColors.accentNeonCyan.withValues(alpha: 0.45)
-                        : null,
-                    glowBlurSigma: _enabled && _hovered ? 8 : 0,
-                  ),
-                ),
-                child: Center(
-                  child: Assets.icons.iconExit.svg(
-                    width: iconSize,
-                    height: iconSize,
-                    colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

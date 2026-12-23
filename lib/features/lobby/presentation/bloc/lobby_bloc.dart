@@ -8,6 +8,8 @@ import 'package:meta/meta.dart';
 import 'package:street_bridge/core/audio/audio_service.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
+import 'package:street_bridge/features/lobby/analytics/lobby_analytics.dart';
 import 'package:street_bridge/features/lobby/domain/entities/lobby_realtime_event.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/add_bot_use_case.dart';
@@ -45,6 +47,8 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
     this._leaveTable,
     this._closeTable,
     this._audioService,
+    this._lobbyAnalytics,
+    this._gameAnalytics,
   ) : super(const LobbyState()) {
     _registerHandlers(const Duration(milliseconds: 150));
   }
@@ -62,7 +66,9 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
     this._startMatch,
     this._leaveTable,
     this._closeTable,
-    this._audioService, {
+    this._audioService,
+    this._lobbyAnalytics,
+    this._gameAnalytics, {
     this._playAgain,
     Duration searchDebounce = const Duration(milliseconds: 150),
   }) : super(const LobbyState()) {
@@ -82,6 +88,8 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
   final LeaveTableUseCase _leaveTable;
   final CloseTableUseCase _closeTable;
   final AudioService _audioService;
+  final LobbyAnalytics _lobbyAnalytics;
+  final GameAnalytics _gameAnalytics;
 
   void _registerHandlers(Duration searchDebounce) {
     on<LobbySubscribed>(_onSubscribed, transformer: restartable());
@@ -240,11 +248,14 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
     (l) => _invitePlayer(
       InvitePlayerParams(tableId: l.tableId, inviteeUserId: e.inviteeUserId),
     ),
-    (updated) => state.copyWith(
-      isSubmittingAction: false,
-      lobby: updated,
-      isPickerOpen: false,
-    ),
+    (updated) {
+      _lobbyAnalytics.inviteSent();
+      return state.copyWith(
+        isSubmittingAction: false,
+        lobby: updated,
+        isPickerOpen: false,
+      );
+    },
   );
 
   Future<void> _onCancelInvite(
@@ -277,6 +288,7 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
       return null;
     }, (value) => value);
     if (updated == null) return;
+    _lobbyAnalytics.botAdded(botCount: updated.botCount);
     final firstBot = await _claimBotsNotice(const NoParams());
     emit(
       state.copyWith(
@@ -329,25 +341,54 @@ final class LobbyBloc extends Bloc<LobbyEvent, LobbyState> {
       _runMutation(
         emit,
         (l) => _leaveTable(LeaveTableParams(tableId: l.tableId)),
-        (outcome) => state.copyWith(
-          isSubmittingAction: false,
-          status: LobbyStatus.closed,
-          closedReason: outcome,
-          isPickerOpen: false,
-        ),
+        (outcome) {
+          _reportLeftMatch(state.isHost ? .hostLeft : .playerLeft);
+          return state.copyWith(
+            isSubmittingAction: false,
+            status: LobbyStatus.closed,
+            closedReason: outcome,
+            isPickerOpen: false,
+          );
+        },
       );
 
   Future<void> _onCloseTable(CloseTableRequested _, Emitter<LobbyState> emit) =>
       _runMutation(
         emit,
         (l) => _closeTable(CloseTableParams(tableId: l.tableId)),
-        (_) => state.copyWith(
-          isSubmittingAction: false,
-          status: LobbyStatus.closed,
-          closedReason: 'host_closed',
-          isPickerOpen: false,
-        ),
+        (_) {
+          _reportLeftMatch(MatchAbortReason.hostClosed);
+          return state.copyWith(
+            isSubmittingAction: false,
+            status: LobbyStatus.closed,
+            closedReason: 'host_closed',
+            isPickerOpen: false,
+          );
+        },
       );
+
+  /// Leaving closes this screen before `GameBloc` sees the abort. A match that
+  /// already finished is ignored by [GameAnalytics].
+  void _reportLeftMatch(MatchAbortReason reason) {
+    final matchId = state.runningMatchId;
+    if (matchId == null) return;
+    _gameAnalytics.matchAborted(matchId: matchId, reason: reason);
+  }
+
+  /// `startedMatchId` is only set by a live start (host reply or Realtime
+  /// event), never by loading a table whose match is already running.
+  @override
+  void onChange(Change<LobbyState> change) {
+    super.onChange(change);
+    final LobbyState(:lobby, startedMatchId: matchId) = change.nextState;
+    if (lobby == null || matchId == null) return;
+    if (matchId == change.currentState.startedMatchId) return;
+    _gameAnalytics.matchStarted(
+      matchId: matchId,
+      playerCount: lobby.players.length,
+      botCount: lobby.botCount,
+    );
+  }
 
   void _onSnapshotUpdated(LobbySnapshotUpdated e, Emitter<LobbyState> emit) =>
       emit(_applyReduction(reduceLobbySnapshot(state, e.lobby)));

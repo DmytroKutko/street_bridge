@@ -60,6 +60,10 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-35 | Last move panel on tap of the top discard card | A, B |
 | SMK-36 | Opponent pills follow the characters at any window size | A |
 | SMK-37 | Release APK downloads, installs and updates (release check) | B (manual) |
+| SMK-38 | Analytics events: debug delivery, no IDs, silent dev build | A |
+| SMK-39 | Crash reports reach Crashlytics with readable stacks | B (manual) |
+| SMK-40 | GitHub and YouTube buttons in the Web Main Menu | A, B |
+| SMK-41 | Launcher and browser icons show the four neon aces | B, Web (manual) |
 
 ---
 
@@ -854,3 +858,95 @@ Manual Android check run once after each release merge `release/vX.Y.Z → main`
 * Step 3: the same profile as before the update is shown, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)`.
 * Step 4: `vX.Y.Z` is marked `Latest` and holds `street-bridge-vX.Y.Z.apk` and `street-bridge.apk`; `test-build` is marked `Pre-release`.
 * Step 5: sign-in succeeds. A failure here usually means the SHA-1 of the release key is not registered in Firebase.
+
+---
+
+## SMK-38 — Analytics events: debug delivery, no IDs, silent dev build
+
+Checked on the browser's network requests, not on the UI tree. Event names and parameters are listed in [`docs/analytics.md`](../analytics.md).
+
+**Preconditions**
+* A runs the Web build started with the extra flag `--dart-define=ANALYTICS_DEBUG=true`, without an ad blocker, and is a guest on the Main Menu, not seated.
+
+**Steps**
+1. On A, list the requests to `google-analytics.com/g/collect`.
+2. Create a table, add one bot and start the match.
+3. Reload the page during the match and return to the table.
+4. Leave the match with the exit button and confirm.
+5. Open Options and switch the language, then switch it back.
+6. Search all collected request URLs and bodies for the table ID from the address bar and for the guest name.
+7. Restart A without the flag, repeat step 2 and list the requests again.
+
+**Expected Result**
+* Step 1: `app_open`, `guest_session_started` and `screen_view` with `splash` and `main_menu`, each once.
+* Step 2: `table_created`, `screen_view` with `game_table`, `bot_added` and `match_started`, each once.
+* Step 3: no second `match_started`.
+* Step 4: one `match_aborted` (`reason` is `host_closed` or `host_left`).
+* Step 5: `language_changed` twice, with `ep.app_language` `en` and `uk`.
+* Step 6: nothing is found.
+* Step 7: there are no `g/collect` requests at all.
+
+---
+
+## SMK-39 — Crash reports reach Crashlytics with readable stacks
+
+Manual Android check. Run it only when a change touches `lib/core/crash/`, the Firebase or Crashlytics versions, Gradle, R8 or `scripts/build-release-apk.sh`. The game has no crash button, so the check uses a temporary entry point that must never be committed.
+
+**Preconditions**
+* `.env.dev` and `android/app/google-services.json` are present, and the owner agreed to test events in the shared Crashlytics app.
+* A temporary `lib/main_crashtest.dart` calls `bootstrap(AppFlavor.dev)` and then, a few seconds apart: passes a `NetworkException` and a `StateError` containing `test@example.com` to `getIt<Talker>().handle(...)`, throws an uncaught `StateError` from an `unawaited` function, and calls `FirebaseCrashlytics.instance.crash()`. It does nothing when `didCrashOnPreviousExecution()` is `true`.
+
+**Steps**
+1. Build with `flutter build apk --release -t lib/main_crashtest.dart --dart-define-from-file=.env.dev --dart-define=CRASHLYTICS_ENABLED_IN_DEV=true` and install the APK on B.
+2. Launch it and wait until it crashes.
+3. Launch it again, so the stored reports are sent, and wait about 5 minutes.
+4. Open Crashlytics for the Android app in the Firebase console.
+5. Delete `lib/main_crashtest.dart` and close the test issues in the console.
+
+**Expected Result**
+* Step 1: the build runs `uploadCrashlyticsMappingFileRelease`.
+* Step 4: one non-fatal and two crashes arrived, with the keys `flavor=dev` and `screen`. There is no report for the `NetworkException`, and the e-mail reads `<redacted>`.
+* Step 4: Dart frames show file names and lines, and the Java frames of the native test crash show real class names, not one-letter ones.
+
+---
+
+## SMK-40 — GitHub and YouTube buttons in the Web Main Menu
+
+**Preconditions**
+* A (Web) and B (Android) are on the Main Menu, not seated, in English.
+
+**Steps**
+1. On A, read `menu_github_button` and `menu_youtube_button`; hover each one and take a screenshot.
+2. On A, tap `menu_github_button`, then return to the game tab.
+3. On A, tap `menu_youtube_button`, then return to the game tab.
+4. On A, resize the window to `1440×900`, `1024×768`, `768×1024`, `390×844` and `320×568`, taking a screenshot at each size.
+5. On A, switch the language to Ukrainian, read both buttons again, then switch back to English.
+6. On B, read the UI tree of the Main Menu.
+
+**Expected Result**
+* Step 1: the buttons read `Open the project on GitHub` and `Open YouTube`; they share the look of `menu_exit_button`, light up on hover and show the label as a tooltip.
+* Step 2: a new browser tab opens `https://github.com/DmytroKutko/street_bridge`; the game tab stays on the Main Menu.
+* Step 3: a new browser tab opens `https://www.youtube.com` (temporary, until the channel link is set); the game tab stays on the Main Menu.
+* Step 4: the buttons are horizontally centered in the footer, between the status and the version on wide windows and in a row above them on phone widths; nothing overlaps or is cut off.
+* Step 5: the labels read `Відкрити проєкт на GitHub` and `Відкрити YouTube`.
+* Step 6: neither `menu_github_button` nor `menu_youtube_button` exists; the footer shows only `menu_online_status` and `menu_app_version`.
+
+---
+
+## SMK-41 — Launcher and browser icons show the four neon aces
+
+Manual visual check, needed only when the icon files change.
+
+**Preconditions**
+* The build under test is installed on an Android 8.0+ device, and the web build is open in Chrome.
+
+**Steps**
+1. Open the Android app drawer and find `Street Bridge`.
+2. If the launcher offers icon shapes, switch between circle and squircle.
+3. Look at the browser tab of the web build.
+4. Install the web build as an app from the Chrome menu and launch it.
+
+**Expected Result**
+* Steps 1–2: four neon aces on dark navy; no card is cut by the mask and no lighter or darker square is visible around them.
+* Step 3: the tab shows the four aces, not the Flutter logo.
+* Step 4: the installed icon shows the aces, and the title bar and launch screen are dark navy, not blue.

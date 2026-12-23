@@ -8,6 +8,7 @@ import 'package:street_bridge/core/auth/account_auth_service.dart';
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart';
 import 'package:street_bridge/core/auth/biometric_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
+import 'package:street_bridge/core/crash/crash_reporting_service.dart';
 import 'package:street_bridge/core/di/injection.config.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/realtime_token_provider.dart';
@@ -29,7 +30,8 @@ Future<void> configureDependencies({
   required BiometricService biometricService,
   required ReactivePreferences preferences,
   required Talker talker,
-  required bool analyticsEnabled,
+  required AnalyticsService analyticsService,
+  required CrashReportingService crashReporting,
   SupabaseClient? supabaseClient,
 }) async {
   await getIt.reset();
@@ -46,15 +48,14 @@ Future<void> configureDependencies({
   getIt
     ..registerSingleton<AppConfig>(config)
     ..registerSingleton<Talker>(talker)
+    ..registerSingleton<CrashReportingService>(crashReporting)
     ..registerSingleton<AnonymousAuthService>(authService)
     ..registerSingleton<AccountAuthService>(accountAuthService)
     ..registerSingleton<BiometricService>(biometricService)
     ..registerSingleton<ReactivePreferences>(preferences)
     ..registerSingleton<Connectivity>(Connectivity())
     ..registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage())
-    ..registerSingleton<AnalyticsService>(
-      FirebaseAnalyticsService(talker, isEnabled: analyticsEnabled),
-    )
+    ..registerSingleton<AnalyticsService>(analyticsService)
     ..registerLazySingleton<SupabaseEdgeClient>(
       () => HttpSupabaseEdgeClient(
         config: config,

@@ -9,7 +9,7 @@ Authoritative client-side rules for **Street Bridge** (`lib/`). Read before crea
 * **`domain`** is pure Dart — NEVER imports Flutter, Flame, Drift, Supabase, Firebase, or `json_annotation`.
 * **`data`** implements `domain` repositories, maps DTOs ↔ entities, and owns all external I/O (Supabase, Firebase, Drift, `ReactivePreferences`, `FlutterSecureStorage`).
 * **`presentation`** owns UI (`screens`, `widgets`, `flame`) and BLoCs. Calls `domain` UseCases only — NEVER Data Sources or Repositories directly.
-* **`analytics`** (per feature) defines feature events and delegates to `core/analytics/`.
+* **`analytics`** (per feature) defines typed feature events and delegates to `core/analytics/`. BLoCs call it after an action succeeded; never pass personal data. Event table and rules: [`docs/analytics.md`](../../docs/analytics.md).
 
 ---
 
@@ -23,6 +23,7 @@ lib/
 │   ├── analytics/        # AnalyticsService interface & Firebase Analytics impl
 │   ├── concurrency/      # ComputeRunner (Web-safe isolate wrapper over compute())
 │   ├── config/           # AppFlavor, AppConfig (--dart-define-from-file)
+│   ├── crash/            # CrashReportingService (Crashlytics / no-op), Talker forwarding & sanitizer
 │   ├── di/               # get_it + injectable setup & @module registrations
 │   ├── error/            # Failure (Equatable / sealed) & AppException hierarchy
 │   ├── logging/          # Talker logger, TalkerBlocObserver & FrameTiming monitor
@@ -136,6 +137,7 @@ Keep pure-Dart Street Bridge rules modular under `lib/features/game/domain/rules
     * Exposes **`get(key)`**, **`put(key, value)`**, **`delete(key)`**, and seeded **`watch(key)`** (`async* { yield get(key); yield* ... }`, no `rxdart`) so root `MaterialApp` reacts immediately to `AppThemeMode` changes.
   * Sensitive credentials/tokens → **`flutter_secure_storage`**.
 * **Logging & Performance (`core/logging/`):** Route logs through `Talker` + `TalkerBlocObserver`, and register a `SchedulerBinding.instance.addTimingsCallback` monitor (`kProfileMode || kDebugMode`) logging slow frames (`> 16.6 ms`) during `--profile` runs.
+* **Crash Reports (`core/crash/`):** Only `CrashReportingService` touches Crashlytics. `Talker.handle` and `Talker.error` become non-fatal reports, so log expected outcomes as `warning` or lower, extend `isExpectedError` for new expected exceptions, and never put e-mails, nicknames, tokens, codes or cards into error or log messages. Rules and the `dev` / `prod` matrix: `docs/mvp-client-spec.md` §1.4.
 * **UI Polish:** `skeletonizer` wrapping real widgets, `flutter_svg`, `cached_network_image` inside `AppImageWidget`, `flutter_animate`, `lottie`/`rive`.
 
 ---

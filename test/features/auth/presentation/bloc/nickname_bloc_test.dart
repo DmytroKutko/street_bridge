@@ -4,16 +4,21 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/auth/analytics/auth_analytics.dart';
+import 'package:street_bridge/features/auth/domain/entities/account_info.dart';
 import 'package:street_bridge/features/auth/domain/entities/account_type.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 import 'package:street_bridge/features/auth/domain/entities/nickname_availability.dart';
 import 'package:street_bridge/features/auth/domain/usecases/check_nickname_availability_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/complete_registration_use_case.dart';
+import 'package:street_bridge/features/auth/domain/usecases/get_account_info_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/sign_out_use_case.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/account_state.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/nickname_bloc.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/nickname_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/nickname_state.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockCheck extends Mock implements CheckNicknameAvailabilityUseCase;
 
@@ -21,10 +26,17 @@ class _MockComplete extends Mock implements CompleteRegistrationUseCase;
 
 class _MockSignOut extends Mock implements SignOutUseCase;
 
+class _MockAccountInfo extends Mock implements GetAccountInfoUseCase;
+
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockCheck check;
   late _MockComplete complete;
   late _MockSignOut signOut;
+  late _MockAccountInfo getAccountInfo;
 
   setUpAll(() {
     registerFallbackValue(const NoParams());
@@ -36,10 +48,22 @@ void main() {
     check = _MockCheck();
     complete = _MockComplete();
     signOut = _MockSignOut();
+    getAccountInfo = _MockAccountInfo();
+    when(() => getAccountInfo(any())).thenReturn(
+      const Right(
+        AccountInfo(uid: 'acct-1', method: AccountSignInMethod.google),
+      ),
+    );
   });
 
-  NicknameBloc buildBloc() =>
-      NicknameBloc(check, complete, signOut, debounce: Duration.zero);
+  NicknameBloc buildBloc() => NicknameBloc(
+    check,
+    complete,
+    signOut,
+    getAccountInfo,
+    AuthAnalytics(analytics),
+    debounce: Duration.zero,
+  );
 
   blocTest<NicknameBloc, NicknameState>(
     'live check reports availability',
@@ -76,6 +100,10 @@ void main() {
       const NicknameState(status: NicknameStatus.submitting),
       const NicknameState(status: NicknameStatus.completed),
     ],
+    verify: (_) {
+      expect(analytics.names, ['sign_up']);
+      expect(analytics.events.single.parameters, {'method': 'google'});
+    },
   );
 
   blocTest<NicknameBloc, NicknameState>(
@@ -93,6 +121,7 @@ void main() {
         failure: ServerFailure('taken', code: 'NICKNAME_TAKEN'),
       ),
     ],
+    verify: (_) => expect(analytics.events, isEmpty),
   );
 
   blocTest<NicknameBloc, NicknameState>(

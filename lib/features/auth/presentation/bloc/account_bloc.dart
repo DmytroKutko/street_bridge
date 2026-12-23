@@ -4,7 +4,9 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/auth/analytics/auth_analytics.dart';
 import 'package:street_bridge/features/auth/domain/entities/account_auth_outcome.dart';
+import 'package:street_bridge/features/auth/domain/entities/account_info.dart';
 import 'package:street_bridge/features/auth/domain/entities/nickname_availability.dart';
 import 'package:street_bridge/features/auth/domain/entities/social_provider.dart';
 import 'package:street_bridge/features/auth/domain/usecases/check_nickname_availability_use_case.dart';
@@ -31,7 +33,8 @@ final class AccountBloc extends Bloc<AccountEvent, AccountState> {
     this._importGuestHistory,
     this._discardGuestImport,
     this._checkNickname,
-    this._sendPasswordReset, {
+    this._sendPasswordReset,
+    this._analytics, {
     @factoryParam Duration? nicknameDebounce,
   }) : _nicknameDebounce =
            nicknameDebounce ?? const Duration(milliseconds: 450),
@@ -56,6 +59,7 @@ final class AccountBloc extends Bloc<AccountEvent, AccountState> {
   final DiscardGuestImportUseCase _discardGuestImport;
   final CheckNicknameAvailabilityUseCase _checkNickname;
   final SendPasswordResetUseCase _sendPasswordReset;
+  final AuthAnalytics _analytics;
   final Duration _nicknameDebounce;
 
   // Held outside the state so credentials never reach BLoC logs or equality.
@@ -119,6 +123,10 @@ final class AccountBloc extends Bloc<AccountEvent, AccountState> {
       emit(state.copyWith(status: AccountStatus.submitting, failure: null));
       final result = await _signInWithEmail(
         SignInWithEmailParams(email: event.email, password: event.password),
+      );
+      _whenProfileReady(
+        result,
+        () => _analytics.loggedIn(AccountSignInMethod.password),
       );
       await _handleOutcome(result, emit);
       return;
@@ -223,6 +231,10 @@ final class AccountBloc extends Bloc<AccountEvent, AccountState> {
       ),
     );
     final result = await _registerWithEmail(params);
+    _whenProfileReady(
+      result,
+      () => _analytics.signedUp(AccountSignInMethod.password),
+    );
     if (result.isRight()) {
       emit(state.copyWith(verificationEmailSent: true));
     }
@@ -247,7 +259,23 @@ final class AccountBloc extends Bloc<AccountEvent, AccountState> {
         keepGuestHistory: keepGuestHistory,
       ),
     );
+    _whenProfileReady(
+      result,
+      () => _analytics.loggedIn(switch (provider) {
+        SocialProvider.google => AccountSignInMethod.google,
+        SocialProvider.apple => AccountSignInMethod.apple,
+      }),
+    );
     await _handleOutcome(result, emit);
+  }
+
+  /// An account without a nickname is not registered yet: `NicknameBloc` logs
+  /// its `sign_up` once the nickname is accepted.
+  void _whenProfileReady(
+    Either<Failure, AccountAuthOutcome> result,
+    void Function() log,
+  ) {
+    if (result.fold((_) => false, (outcome) => !outcome.needsNickname)) log();
   }
 
   Future<void> _handleOutcome(

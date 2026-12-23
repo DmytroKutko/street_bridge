@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:street_bridge/core/analytics/analytics_service.dart';
 import 'package:street_bridge/features/auth/domain/usecases/get_account_info_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/get_biometric_availability_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/get_cached_guest_profile_use_case.dart';
@@ -14,6 +15,7 @@ import 'package:street_bridge/features/auth/domain/usecases/resend_email_verific
 import 'package:street_bridge/features/auth/domain/usecases/set_biometric_unlock_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/sign_out_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/watch_biometric_unlock_use_case.dart';
+import 'package:street_bridge/features/settings/analytics/settings_analytics.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart';
@@ -73,6 +75,7 @@ void main() {
       _MockWatchSettings(),
       _MockSetSfx(),
       _MockSetLanguage(),
+      SettingsAnalytics(const NoopAnalyticsService()),
     );
     accountBloc = AccountSettingsBloc(
       _MockAccountInfo(),

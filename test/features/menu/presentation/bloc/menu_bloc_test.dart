@@ -10,6 +10,8 @@ import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
 import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
+import 'package:street_bridge/features/lobby/analytics/lobby_analytics.dart';
 import 'package:street_bridge/features/lobby/domain/entities/session_context.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart';
@@ -18,13 +20,17 @@ import 'package:street_bridge/features/lobby/domain/usecases/leave_table_use_cas
 import 'package:street_bridge/features/lobby/domain/usecases/respond_invite_use_case.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_connection_status.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_realtime_event.dart';
+import 'package:street_bridge/features/menu/domain/entities/project_link.dart';
 import 'package:street_bridge/features/menu/domain/usecases/get_app_version_use_case.dart';
+import 'package:street_bridge/features/menu/domain/usecases/open_project_link_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/resume_paused_match_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/watch_incoming_user_events_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/watch_menu_connection_status_use_case.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_event.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_state.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository;
 
@@ -51,9 +57,16 @@ class _MockRespondInviteUseCase extends Mock implements RespondInviteUseCase;
 class _MockDisconnectGuestSessionUseCase extends Mock
     implements DisconnectGuestSessionUseCase;
 
+class _MockOpenProjectLinkUseCase extends Mock
+    implements OpenProjectLinkUseCase;
+
 class _MockAudioService extends Mock implements AudioService;
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockAuthRepository authRepository;
   late _MockGetAppVersionUseCase getAppVersion;
   late _MockGetCurrentSessionUseCase getCurrentSession;
@@ -64,6 +77,7 @@ void main() {
   late _MockLeaveTableUseCase leaveTable;
   late _MockRespondInviteUseCase respondInvite;
   late _MockDisconnectGuestSessionUseCase disconnectGuestSession;
+  late _MockOpenProjectLinkUseCase openProjectLink;
   late _MockAudioService audioService;
 
   final nowUtc = DateTime.utc(2026, 12, 8, 18);
@@ -143,7 +157,10 @@ void main() {
     leaveTable,
     respondInvite,
     disconnectGuestSession,
+    openProjectLink,
     audioService,
+    LobbyAnalytics(analytics),
+    GameAnalytics(analytics),
   );
 
   setUpAll(() {
@@ -155,6 +172,9 @@ void main() {
         inviteId: 'fallback',
         action: InviteResponseAction.accept,
       ),
+    );
+    registerFallbackValue(
+      const OpenProjectLinkParams(link: ProjectLink.github),
     );
     registerFallbackValue(GameSfx.invitePing);
   });
@@ -170,6 +190,7 @@ void main() {
     leaveTable = _MockLeaveTableUseCase();
     respondInvite = _MockRespondInviteUseCase();
     disconnectGuestSession = _MockDisconnectGuestSessionUseCase();
+    openProjectLink = _MockOpenProjectLinkUseCase();
     audioService = _MockAudioService();
 
     when(() => authRepository.currentProfile).thenReturn(profile);
@@ -190,6 +211,26 @@ void main() {
   });
 
   group('MenuBloc', () {
+    blocTest<MenuBloc, MenuState>(
+      'should open a project link once on a double tap and stay silent when '
+      'the launch fails',
+      setUp: () => when(() => openProjectLink(any())).thenAnswer((_) async {
+        await Future<void>.delayed(Duration.zero);
+        return const Left(UnsupportedPlatformFailure());
+      }),
+      build: buildBloc,
+      act: (bloc) => bloc
+        ..add(const ProjectLinkRequested(ProjectLink.youtube))
+        ..add(const ProjectLinkRequested(ProjectLink.youtube)),
+      wait: const Duration(milliseconds: 10),
+      expect: () => const <MenuState>[],
+      verify: (_) => verify(
+        () => openProjectLink(
+          const OpenProjectLinkParams(link: ProjectLink.youtube),
+        ),
+      ).called(1),
+    );
+
     test('should load session, stream connection status, play invitePing on live invite, and cancel streams on close', () async {
       final connController =
           StreamController<Either<Failure, MenuConnectionStatus>>();
@@ -296,6 +337,7 @@ void main() {
       ],
       verify: (_) {
         verify(() => createTable(any())).called(1);
+        expect(analytics.names, ['table_created']);
       },
     );
 
@@ -339,6 +381,10 @@ void main() {
           navigateToTableId: 'tbl-777',
         ),
       ],
+      verify: (_) {
+        expect(analytics.names, ['invite_answered', 'table_joined']);
+        expect(analytics.events.first.parameters, {'answer': 'accepted'});
+      },
     );
 
     blocTest<MenuBloc, MenuState>(
@@ -376,6 +422,10 @@ void main() {
           connectionStatus: MenuConnectionStatus.online,
         ),
       ],
+      verify: (_) {
+        expect(analytics.names, ['invite_answered']);
+        expect(analytics.events.single.parameters, {'answer': 'declined'});
+      },
     );
 
     blocTest<MenuBloc, MenuState>(
@@ -419,6 +469,7 @@ void main() {
             const ResumePausedMatchParams(matchId: 'match-55'),
           ),
         ).called(1);
+        expect(analytics.events, isEmpty);
       },
     );
 
@@ -458,6 +509,8 @@ void main() {
           () => leaveTable(const LeaveTableParams(tableId: 'tbl-100')),
           () => disconnectGuestSession(any()),
         ]);
+        expect(analytics.names, ['match_aborted']);
+        expect(analytics.events.single.parameters, {'reason': 'host_left'});
       },
     );
 

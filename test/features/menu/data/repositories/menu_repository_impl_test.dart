@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/error/exceptions.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/links/external_link_launcher.dart';
 import 'package:street_bridge/core/network/connectivity_service.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/supabase_edge_client.dart';
@@ -12,6 +13,7 @@ import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/menu/data/repositories/menu_repository_impl.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_connection_status.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_realtime_event.dart';
+import 'package:street_bridge/features/menu/domain/entities/project_link.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 class _MockConnectivityService extends Mock implements ConnectivityService;
@@ -21,10 +23,13 @@ class _MockRealtimeConnectionService extends Mock
 
 class _MockSupabaseEdgeClient extends Mock implements SupabaseEdgeClient;
 
+class _MockExternalLinkLauncher extends Mock implements ExternalLinkLauncher;
+
 void main() {
   late _MockConnectivityService connectivityService;
   late _MockRealtimeConnectionService realtimeService;
   late _MockSupabaseEdgeClient edgeClient;
+  late _MockExternalLinkLauncher linkLauncher;
   late Talker talker;
   late MenuRepositoryImpl repository;
 
@@ -32,11 +37,13 @@ void main() {
     connectivityService = _MockConnectivityService();
     realtimeService = _MockRealtimeConnectionService();
     edgeClient = _MockSupabaseEdgeClient();
+    linkLauncher = _MockExternalLinkLauncher();
     talker = Talker(settings: TalkerSettings(useConsoleLogs: false));
     repository = MenuRepositoryImpl.withVersionLoader(
       connectivityService,
       realtimeService,
       edgeClient,
+      linkLauncher,
       talker,
       () async => (version: '1.2.3', buildNumber: '15'),
     );
@@ -218,6 +225,7 @@ void main() {
         connectivityService,
         realtimeService,
         edgeClient,
+        linkLauncher,
         talker,
         () => Future<AppVersionInfo>.error(StateError('no plugin')),
       );
@@ -230,6 +238,7 @@ void main() {
         connectivityService,
         realtimeService,
         edgeClient,
+        linkLauncher,
         talker,
         () async => (version: ' ', buildNumber: '7'),
       );
@@ -253,6 +262,42 @@ void main() {
 
     test('should return null for an empty version', () {
       expect(formatAppVersionLabel('', '9'), isNull);
+    });
+  });
+
+  group('MenuRepositoryImpl.openProjectLink', () {
+    const expectedUrls = {
+      ProjectLink.github: 'https://github.com/DmytroKutko/street_bridge',
+      ProjectLink.youtube: 'https://www.youtube.com',
+    };
+
+    for (final MapEntry(key: link, value: url) in expectedUrls.entries) {
+      test('should open $url for ${link.name}', () async {
+        when(() => linkLauncher.open(Uri.parse(url)))
+            .thenAnswer((_) async => true);
+
+        expect(
+          await repository.openProjectLink(link),
+          const Right<Failure, Unit>(unit),
+        );
+        verify(() => linkLauncher.open(Uri.parse(url))).called(1);
+      });
+    }
+
+    test('should return a failure when nothing handles the link', () async {
+      when(() => linkLauncher.open(ProjectLink.github.uri))
+          .thenAnswer((_) async => false);
+
+      final result = await repository.openProjectLink(ProjectLink.github);
+      expect(result.isLeft(), isTrue);
+    });
+
+    test('should return a failure when the launch throws', () async {
+      when(() => linkLauncher.open(ProjectLink.github.uri))
+          .thenAnswer((_) async => throw StateError('no plugin'));
+
+      final result = await repository.openProjectLink(ProjectLink.github);
+      expect(result.isLeft(), isTrue);
     });
   });
 }

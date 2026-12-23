@@ -24,7 +24,7 @@ This document is the authoritative functional and architectural specification fo
 * **Session Guard:** `GoRouter` redirects every route except `/splash` to Splash until a guest session exists, so a Web reload on a deep link (e.g. `/#/menu`) always signs in first.
 * **Platform Safety Guards:**
   * Android / iOS / Web: full Firebase Anonymous Auth + Analytics + Supabase Realtime.
-  * Crashlytics: enabled only on `!kIsWeb && (Android || iOS)`.
+  * Crashlytics: enabled only on `!kIsWeb && (Android || iOS)`, see §1.4.
   * Linux Desktop: Firebase Flutter SDKs are unsupported; guarded cleanly via `FirebaseConfig.isPlatformSupported` (for local UI layout preview only).
   * Phone Portrait Lock: enforce `DeviceOrientation.portraitUp` when `shortestSide < 600 px`; allow free orientation on tablets and resizing on Web/Desktop.
 
@@ -43,6 +43,23 @@ This document is the authoritative functional and architectural specification fo
 * Enable `wakelock_plus` while on `/table/:tableId` during an active/paused match; release on dispose or navigation to `/menu`.
 * Preload short SFX assets (`card_deal`, `card_play`, `card_draw`, `turn_bell`, `bridge_fanfare`, `invalid_move`, `invite_ping`, `match_win`, `match_lose`) via `FlameAudio.audioCache.loadAll(...)`.
 * **No background music in MVP.** **Sound Effects (SFX)** is the only audio setting in Options, persisted in `ReactivePreferences` (Options also holds the separate **Language** selector, see §2.4).
+
+### 1.4 Crash Reporting (Stage 10.10)
+All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); Web, Linux, a missing Firebase configuration and a failing SDK get a no-op.
+
+| Build | Collection |
+| --- | --- |
+| Any debug build | Off (the SDK flag is also written as `false`) |
+| `prod`, profile / release | On |
+| `dev`, profile / release | Off; opt in with `--dart-define=CRASHLYTICS_ENABLED_IN_DEV=true` |
+
+`dev` is off by default because both flavors share one Firebase app: local QA noise would distort the prod crash-free rate.
+
+* **Fatal:** uncaught Flutter errors (except `silent` ones) and uncaught async errors. The console output of Flutter and the engine stays as it is.
+* **Non-fatal:** errors passed to `Talker.handle` and error-level logs, each distinct one once per app session. `isExpectedError` drops normal outcomes: offline and timeouts, rules rejections, `VERSION_CONFLICT`, `MATCH_PAUSED`, other backend `4xx`, wrong credentials and a cancelled sign-in. Backend `5xx`, unreadable responses, storage failures, a session rejected after a token refresh and programming errors are reported. Use `Talker.warning` or lower for anything that must not become a report.
+* **Context:** the custom keys `flavor` and `screen` (route pattern such as `/table/:tableId`, never the real ID). Firebase Analytics events are attached automatically as breadcrumbs, so the same privacy rules apply to their parameters.
+* **No personal data:** no user ID is set. Exceptions are reduced to type and code, programming errors to their first line without the invalid value, and e-mails, tokens, UIDs, table IDs and `Guest_XXXX` codes are redacted. Free text cannot be recognised as a nickname, so never put player data or cards into error or log messages.
+* **Readable stack traces:** Dart code is built without `--obfuscate`, so Dart frames need no symbols. Flutter enables R8 for release builds; the Crashlytics Gradle plugin uploads `mapping.txt` during `flutter build apk --release` whenever `google-services.json` exists, which `scripts/build-release-apk.sh` guarantees for signed builds. No extra CI secret is needed. Adding `--obfuscate` later would also require `firebase crashlytics:symbols:upload`. Native (NDK) crashes are not collected.
 
 ---
 
@@ -88,6 +105,7 @@ This document is the authoritative functional and architectural specification fo
 * **Bottom Status Bar:**
   * **Bottom-Left:** Connection dot + label (`Online` 🟢 `#22C55E`, `Reconnecting...` 🟡 `#F59E0B`, `Offline` ⚫ `#64748B`).
   * **Bottom-Right:** Full app version + build number from `package_info_plus`, formatted `v<semver> (<build>)` (e.g., `v1.0.1 (15)`; fallback `v1.0.0` if unavailable). Identifier `menu_app_version`.
+  * **Center (Web only):** two square pixel-notched icon buttons (`PixelIconButton`, the same control as `Exit`, with tooltip): **GitHub** (`menu_github_button`) opens `https://github.com/DmytroKutko/street_bridge`, **YouTube** (`menu_youtube_button`) opens `https://www.youtube.com` until the channel is ready. Each opens a new browser tab; a failed launch is only logged. On phone widths they sit in their own row above the status and version. Android, iOS and Linux do not show them. Both URLs live in `ProjectLink` (`lib/features/menu/domain/entities/project_link.dart`).
 
 ### 2.4 Options Modal (Flutter Overlay)
 * Dark scrim (`rgba(6, 11, 22, 0.72)`) + pixel-notched Midnight Navy dialog (`#0E1D31`).
@@ -216,10 +234,11 @@ This document is the authoritative functional and architectural specification fo
 ```text
 lib/
 ├── core/
-│   ├── analytics/          # AnalyticsService + FirebaseAnalyticsService
+│   ├── analytics/          # AnalyticsService, AnalyticsMode, ScreenViewTracker (events: docs/analytics.md)
 │   ├── audio/              # AudioService (FlameAudio SFX preload + sfxEnabled reactive gate)
 │   ├── concurrency/        # ComputeRunner (Web-safe compute() wrapper)
 │   ├── config/             # AppFlavor, AppConfig, FirebaseConfig (existing)
+│   ├── crash/              # CrashReportingService (Crashlytics / no-op), Talker forwarding, sanitizer
 │   ├── di/                 # get_it + injectable container & external modules
 │   ├── error/              # sealed Failure hierarchy & AppException hierarchy
 │   ├── logging/            # Talker, TalkerBlocObserver, FrameTimingMonitor
@@ -326,6 +345,8 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |
 | Main Menu | `menu_online_status` | Bottom-left connection status label |
 | Main Menu | `menu_app_version` | Bottom-right app version label (`v1.0.1 (15)`) |
+| Main Menu | `menu_github_button` | Footer GitHub button, opens the repository in a new tab (Web only) |
+| Main Menu | `menu_youtube_button` | Footer YouTube button, opens YouTube in a new tab (Web only) |
 | Options Modal | `options_sfx_toggle` | Single `Sound Effects` switch |
 | Options Modal | `options_language_selector` | Language row button (flag + active language) opening the picker |
 | Options Modal | `options_language_sheet` | Language bottom sheet (Android / iOS) |

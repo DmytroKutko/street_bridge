@@ -13,6 +13,7 @@ This document is the repository source of truth for **Street Bridge** visual tok
 * **Master Dimensions:** `1024 × 1024` px, full-bleed square (`0 px` corner radius). Platform masks (iOS squircle, Android adaptive circle, desktop/web icons) are applied downstream during asset generation.
 * **Background:** Uniform deep midnight navy `#0C1421`.
 * **Safe Zone:** All four cards remain centered within the adaptive safe area.
+* **Launcher Icons:** Android adaptive icons draw the artwork at `72 dp` of the `108 dp` foreground layer, with its outer edge faded into the `#0C1421` background layer so no seam shows under any mask. iOS icons are opaque RGB (the App Store rejects an alpha channel). Web maskable icons scale the artwork to `88%` so the cards stay inside the central `80%` safe circle; `web/manifest.json` uses `#0C1421` for `background_color` and `theme_color`; `favicon.png` is `48 × 48` px with thickened card outlines so it stays legible at `16 px`.
 
 ---
 

@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/settings/analytics/settings_analytics.dart';
 import 'package:street_bridge/features/settings/domain/entities/app_settings.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
@@ -15,8 +16,12 @@ import 'package:street_bridge/features/settings/presentation/bloc/settings_state
 /// and UI language).
 @injectable
 final class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
-  SettingsBloc(this._watchSettings, this._setSfxEnabled, this._setAppLanguage)
-    : super(const SettingsState()) {
+  SettingsBloc(
+    this._watchSettings,
+    this._setSfxEnabled,
+    this._setAppLanguage,
+    this._analytics,
+  ) : super(const SettingsState()) {
     on<WatchSettingsStarted>(
       _onWatchSettingsStarted,
       transformer: restartable(),
@@ -28,6 +33,7 @@ final class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   final WatchSettingsUseCase _watchSettings;
   final SetSfxEnabledUseCase _setSfxEnabled;
   final SetAppLanguageUseCase _setAppLanguage;
+  final SettingsAnalytics _analytics;
 
   Future<void> _onWatchSettingsStarted(
     WatchSettingsStarted event,
@@ -70,6 +76,9 @@ final class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     final result = await _setAppLanguage(
       SetAppLanguageParams(language: event.language),
     );
-    result.fold((_) => emit(state.copyWith(appLanguage: previous)), (_) {});
+    result.fold(
+      (_) => emit(state.copyWith(appLanguage: previous)),
+      (_) => _analytics.languageChanged(event.language),
+    );
   }
 }
