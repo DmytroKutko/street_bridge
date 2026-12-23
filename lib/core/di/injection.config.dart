@@ -20,6 +20,7 @@ import 'package:street_bridge/core/auth/account_auth_service.dart' as _i353;
 import 'package:street_bridge/core/auth/anonymous_auth_service.dart' as _i543;
 import 'package:street_bridge/core/auth/biometric_service.dart' as _i571;
 import 'package:street_bridge/core/concurrency/compute_runner.dart' as _i618;
+import 'package:street_bridge/core/links/external_link_launcher.dart' as _i38;
 import 'package:street_bridge/core/network/connectivity_service.dart' as _i808;
 import 'package:street_bridge/core/network/realtime_connection_service.dart'
     as _i225;
@@ -195,6 +196,8 @@ import 'package:street_bridge/features/menu/domain/repositories/menu_repository.
     as _i27;
 import 'package:street_bridge/features/menu/domain/usecases/get_app_version_use_case.dart'
     as _i255;
+import 'package:street_bridge/features/menu/domain/usecases/open_project_link_use_case.dart'
+    as _i628;
 import 'package:street_bridge/features/menu/domain/usecases/resume_paused_match_use_case.dart'
     as _i959;
 import 'package:street_bridge/features/menu/domain/usecases/watch_incoming_user_events_use_case.dart'
@@ -240,6 +243,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i808.ConnectivityService>(
       () => _i808.ConnectivityPlusService(gh<_i895.Connectivity>()),
     );
+    gh.lazySingleton<_i38.ExternalLinkLauncher>(
+      () => const _i38.UrlLauncherExternalLinkLauncher(),
+    );
     gh.lazySingleton<_i327.ClaimBotsNoticeUseCase>(
       () => _i327.ClaimBotsNoticeUseCaseImpl(
         gh<_i1020.LobbyPreferencesRepository>(),
@@ -276,14 +282,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i847.WatchBiometricUnlockUseCase>(
       () => _i847.WatchBiometricUnlockUseCaseImpl(
         gh<_i468.BiometricRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i27.MenuRepository>(
-      () => _i165.MenuRepositoryImpl(
-        gh<_i808.ConnectivityService>(),
-        gh<_i225.RealtimeConnectionService>(),
-        gh<_i486.SupabaseEdgeClient>(),
-        gh<_i207.Talker>(),
       ),
     );
     gh.lazySingleton<_i528.GameRemoteDataSource>(
@@ -326,16 +324,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i42.AudioService>(),
       ),
     );
-    gh.lazySingleton<_i227.WatchIncomingUserEventsUseCase>(
-      () => _i227.WatchIncomingUserEventsUseCaseImpl(gh<_i27.MenuRepository>()),
-    );
-    gh.lazySingleton<_i617.WatchMenuConnectionStatusUseCase>(
-      () =>
-          _i617.WatchMenuConnectionStatusUseCaseImpl(gh<_i27.MenuRepository>()),
-    );
-    gh.lazySingleton<_i959.ResumePausedMatchUseCase>(
-      () => _i959.ResumePausedMatchUseCaseImpl(gh<_i27.MenuRepository>()),
-    );
     gh.lazySingleton<_i955.GameRepository>(
       () => _i575.GameRepositoryImpl(
         gh<_i528.GameRemoteDataSource>(),
@@ -368,6 +356,15 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i603.HistoryRepositoryImpl(
         gh<_i217.HistoryRemoteDataSource>(),
         gh<_i879.HistoryLocalDataSource>(),
+        gh<_i207.Talker>(),
+      ),
+    );
+    gh.lazySingleton<_i27.MenuRepository>(
+      () => _i165.MenuRepositoryImpl(
+        gh<_i808.ConnectivityService>(),
+        gh<_i225.RealtimeConnectionService>(),
+        gh<_i486.SupabaseEdgeClient>(),
+        gh<_i38.ExternalLinkLauncher>(),
         gh<_i207.Talker>(),
       ),
     );
@@ -436,8 +433,15 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i964.AdvanceBotTurnUseCase>(
       () => _i964.AdvanceBotTurnUseCaseImpl(gh<_i955.GameRepository>()),
     );
+    gh.lazySingleton<_i227.WatchIncomingUserEventsUseCase>(
+      () => _i227.WatchIncomingUserEventsUseCaseImpl(gh<_i27.MenuRepository>()),
+    );
     gh.lazySingleton<_i91.WatchTablePresenceUseCase>(
       () => _i91.WatchTablePresenceUseCaseImpl(gh<_i955.GameRepository>()),
+    );
+    gh.lazySingleton<_i617.WatchMenuConnectionStatusUseCase>(
+      () =>
+          _i617.WatchMenuConnectionStatusUseCaseImpl(gh<_i27.MenuRepository>()),
     );
     gh.lazySingleton<_i760.GetServerNowUseCase>(
       () => _i760.GetServerNowUseCaseImpl(gh<_i955.GameRepository>()),
@@ -448,11 +452,17 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i468.BiometricRepository>(),
       ),
     );
+    gh.lazySingleton<_i959.ResumePausedMatchUseCase>(
+      () => _i959.ResumePausedMatchUseCaseImpl(gh<_i27.MenuRepository>()),
+    );
     gh.lazySingleton<_i815.PassTurnUseCase>(
       () => _i815.PassTurnUseCaseImpl(gh<_i955.GameRepository>()),
     );
     gh.lazySingleton<_i331.PauseMatchUseCase>(
       () => _i331.PauseMatchUseCaseImpl(gh<_i955.GameRepository>()),
+    );
+    gh.lazySingleton<_i628.OpenProjectLinkUseCase>(
+      () => _i628.OpenProjectLinkUseCaseImpl(gh<_i27.MenuRepository>()),
     );
     gh.lazySingleton<_i530.SignOutUseCase>(
       () => _i530.SignOutUseCaseImpl(
@@ -533,6 +543,16 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i351.AccountRepository>(),
       ),
     );
+    gh.lazySingleton<_i678.PlayAgainUseCase>(
+      () => _i678.PlayAgainUseCaseImpl(gh<_i549.LobbyRepository>()),
+    );
+    gh.lazySingleton<_i1016.CompleteRegistrationUseCase>(
+      () =>
+          _i1016.CompleteRegistrationUseCaseImpl(gh<_i351.AccountRepository>()),
+    );
+    gh.lazySingleton<_i219.CancelInviteUseCase>(
+      () => _i219.CancelInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
+    );
     gh.factory<_i396.MenuBloc>(
       () => _i396.MenuBloc(
         gh<_i431.AuthRepository>(),
@@ -545,20 +565,11 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i480.LeaveTableUseCase>(),
         gh<_i516.RespondInviteUseCase>(),
         gh<_i395.DisconnectGuestSessionUseCase>(),
+        gh<_i628.OpenProjectLinkUseCase>(),
         gh<_i42.AudioService>(),
         gh<_i361.LobbyAnalytics>(),
         gh<_i755.GameAnalytics>(),
       ),
-    );
-    gh.lazySingleton<_i678.PlayAgainUseCase>(
-      () => _i678.PlayAgainUseCaseImpl(gh<_i549.LobbyRepository>()),
-    );
-    gh.lazySingleton<_i1016.CompleteRegistrationUseCase>(
-      () =>
-          _i1016.CompleteRegistrationUseCaseImpl(gh<_i351.AccountRepository>()),
-    );
-    gh.lazySingleton<_i219.CancelInviteUseCase>(
-      () => _i219.CancelInviteUseCaseImpl(gh<_i549.LobbyRepository>()),
     );
     gh.factory<_i208.HistoryBloc>(
       () => _i208.HistoryBloc(gh<_i589.GetMatchHistoryUseCase>()),

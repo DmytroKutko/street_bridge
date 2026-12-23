@@ -19,6 +19,7 @@ import 'package:street_bridge/features/lobby/domain/usecases/respond_invite_use_
 import 'package:street_bridge/features/menu/domain/entities/menu_connection_status.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_realtime_event.dart';
 import 'package:street_bridge/features/menu/domain/usecases/get_app_version_use_case.dart';
+import 'package:street_bridge/features/menu/domain/usecases/open_project_link_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/resume_paused_match_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/watch_incoming_user_events_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/watch_menu_connection_status_use_case.dart';
@@ -41,6 +42,7 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     this._leaveTable,
     this._respondInvite,
     this._disconnectGuestSession,
+    this._openProjectLink,
     this._audioService,
     this._lobbyAnalytics,
     this._gameAnalytics,
@@ -57,6 +59,7 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     on<IncomingInviteExpired>(_onIncomingInviteExpired);
     on<OptionsModalToggled>(_onOptionsModalToggled);
     on<ExitAppRequested>(_onExitApp, transformer: droppable());
+    on<ProjectLinkRequested>(_onProjectLink, transformer: droppable());
     on<MenuNavigationConsumed>(_onNavigationConsumed);
     on<MenuToastConsumed>(_onToastConsumed);
   }
@@ -71,6 +74,7 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
   final LeaveTableUseCase _leaveTable;
   final RespondInviteUseCase _respondInvite;
   final DisconnectGuestSessionUseCase _disconnectGuestSession;
+  final OpenProjectLinkUseCase _openProjectLink;
   final AudioService _audioService;
   final LobbyAnalytics _lobbyAnalytics;
   final GameAnalytics _gameAnalytics;
@@ -278,6 +282,13 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
       ),
     );
   }
+
+  // A failed launch is only logged by the repository: the menu stays usable
+  // and there is nothing the player could do about it.
+  Future<void> _onProjectLink(
+    ProjectLinkRequested event,
+    Emitter<MenuState> _,
+  ) => _openProjectLink(OpenProjectLinkParams(link: event.link));
 
   void _onNavigationConsumed(
     MenuNavigationConsumed _,
