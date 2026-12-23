@@ -45,6 +45,7 @@ Read the relevant skill file **before** starting work in that area:
 | QA smoke suite (`docs/qa/smoke-tests.md`), AI agent smoke runs on Android emulators via UI tree, Passed/Failed report | [`skills/project/qa-smoke-runner.md`](skills/project/qa-smoke-runner.md) |
 | MVP Backend API contracts, domain entities, error codes, pause/reconnect & Supabase Realtime WebSocket protocol | [`docs/mvp-backend-spec.md`](docs/mvp-backend-spec.md) |
 | MVP Client UI flows, screens/modals, Flame boundary, Dart entities, BLoCs, UseCases & `Semantics` identifiers | [`docs/mvp-client-spec.md`](docs/mvp-client-spec.md) |
+| Analytics events, privacy rules, dev/prod separation, delivery check | [`docs/analytics.md`](docs/analytics.md) |
 | Dependency audits, safe upgrades, codegen/analyzer compatibility | [`skills/project/deps-maintenance.md`](skills/project/deps-maintenance.md) |
 | End-to-end Orchestrator development pipeline (plan, execute, verify, `--profile` QA, PR) | [`skills/personal/dev-pipeline.md`](skills/personal/dev-pipeline.md) |
 | Subagent worker roles (`worker-coder`, `worker-lite`, `worker-docs`), solo vs. delegation, cost/parallel limits | [`skills/personal/subagents.md`](skills/personal/subagents.md) |

@@ -216,7 +216,7 @@ This document is the authoritative functional and architectural specification fo
 ```text
 lib/
 ├── core/
-│   ├── analytics/          # AnalyticsService + FirebaseAnalyticsService
+│   ├── analytics/          # AnalyticsService, AnalyticsMode, ScreenViewTracker (events: docs/analytics.md)
 │   ├── audio/              # AudioService (FlameAudio SFX preload + sfxEnabled reactive gate)
 │   ├── concurrency/        # ComputeRunner (Web-safe compute() wrapper)
 │   ├── config/             # AppFlavor, AppConfig, FirebaseConfig (existing)

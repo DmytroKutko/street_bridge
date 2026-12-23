@@ -60,6 +60,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-35 | Last move panel on tap of the top discard card | A, B |
 | SMK-36 | Opponent pills follow the characters at any window size | A |
 | SMK-37 | Release APK downloads, installs and updates (release check) | B (manual) |
+| SMK-38 | Analytics events: debug delivery, no IDs, silent dev build | A |
 
 ---
 
@@ -854,3 +855,30 @@ Manual Android check run once after each release merge `release/vX.Y.Z → main`
 * Step 3: the same profile as before the update is shown, and `menu_app_version` shows the released `v<X.Y.Z> (<N>)`.
 * Step 4: `vX.Y.Z` is marked `Latest` and holds `street-bridge-vX.Y.Z.apk` and `street-bridge.apk`; `test-build` is marked `Pre-release`.
 * Step 5: sign-in succeeds. A failure here usually means the SHA-1 of the release key is not registered in Firebase.
+
+---
+
+## SMK-38 — Analytics events: debug delivery, no IDs, silent dev build
+
+Checked on the browser's network requests, not on the UI tree. Event names and parameters are listed in [`docs/analytics.md`](../analytics.md).
+
+**Preconditions**
+* A runs the Web build started with the extra flag `--dart-define=ANALYTICS_DEBUG=true`, without an ad blocker, and is a guest on the Main Menu, not seated.
+
+**Steps**
+1. On A, list the requests to `google-analytics.com/g/collect`.
+2. Create a table, add one bot and start the match.
+3. Reload the page during the match and return to the table.
+4. Leave the match with the exit button and confirm.
+5. Open Options and switch the language, then switch it back.
+6. Search all collected request URLs and bodies for the table ID from the address bar and for the guest name.
+7. Restart A without the flag, repeat step 2 and list the requests again.
+
+**Expected Result**
+* Step 1: `app_open`, `guest_session_started` and `screen_view` with `splash` and `main_menu`, each once.
+* Step 2: `table_created`, `screen_view` with `game_table`, `bot_added` and `match_started`, each once.
+* Step 3: no second `match_started`.
+* Step 4: one `match_aborted` (`reason` is `host_closed` or `host_left`).
+* Step 5: `language_changed` twice, with `ep.app_language` `en` and `uk`.
+* Step 6: nothing is found.
+* Step 7: there are no `g/collect` requests at all.
