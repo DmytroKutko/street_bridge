@@ -62,6 +62,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-37 | Release APK downloads, installs and updates (release check) | B (manual) |
 | SMK-38 | Analytics events: debug delivery, no IDs, silent dev build | A |
 | SMK-39 | Crash reports reach Crashlytics with readable stacks | B (manual) |
+| SMK-40 | GitHub and YouTube buttons in the Web Main Menu | A, B |
 
 ---
 
@@ -905,3 +906,26 @@ Manual Android check. Run it only when a change touches `lib/core/crash/`, the F
 * Step 1: the build runs `uploadCrashlyticsMappingFileRelease`.
 * Step 4: one non-fatal and two crashes arrived, with the keys `flavor=dev` and `screen`. There is no report for the `NetworkException`, and the e-mail reads `<redacted>`.
 * Step 4: Dart frames show file names and lines, and the Java frames of the native test crash show real class names, not one-letter ones.
+
+---
+
+## SMK-40 — GitHub and YouTube buttons in the Web Main Menu
+
+**Preconditions**
+* A (Web) and B (Android) are on the Main Menu, not seated, in English.
+
+**Steps**
+1. On A, read `menu_github_button` and `menu_youtube_button`; hover each one and take a screenshot.
+2. On A, tap `menu_github_button`, then return to the game tab.
+3. On A, tap `menu_youtube_button`, then return to the game tab.
+4. On A, resize the window to `1440×900`, `1024×768`, `768×1024`, `390×844` and `320×568`, taking a screenshot at each size.
+5. On A, switch the language to Ukrainian, read both buttons again, then switch back to English.
+6. On B, read the UI tree of the Main Menu.
+
+**Expected Result**
+* Step 1: the buttons read `Open the project on GitHub` and `Open YouTube`; they share the look of `menu_exit_button`, light up on hover and show the label as a tooltip.
+* Step 2: a new browser tab opens `https://github.com/DmytroKutko/street_bridge`; the game tab stays on the Main Menu.
+* Step 3: a new browser tab opens `https://www.youtube.com` (temporary, until the channel link is set); the game tab stays on the Main Menu.
+* Step 4: the buttons are horizontally centered in the footer, between the status and the version on wide windows and in a row above them on phone widths; nothing overlaps or is cut off.
+* Step 5: the labels read `Відкрити проєкт на GitHub` and `Відкрити YouTube`.
+* Step 6: neither `menu_github_button` nor `menu_youtube_button` exists; the footer shows only `menu_online_status` and `menu_app_version`.

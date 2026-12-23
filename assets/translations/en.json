@@ -94,6 +94,8 @@
     "options": "Options",
     "exit": "Exit",
     "history": "History",
+    "open_github": "Open the project on GitHub",
+    "open_youtube": "Open YouTube",
     "reconnect": "Reconnect",
     "leave_match": "Leave Match",
     "paused_banner": "Match in progress — paused",

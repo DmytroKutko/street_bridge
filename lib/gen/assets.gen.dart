@@ -103,6 +103,10 @@ class $AssetsIconsGen {
   /// File path: assets/icons/icon_exit.svg
   SvgGenImage get iconExit => const SvgGenImage('assets/icons/icon_exit.svg');
 
+  /// File path: assets/icons/icon_github.svg
+  SvgGenImage get iconGithub =>
+      const SvgGenImage('assets/icons/icon_github.svg');
+
   /// File path: assets/icons/icon_google.svg
   SvgGenImage get iconGoogle =>
       const SvgGenImage('assets/icons/icon_google.svg');
@@ -111,13 +115,19 @@ class $AssetsIconsGen {
   SvgGenImage get iconGuestAvatar =>
       const SvgGenImage('assets/icons/icon_guest_avatar.svg');
 
+  /// File path: assets/icons/icon_youtube.svg
+  SvgGenImage get iconYoutube =>
+      const SvgGenImage('assets/icons/icon_youtube.svg');
+
   /// List of all assets
   List<SvgGenImage> get values => [
     iconApple,
     iconBot,
     iconExit,
+    iconGithub,
     iconGoogle,
     iconGuestAvatar,
+    iconYoutube,
   ];
 }
 

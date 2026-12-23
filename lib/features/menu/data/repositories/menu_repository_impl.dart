@@ -7,12 +7,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:street_bridge/core/error/error_mapper.dart';
 import 'package:street_bridge/core/error/exceptions.dart';
 import 'package:street_bridge/core/error/failures.dart';
+import 'package:street_bridge/core/links/external_link_launcher.dart';
 import 'package:street_bridge/core/network/connectivity_service.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/network/supabase_edge_client.dart';
 import 'package:street_bridge/features/lobby/data/dtos/lobby_dtos.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_connection_status.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_realtime_event.dart';
+import 'package:street_bridge/features/menu/domain/entities/project_link.dart';
 import 'package:street_bridge/features/menu/domain/repositories/menu_repository.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
@@ -73,13 +75,14 @@ MenuRealtimeEvent? _parsePlayerKicked(Map<String, dynamic> payload) {
 }
 
 /// Coordinates Main Menu connectivity status, `user:<uid>` broadcasts,
-/// paused-match resumption, and app version lookup.
+/// paused-match resumption, app version lookup, and project links.
 @LazySingleton(as: MenuRepository)
 final class MenuRepositoryImpl implements MenuRepository {
   MenuRepositoryImpl(
     this._connectivityService,
     this._realtimeService,
     this._edgeClient,
+    this._linkLauncher,
     this._talker,
   ) : _versionLoader = _defaultVersionLoader;
 
@@ -88,6 +91,7 @@ final class MenuRepositoryImpl implements MenuRepository {
     this._connectivityService,
     this._realtimeService,
     this._edgeClient,
+    this._linkLauncher,
     this._talker,
     this._versionLoader,
   );
@@ -97,6 +101,7 @@ final class MenuRepositoryImpl implements MenuRepository {
   final ConnectivityService _connectivityService;
   final RealtimeConnectionService _realtimeService;
   final SupabaseEdgeClient _edgeClient;
+  final ExternalLinkLauncher _linkLauncher;
   final Talker _talker;
   final Future<AppVersionInfo> Function() _versionLoader;
 
@@ -222,6 +227,25 @@ final class MenuRepositoryImpl implements MenuRepository {
       _talker.debug('[MenuRepository] PackageInfo fallback used: $error');
       return _fallbackVersion;
     }
+  }
+
+  @override
+  Future<Either<Failure, Unit>> openProjectLink(ProjectLink link) async {
+    try {
+      if (await _linkLauncher.open(link.uri)) {
+        return const Right<Failure, Unit>(unit);
+      }
+      _talker.warning('[MenuRepository] No handler for ${link.uri}');
+    } on Object catch (error, stackTrace) {
+      _talker.handle(
+        error,
+        stackTrace,
+        '[MenuRepository] openProjectLink failed',
+      );
+    }
+    return const Left<Failure, Unit>(
+      UnsupportedPlatformFailure('The link could not be opened.'),
+    );
   }
 
   Future<void> _safeUpdateAvailability(String availability) async {

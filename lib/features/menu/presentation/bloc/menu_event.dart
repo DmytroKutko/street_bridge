@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
+import 'package:street_bridge/features/menu/domain/entities/project_link.dart';
 
 /// Events processed by `MenuBloc`.
 sealed class MenuEvent extends Equatable {
@@ -70,6 +71,16 @@ final class OptionsModalToggled extends MenuEvent {
 /// persistent guest identity (`droppable`).
 final class ExitAppRequested extends MenuEvent {
   const ExitAppRequested();
+}
+
+/// Opens a public project page in a new browser tab (`droppable`).
+final class ProjectLinkRequested extends MenuEvent {
+  const ProjectLinkRequested(this.link);
+
+  final ProjectLink link;
+
+  @override
+  List<Object?> get props => [link];
 }
 
 /// Clears the one-shot `navigateToTableId` navigation signal after routing.

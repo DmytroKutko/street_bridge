@@ -105,6 +105,7 @@ All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); W
 * **Bottom Status Bar:**
   * **Bottom-Left:** Connection dot + label (`Online` 🟢 `#22C55E`, `Reconnecting...` 🟡 `#F59E0B`, `Offline` ⚫ `#64748B`).
   * **Bottom-Right:** Full app version + build number from `package_info_plus`, formatted `v<semver> (<build>)` (e.g., `v1.0.1 (15)`; fallback `v1.0.0` if unavailable). Identifier `menu_app_version`.
+  * **Center (Web only):** two square pixel-notched icon buttons (`PixelIconButton`, the same control as `Exit`, with tooltip): **GitHub** (`menu_github_button`) opens `https://github.com/DmytroKutko/street_bridge`, **YouTube** (`menu_youtube_button`) opens `https://www.youtube.com` until the channel is ready. Each opens a new browser tab; a failed launch is only logged. On phone widths they sit in their own row above the status and version. Android, iOS and Linux do not show them. Both URLs live in `ProjectLink` (`lib/features/menu/domain/entities/project_link.dart`).
 
 ### 2.4 Options Modal (Flutter Overlay)
 * Dark scrim (`rgba(6, 11, 22, 0.72)`) + pixel-notched Midnight Navy dialog (`#0E1D31`).
@@ -344,6 +345,8 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |
 | Main Menu | `menu_online_status` | Bottom-left connection status label |
 | Main Menu | `menu_app_version` | Bottom-right app version label (`v1.0.1 (15)`) |
+| Main Menu | `menu_github_button` | Footer GitHub button, opens the repository in a new tab (Web only) |
+| Main Menu | `menu_youtube_button` | Footer YouTube button, opens YouTube in a new tab (Web only) |
 | Options Modal | `options_sfx_toggle` | Single `Sound Effects` switch |
 | Options Modal | `options_language_selector` | Language row button (flag + active language) opening the picker |
 | Options Modal | `options_language_sheet` | Language bottom sheet (Android / iOS) |

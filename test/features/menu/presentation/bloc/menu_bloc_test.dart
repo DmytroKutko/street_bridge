@@ -20,7 +20,9 @@ import 'package:street_bridge/features/lobby/domain/usecases/leave_table_use_cas
 import 'package:street_bridge/features/lobby/domain/usecases/respond_invite_use_case.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_connection_status.dart';
 import 'package:street_bridge/features/menu/domain/entities/menu_realtime_event.dart';
+import 'package:street_bridge/features/menu/domain/entities/project_link.dart';
 import 'package:street_bridge/features/menu/domain/usecases/get_app_version_use_case.dart';
+import 'package:street_bridge/features/menu/domain/usecases/open_project_link_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/resume_paused_match_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/watch_incoming_user_events_use_case.dart';
 import 'package:street_bridge/features/menu/domain/usecases/watch_menu_connection_status_use_case.dart';
@@ -55,6 +57,9 @@ class _MockRespondInviteUseCase extends Mock implements RespondInviteUseCase;
 class _MockDisconnectGuestSessionUseCase extends Mock
     implements DisconnectGuestSessionUseCase;
 
+class _MockOpenProjectLinkUseCase extends Mock
+    implements OpenProjectLinkUseCase;
+
 class _MockAudioService extends Mock implements AudioService;
 
 void main() {
@@ -72,6 +77,7 @@ void main() {
   late _MockLeaveTableUseCase leaveTable;
   late _MockRespondInviteUseCase respondInvite;
   late _MockDisconnectGuestSessionUseCase disconnectGuestSession;
+  late _MockOpenProjectLinkUseCase openProjectLink;
   late _MockAudioService audioService;
 
   final nowUtc = DateTime.utc(2026, 12, 8, 18);
@@ -151,6 +157,7 @@ void main() {
     leaveTable,
     respondInvite,
     disconnectGuestSession,
+    openProjectLink,
     audioService,
     LobbyAnalytics(analytics),
     GameAnalytics(analytics),
@@ -166,6 +173,9 @@ void main() {
         action: InviteResponseAction.accept,
       ),
     );
+    registerFallbackValue(
+      const OpenProjectLinkParams(link: ProjectLink.github),
+    );
     registerFallbackValue(GameSfx.invitePing);
   });
 
@@ -180,6 +190,7 @@ void main() {
     leaveTable = _MockLeaveTableUseCase();
     respondInvite = _MockRespondInviteUseCase();
     disconnectGuestSession = _MockDisconnectGuestSessionUseCase();
+    openProjectLink = _MockOpenProjectLinkUseCase();
     audioService = _MockAudioService();
 
     when(() => authRepository.currentProfile).thenReturn(profile);
@@ -200,6 +211,26 @@ void main() {
   });
 
   group('MenuBloc', () {
+    blocTest<MenuBloc, MenuState>(
+      'should open a project link once on a double tap and stay silent when '
+      'the launch fails',
+      setUp: () => when(() => openProjectLink(any())).thenAnswer((_) async {
+        await Future<void>.delayed(Duration.zero);
+        return const Left(UnsupportedPlatformFailure());
+      }),
+      build: buildBloc,
+      act: (bloc) => bloc
+        ..add(const ProjectLinkRequested(ProjectLink.youtube))
+        ..add(const ProjectLinkRequested(ProjectLink.youtube)),
+      wait: const Duration(milliseconds: 10),
+      expect: () => const <MenuState>[],
+      verify: (_) => verify(
+        () => openProjectLink(
+          const OpenProjectLinkParams(link: ProjectLink.youtube),
+        ),
+      ).called(1),
+    );
+
     test('should load session, stream connection status, play invitePing on live invite, and cancel streams on close', () async {
       final connController =
           StreamController<Either<Failure, MenuConnectionStatus>>();
