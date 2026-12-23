@@ -63,6 +63,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-38 | Analytics events: debug delivery, no IDs, silent dev build | A |
 | SMK-39 | Crash reports reach Crashlytics with readable stacks | B (manual) |
 | SMK-40 | GitHub and YouTube buttons in the Web Main Menu | A, B |
+| SMK-41 | Launcher and browser icons show the four neon aces | B, Web (manual) |
 
 ---
 
@@ -929,3 +930,23 @@ Manual Android check. Run it only when a change touches `lib/core/crash/`, the F
 * Step 4: the buttons are horizontally centered in the footer, between the status and the version on wide windows and in a row above them on phone widths; nothing overlaps or is cut off.
 * Step 5: the labels read `Відкрити проєкт на GitHub` and `Відкрити YouTube`.
 * Step 6: neither `menu_github_button` nor `menu_youtube_button` exists; the footer shows only `menu_online_status` and `menu_app_version`.
+
+---
+
+## SMK-41 — Launcher and browser icons show the four neon aces
+
+Manual visual check, needed only when the icon files change.
+
+**Preconditions**
+* The build under test is installed on an Android 8.0+ device, and the web build is open in Chrome.
+
+**Steps**
+1. Open the Android app drawer and find `Street Bridge`.
+2. If the launcher offers icon shapes, switch between circle and squircle.
+3. Look at the browser tab of the web build.
+4. Install the web build as an app from the Chrome menu and launch it.
+
+**Expected Result**
+* Steps 1–2: four neon aces on dark navy; no card is cut by the mask and no lighter or darker square is visible around them.
+* Step 3: the tab shows the four aces, not the Flutter logo.
+* Step 4: the installed icon shows the aces, and the title bar and launch screen are dark navy, not blue.
