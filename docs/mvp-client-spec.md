@@ -24,7 +24,7 @@ This document is the authoritative functional and architectural specification fo
 * **Session Guard:** `GoRouter` redirects every route except `/splash` to Splash until a guest session exists, so a Web reload on a deep link (e.g. `/#/menu`) always signs in first.
 * **Platform Safety Guards:**
   * Android / iOS / Web: full Firebase Anonymous Auth + Analytics + Supabase Realtime.
-  * Crashlytics: enabled only on `!kIsWeb && (Android || iOS)`.
+  * Crashlytics: enabled only on `!kIsWeb && (Android || iOS)`, see §1.4.
   * Linux Desktop: Firebase Flutter SDKs are unsupported; guarded cleanly via `FirebaseConfig.isPlatformSupported` (for local UI layout preview only).
   * Phone Portrait Lock: enforce `DeviceOrientation.portraitUp` when `shortestSide < 600 px`; allow free orientation on tablets and resizing on Web/Desktop.
 
@@ -43,6 +43,23 @@ This document is the authoritative functional and architectural specification fo
 * Enable `wakelock_plus` while on `/table/:tableId` during an active/paused match; release on dispose or navigation to `/menu`.
 * Preload short SFX assets (`card_deal`, `card_play`, `card_draw`, `turn_bell`, `bridge_fanfare`, `invalid_move`, `invite_ping`, `match_win`, `match_lose`) via `FlameAudio.audioCache.loadAll(...)`.
 * **No background music in MVP.** **Sound Effects (SFX)** is the only audio setting in Options, persisted in `ReactivePreferences` (Options also holds the separate **Language** selector, see §2.4).
+
+### 1.4 Crash Reporting (Stage 10.10)
+All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); Web, Linux, a missing Firebase configuration and a failing SDK get a no-op.
+
+| Build | Collection |
+| --- | --- |
+| Any debug build | Off (the SDK flag is also written as `false`) |
+| `prod`, profile / release | On |
+| `dev`, profile / release | Off; opt in with `--dart-define=CRASHLYTICS_ENABLED_IN_DEV=true` |
+
+`dev` is off by default because both flavors share one Firebase app: local QA noise would distort the prod crash-free rate.
+
+* **Fatal:** uncaught Flutter errors (except `silent` ones) and uncaught async errors. The console output of Flutter and the engine stays as it is.
+* **Non-fatal:** errors passed to `Talker.handle` and error-level logs, each distinct one once per app session. `isExpectedError` drops normal outcomes: offline and timeouts, rules rejections, `VERSION_CONFLICT`, `MATCH_PAUSED`, other backend `4xx`, wrong credentials and a cancelled sign-in. Backend `5xx`, unreadable responses, storage failures, a session rejected after a token refresh and programming errors are reported. Use `Talker.warning` or lower for anything that must not become a report.
+* **Context:** the custom keys `flavor` and `screen` (route pattern such as `/table/:tableId`, never the real ID). Firebase Analytics events are attached automatically as breadcrumbs, so the same privacy rules apply to their parameters.
+* **No personal data:** no user ID is set. Exceptions are reduced to type and code, programming errors to their first line without the invalid value, and e-mails, tokens, UIDs, table IDs and `Guest_XXXX` codes are redacted. Free text cannot be recognised as a nickname, so never put player data or cards into error or log messages.
+* **Readable stack traces:** Dart code is built without `--obfuscate`, so Dart frames need no symbols. Flutter enables R8 for release builds; the Crashlytics Gradle plugin uploads `mapping.txt` during `flutter build apk --release` whenever `google-services.json` exists, which `scripts/build-release-apk.sh` guarantees for signed builds. No extra CI secret is needed. Adding `--obfuscate` later would also require `firebase crashlytics:symbols:upload`. Native (NDK) crashes are not collected.
 
 ---
 
@@ -220,6 +237,7 @@ lib/
 │   ├── audio/              # AudioService (FlameAudio SFX preload + sfxEnabled reactive gate)
 │   ├── concurrency/        # ComputeRunner (Web-safe compute() wrapper)
 │   ├── config/             # AppFlavor, AppConfig, FirebaseConfig (existing)
+│   ├── crash/              # CrashReportingService (Crashlytics / no-op), Talker forwarding, sanitizer
 │   ├── di/                 # get_it + injectable container & external modules
 │   ├── error/              # sealed Failure hierarchy & AppException hierarchy
 │   ├── logging/            # Talker, TalkerBlocObserver, FrameTimingMonitor

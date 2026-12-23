@@ -61,6 +61,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-36 | Opponent pills follow the characters at any window size | A |
 | SMK-37 | Release APK downloads, installs and updates (release check) | B (manual) |
 | SMK-38 | Analytics events: debug delivery, no IDs, silent dev build | A |
+| SMK-39 | Crash reports reach Crashlytics with readable stacks | B (manual) |
 
 ---
 
@@ -882,3 +883,25 @@ Checked on the browser's network requests, not on the UI tree. Event names and p
 * Step 5: `language_changed` twice, with `ep.app_language` `en` and `uk`.
 * Step 6: nothing is found.
 * Step 7: there are no `g/collect` requests at all.
+
+---
+
+## SMK-39 — Crash reports reach Crashlytics with readable stacks
+
+Manual Android check. Run it only when a change touches `lib/core/crash/`, the Firebase or Crashlytics versions, Gradle, R8 or `scripts/build-release-apk.sh`. The game has no crash button, so the check uses a temporary entry point that must never be committed.
+
+**Preconditions**
+* `.env.dev` and `android/app/google-services.json` are present, and the owner agreed to test events in the shared Crashlytics app.
+* A temporary `lib/main_crashtest.dart` calls `bootstrap(AppFlavor.dev)` and then, a few seconds apart: passes a `NetworkException` and a `StateError` containing `test@example.com` to `getIt<Talker>().handle(...)`, throws an uncaught `StateError` from an `unawaited` function, and calls `FirebaseCrashlytics.instance.crash()`. It does nothing when `didCrashOnPreviousExecution()` is `true`.
+
+**Steps**
+1. Build with `flutter build apk --release -t lib/main_crashtest.dart --dart-define-from-file=.env.dev --dart-define=CRASHLYTICS_ENABLED_IN_DEV=true` and install the APK on B.
+2. Launch it and wait until it crashes.
+3. Launch it again, so the stored reports are sent, and wait about 5 minutes.
+4. Open Crashlytics for the Android app in the Firebase console.
+5. Delete `lib/main_crashtest.dart` and close the test issues in the console.
+
+**Expected Result**
+* Step 1: the build runs `uploadCrashlyticsMappingFileRelease`.
+* Step 4: one non-fatal and two crashes arrived, with the keys `flavor=dev` and `screen`. There is no report for the `NetworkException`, and the e-mail reads `<redacted>`.
+* Step 4: Dart frames show file names and lines, and the Java frames of the native test crash show real class names, not one-letter ones.
