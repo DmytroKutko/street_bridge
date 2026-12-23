@@ -9,7 +9,7 @@ Authoritative client-side rules for **Street Bridge** (`lib/`). Read before crea
 * **`domain`** is pure Dart — NEVER imports Flutter, Flame, Drift, Supabase, Firebase, or `json_annotation`.
 * **`data`** implements `domain` repositories, maps DTOs ↔ entities, and owns all external I/O (Supabase, Firebase, Drift, `ReactivePreferences`, `FlutterSecureStorage`).
 * **`presentation`** owns UI (`screens`, `widgets`, `flame`) and BLoCs. Calls `domain` UseCases only — NEVER Data Sources or Repositories directly.
-* **`analytics`** (per feature) defines feature events and delegates to `core/analytics/`.
+* **`analytics`** (per feature) defines typed feature events and delegates to `core/analytics/`. BLoCs call it after an action succeeded; never pass personal data. Event table and rules: [`docs/analytics.md`](../../docs/analytics.md).
 
 ---
 

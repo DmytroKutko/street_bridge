@@ -10,6 +10,8 @@ import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
 import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
+import 'package:street_bridge/features/lobby/analytics/lobby_analytics.dart';
 import 'package:street_bridge/features/lobby/domain/entities/session_context.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart';
@@ -25,6 +27,8 @@ import 'package:street_bridge/features/menu/domain/usecases/watch_menu_connectio
 import 'package:street_bridge/features/menu/presentation/bloc/menu_bloc.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_event.dart';
 import 'package:street_bridge/features/menu/presentation/bloc/menu_state.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository;
 
@@ -54,6 +58,10 @@ class _MockDisconnectGuestSessionUseCase extends Mock
 class _MockAudioService extends Mock implements AudioService;
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockAuthRepository authRepository;
   late _MockGetAppVersionUseCase getAppVersion;
   late _MockGetCurrentSessionUseCase getCurrentSession;
@@ -144,6 +152,8 @@ void main() {
     respondInvite,
     disconnectGuestSession,
     audioService,
+    LobbyAnalytics(analytics),
+    GameAnalytics(analytics),
   );
 
   setUpAll(() {
@@ -296,6 +306,7 @@ void main() {
       ],
       verify: (_) {
         verify(() => createTable(any())).called(1);
+        expect(analytics.names, ['table_created']);
       },
     );
 
@@ -339,6 +350,10 @@ void main() {
           navigateToTableId: 'tbl-777',
         ),
       ],
+      verify: (_) {
+        expect(analytics.names, ['invite_answered', 'table_joined']);
+        expect(analytics.events.first.parameters, {'answer': 'accepted'});
+      },
     );
 
     blocTest<MenuBloc, MenuState>(
@@ -376,6 +391,10 @@ void main() {
           connectionStatus: MenuConnectionStatus.online,
         ),
       ],
+      verify: (_) {
+        expect(analytics.names, ['invite_answered']);
+        expect(analytics.events.single.parameters, {'answer': 'declined'});
+      },
     );
 
     blocTest<MenuBloc, MenuState>(
@@ -419,6 +438,7 @@ void main() {
             const ResumePausedMatchParams(matchId: 'match-55'),
           ),
         ).called(1);
+        expect(analytics.events, isEmpty);
       },
     );
 
@@ -458,6 +478,8 @@ void main() {
           () => leaveTable(const LeaveTableParams(tableId: 'tbl-100')),
           () => disconnectGuestSession(any()),
         ]);
+        expect(analytics.names, ['match_aborted']);
+        expect(analytics.events.single.parameters, {'reason': 'host_left'});
       },
     );
 

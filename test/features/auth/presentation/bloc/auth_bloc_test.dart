@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/auth/analytics/auth_analytics.dart';
 import 'package:street_bridge/features/auth/domain/entities/account_info.dart';
 import 'package:street_bridge/features/auth/domain/entities/account_type.dart';
 import 'package:street_bridge/features/auth/domain/entities/guest_profile.dart';
@@ -21,6 +22,8 @@ import 'package:street_bridge/features/auth/domain/usecases/unlock_with_biometri
 import 'package:street_bridge/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/auth_state.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockEnsureGuestSessionUseCase extends Mock
     implements EnsureGuestSessionUseCase;
@@ -48,6 +51,10 @@ class _MockSetBiometricUnlockUseCase extends Mock
 class _MockSignOutUseCase extends Mock implements SignOutUseCase;
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockEnsureGuestSessionUseCase ensureGuestSession;
   late _MockGetCachedGuestProfileUseCase getCachedProfile;
   late _MockGetAccountInfoUseCase getAccountInfo;
@@ -105,7 +112,7 @@ void main() {
         .thenAnswer((_) async => const Right(unit));
   });
 
-  AuthBloc buildBloc() => AuthBloc(
+  AuthBloc buildBloc([AuthAnalytics? auth]) => AuthBloc(
     ensureGuestSession,
     getCachedProfile,
     getAccountInfo,
@@ -115,7 +122,38 @@ void main() {
     markOfferShown,
     setBiometricUnlock,
     signOut,
+    auth ?? AuthAnalytics(analytics),
   );
+
+  group('AuthBloc analytics', () {
+    Future<void> bootstrapTwice(GuestProfile session) async {
+      when(() => ensureGuestSession(any()))
+          .thenAnswer((_) async => Right(session));
+      // The splash creates a new bloc each time; the analytics object is shared.
+      final auth = AuthAnalytics(analytics);
+      for (var i = 0; i < 2; i += 1) {
+        final bloc = buildBloc(auth)..add(const BootstrapSessionRequested());
+        await bloc.stream.firstWhere(
+          (state) => state.status == AuthStatus.authenticated,
+        );
+        await bloc.close();
+      }
+    }
+
+    test('should log a guest session once per guest', () async {
+      await bootstrapTwice(profile);
+
+      expect(analytics.names, ['guest_session_started']);
+    });
+
+    test('should not log a guest session for a registered account', () async {
+      when(() => getAccountInfo(any())).thenReturn(const Right(emailAccount));
+
+      await bootstrapTwice(registered);
+
+      expect(analytics.events, isEmpty);
+    });
+  });
 
   group('AuthBloc', () {
     blocTest<AuthBloc, AuthState>(

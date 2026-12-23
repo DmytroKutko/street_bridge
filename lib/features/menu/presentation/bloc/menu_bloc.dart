@@ -9,6 +9,9 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
 import 'package:street_bridge/features/auth/domain/repositories/auth_repository.dart';
 import 'package:street_bridge/features/auth/domain/usecases/disconnect_guest_session_use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
+import 'package:street_bridge/features/lobby/analytics/lobby_analytics.dart';
+import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/create_table_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/get_current_session_use_case.dart';
 import 'package:street_bridge/features/lobby/domain/usecases/leave_table_use_case.dart';
@@ -39,6 +42,8 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     this._respondInvite,
     this._disconnectGuestSession,
     this._audioService,
+    this._lobbyAnalytics,
+    this._gameAnalytics,
   ) : super(const MenuState()) {
     on<MenuStarted>(_onStarted, transformer: restartable());
     on<CreateTableRequested>(_onCreateTable, transformer: droppable());
@@ -67,6 +72,8 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
   final RespondInviteUseCase _respondInvite;
   final DisconnectGuestSessionUseCase _disconnectGuestSession;
   final AudioService _audioService;
+  final LobbyAnalytics _lobbyAnalytics;
+  final GameAnalytics _gameAnalytics;
 
   Future<void> _onStarted(MenuStarted event, Emitter<MenuState> emit) async {
     final fallbackName =
@@ -132,6 +139,7 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     if (!state.canCreateTable) return;
     emit(state.copyWith(status: MenuStatus.busy, failure: null));
     final result = await _createTable(const NoParams());
+    if (result.isRight()) _lobbyAnalytics.tableCreated();
     result.fold(
       (failure) =>
           emit(state.copyWith(status: MenuStatus.ready, failure: failure)),
@@ -182,6 +190,7 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     if (tableId == null || state.status == MenuStatus.busy) return;
     emit(state.copyWith(status: MenuStatus.busy, failure: null));
     final result = await _leaveTable(LeaveTableParams(tableId: tableId));
+    if (result.isRight()) _reportLeftMatch();
     result.fold(
       (failure) =>
           emit(state.copyWith(status: MenuStatus.ready, failure: failure)),
@@ -204,15 +213,33 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     final result = await _respondInvite(
       RespondInviteParams(inviteId: event.inviteId, action: event.action),
     );
-    result.fold(
-      (failure) => emit(reduceRespondInviteFailure(state, failure)),
-      (response) => emit(
+    result.fold((failure) => emit(reduceRespondInviteFailure(state, failure)), (
+      response,
+    ) {
+      _lobbyAnalytics.inviteAnswered(event.action);
+      if (event.action == InviteResponseAction.accept &&
+          response.lobby != null) {
+        _lobbyAnalytics.tableJoined();
+      }
+      emit(
         reduceRespondInviteSuccess(
           state,
           action: event.action,
           response: response,
         ),
-      ),
+      );
+    });
+  }
+
+  /// Leaving from the menu ends a match that no `GameBloc` is watching.
+  void _reportLeftMatch() {
+    final match = state.activeMatch;
+    if (match == null) return;
+    final isHost =
+        state.activeTable?.hostUserId == _authRepository.currentProfile?.userId;
+    _gameAnalytics.matchAborted(
+      matchId: match.matchId,
+      reason: isHost ? MatchAbortReason.hostLeft : MatchAbortReason.playerLeft,
     );
   }
 
@@ -236,7 +263,8 @@ final class MenuBloc extends Bloc<MenuEvent, MenuState> {
     emit(state.copyWith(status: MenuStatus.busy, failure: null));
     final tableId = state.activeTable?.tableId ?? state.activeMatch?.tableId;
     if (tableId != null) {
-      await _leaveTable(LeaveTableParams(tableId: tableId));
+      final left = await _leaveTable(LeaveTableParams(tableId: tableId));
+      if (left.isRight()) _reportLeftMatch();
     }
     // Exit keeps the persistent anonymous identity: only presence goes away.
     await _disconnectGuestSession(const NoParams());

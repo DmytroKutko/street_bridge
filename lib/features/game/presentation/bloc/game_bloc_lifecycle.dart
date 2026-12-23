@@ -260,6 +260,35 @@ extension _GameBlocLifecycle on GameBloc {
     emit(state.copyWith(failure: failure));
   }
 
+  /// Reports a match only when it ends in front of the player: opening a table
+  /// whose match is already over logs nothing.
+  void _reportMatchEnd(Change<GameState> change) {
+    final wasRunning =
+        change.currentState.status == GameStatus.active ||
+        change.currentState.status == GameStatus.paused;
+    final next = change.nextState;
+    final matchId = next.matchId;
+    if (!wasRunning || matchId == null) return;
+    switch (next.status) {
+      case GameStatus.finished:
+        final view = next.playerView!.view;
+        _analytics.matchFinished(
+          matchId: matchId,
+          playerCount: view.players.length,
+          botCount: view.players.where((player) => player.isBot).length,
+          roundCount: view.roundNumber,
+          isLoser: view.loserSeatIndices.contains(view.viewerSeatIndex),
+        );
+      case GameStatus.abortedToLobby || GameStatus.tableClosed:
+        _analytics.matchAborted(
+          matchId: matchId,
+          reason: MatchAbortReason.fromWire(next.abortedReason),
+        );
+      case _:
+        break;
+    }
+  }
+
   void _syncPauseTimer(GameState nextState) {
     _timers.syncPauseTimer(
       isPaused: nextState.status == GameStatus.paused,
