@@ -9,6 +9,7 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/network/connectivity_service.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
 import 'package:street_bridge/features/game/domain/entities/game_realtime_event.dart';
 import 'package:street_bridge/features/game/domain/entities/match_pause_state.dart';
 import 'package:street_bridge/features/game/domain/entities/move_receipt.dart';
@@ -31,6 +32,8 @@ import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_event.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_state.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockGetMatchState extends Mock implements GetMatchStateUseCase;
 
@@ -143,6 +146,10 @@ const _roundEnd = RoundEndedEvent(
 );
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockGetMatchState getMatchState;
   late _MockPlayTurn playTurn;
   late _MockDrawCard drawCard;
@@ -243,6 +250,7 @@ void main() {
     connectivity,
     audio,
     Talker(settings: TalkerSettings(enabled: false)),
+    GameAnalytics(analytics),
     graceDuration: const Duration(milliseconds: 25),
     pauseTickInterval: const Duration(milliseconds: 50),
   );
@@ -376,6 +384,13 @@ void main() {
       verify: (bloc) {
         expect(bloc.state.status, GameStatus.finished);
         expect(bloc.state.playerView?.view.roundEnd, _roundEnd);
+        expect(analytics.names, ['match_finished']);
+        expect(analytics.events.single.parameters, {
+          'player_count': 2,
+          'bot_count': 0,
+          'round_count': 1,
+          'result': 'lost',
+        });
       },
     );
 
@@ -704,6 +719,10 @@ void main() {
             verify(() => abortMatch(captureAny())).captured.single
                 as AbortMatchParams;
         expect(captured.reason, 'disconnect_timeout');
+        expect(analytics.names, ['match_aborted']);
+        expect(analytics.events.single.parameters, {
+          'reason': 'disconnect_timeout',
+        });
       },
     );
 
@@ -886,6 +905,28 @@ void main() {
         verify: (bloc) {
           verify(() => resumeMatch(any())).called(1);
           expect(bloc.state.playerView?.stateVersion, 5);
+          expect(analytics.events, isEmpty);
+        },
+      );
+
+      blocTest<GameBloc, GameState>(
+        'opening a match that is already over logs nothing',
+        build: buildBloc,
+        act: (bloc) async {
+          bloc.add(
+            GameStarted(
+              tableId: 'table-1',
+              matchId: 'match-1',
+              initialPlayerView: _buildView(
+                status: MultiplayerMatchStatus.finished,
+              ),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        },
+        verify: (bloc) {
+          expect(bloc.state.status, GameStatus.finished);
+          expect(analytics.events, isEmpty);
         },
       );
 

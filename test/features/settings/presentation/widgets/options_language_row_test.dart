@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:street_bridge/core/analytics/analytics_service.dart';
 import 'package:street_bridge/core/localization/app_language.dart';
+import 'package:street_bridge/features/settings/analytics/settings_analytics.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart';
@@ -45,6 +47,7 @@ void main() {
       _MockWatchSettings(),
       _MockSetSfx(),
       setLanguage,
+      SettingsAnalytics(const NoopAnalyticsService()),
     );
     addTearDown(settingsBloc.close);
     return localizedTestApp(

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
+import 'package:street_bridge/core/analytics/analytics_service.dart';
+import 'package:street_bridge/core/analytics/screen_view_tracker.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
 import 'package:street_bridge/core/di/injection.dart';
 import 'package:street_bridge/core/localization/app_language.dart';
@@ -37,15 +39,20 @@ class StreetBridgeApp extends StatefulWidget {
 
 class _StreetBridgeAppState extends State<StreetBridgeApp> {
   late final GoRouter _router;
+  ScreenViewTracker? _screenViews;
 
   @override
   void initState() {
     super.initState();
     _router = widget.router ?? createAppRouter();
+    if (getIt.isRegistered<AnalyticsService>()) {
+      _screenViews = ScreenViewTracker(_router, getIt<AnalyticsService>());
+    }
   }
 
   @override
   void dispose() {
+    _screenViews?.dispose();
     if (widget.router == null) {
       _router.dispose();
     }

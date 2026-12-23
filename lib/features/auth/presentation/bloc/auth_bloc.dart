@@ -2,6 +2,7 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/auth/analytics/auth_analytics.dart';
 import 'package:street_bridge/features/auth/domain/entities/auth_failure_codes.dart';
 import 'package:street_bridge/features/auth/domain/usecases/ensure_guest_session_use_case.dart';
 import 'package:street_bridge/features/auth/domain/usecases/get_account_info_use_case.dart';
@@ -33,6 +34,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this._markBiometricOfferShown,
     this._setBiometricUnlock,
     this._signOut,
+    this._analytics,
   ) : super(const AuthState()) {
     on<BootstrapSessionRequested>(
       _onBootstrapSessionRequested,
@@ -61,6 +63,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final MarkBiometricOfferShownUseCase _markBiometricOfferShown;
   final SetBiometricUnlockUseCase _setBiometricUnlock;
   final SignOutUseCase _signOut;
+  final AuthAnalytics _analytics;
 
   Future<void> _onBootstrapSessionRequested(
     BootstrapSessionRequested event,
@@ -165,6 +168,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     final profile = result.getRight().toNullable()!;
     final account = _getAccountInfo(const NoParams()).getOrElse((_) => null);
+    if (account?.isAnonymous ?? false) {
+      _analytics.guestSessionStarted(userId: profile.userId);
+    }
     // A guest UID upgraded via `linkWithCredential` keeps its `Guest_XXXX`
     // profile until the nickname is registered.
     if (account != null && !account.isAnonymous && !profile.isRegistered) {

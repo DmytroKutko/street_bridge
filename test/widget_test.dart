@@ -6,13 +6,19 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:street_bridge/app.dart';
+import 'package:street_bridge/core/analytics/analytics_service.dart';
 import 'package:street_bridge/core/config/app_flavor.dart';
+import 'package:street_bridge/core/di/injection.dart';
+import 'package:street_bridge/core/router/app_routes.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/settings/analytics/settings_analytics.dart';
 import 'package:street_bridge/features/settings/domain/entities/app_settings.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/watch_settings_use_case.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.dart';
+
+import 'helpers/recording_analytics_service.dart';
 
 class _MockWatchSettingsUseCase extends Mock implements WatchSettingsUseCase;
 
@@ -43,11 +49,16 @@ void main() {
         watchSettings,
         setSfx,
         _MockSetAppLanguageUseCase(),
+        SettingsAnalytics(const NoopAnalyticsService()),
       );
+      final analytics = RecordingAnalyticsService();
+      getIt.registerSingleton<AnalyticsService>(analytics);
+      addTearDown(getIt.reset);
       final router = GoRouter(
+        initialLocation: AppRoutes.menu,
         routes: [
           GoRoute(
-            path: '/',
+            path: AppRoutes.menu,
             builder: (context, state) => const Scaffold(
               body: Center(child: Text('Street Bridge Ready')),
             ),
@@ -75,6 +86,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Street Bridge Ready'), findsOneWidget);
+      // Also with a router created outside the widget.
+      expect(analytics.screens, ['main_menu']);
     });
   });
 }

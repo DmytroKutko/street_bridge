@@ -29,7 +29,7 @@ Future<void> configureDependencies({
   required BiometricService biometricService,
   required ReactivePreferences preferences,
   required Talker talker,
-  required bool analyticsEnabled,
+  required AnalyticsService analyticsService,
   SupabaseClient? supabaseClient,
 }) async {
   await getIt.reset();
@@ -52,9 +52,7 @@ Future<void> configureDependencies({
     ..registerSingleton<ReactivePreferences>(preferences)
     ..registerSingleton<Connectivity>(Connectivity())
     ..registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage())
-    ..registerSingleton<AnalyticsService>(
-      FirebaseAnalyticsService(talker, isEnabled: analyticsEnabled),
-    )
+    ..registerSingleton<AnalyticsService>(analyticsService)
     ..registerLazySingleton<SupabaseEdgeClient>(
       () => HttpSupabaseEdgeClient(
         config: config,

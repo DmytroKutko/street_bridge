@@ -65,6 +65,9 @@ abstract class TableLobby with _$TableLobby {
   /// Host can start or restart a match only when 2 to 4 players are seated.
   bool get canStartMatch => players.length >= 2;
 
+  /// Seats taken by bots.
+  int get botCount => players.where((player) => player.isBot).length;
+
   /// Active pending invitations currently holding an opponent slot.
   List<TableInvite> get activePendingInvites => pendingInvites
       .where((invite) => invite.status == TableInviteStatus.pending)

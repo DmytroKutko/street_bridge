@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/auth/analytics/auth_analytics.dart';
 import 'package:street_bridge/features/auth/domain/entities/account_auth_outcome.dart';
 import 'package:street_bridge/features/auth/domain/entities/nickname_availability.dart';
 import 'package:street_bridge/features/auth/domain/entities/social_provider.dart';
@@ -18,6 +19,8 @@ import 'package:street_bridge/features/auth/domain/usecases/sign_in_with_social_
 import 'package:street_bridge/features/auth/presentation/bloc/account_bloc.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/account_event.dart';
 import 'package:street_bridge/features/auth/presentation/bloc/account_state.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockPrepare extends Mock implements PrepareAccountUpgradeUseCase;
 
@@ -37,6 +40,10 @@ class _MockCheckNickname extends Mock
 class _MockReset extends Mock implements SendPasswordResetUseCase;
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockPrepare prepare;
   late _MockRegister register;
   late _MockSignIn signIn;
@@ -97,6 +104,7 @@ void main() {
     discard,
     checkNickname,
     reset,
+    AuthAnalytics(analytics),
     nicknameDebounce: Duration.zero,
   );
 
@@ -155,6 +163,8 @@ void main() {
               as RegisterWithEmailParams;
       expect(params.keepGuestHistory, isTrue);
       expect(params.nickname, 'Neon_Ace');
+      expect(analytics.names, ['sign_up']);
+      expect(analytics.events.single.parameters, {'method': 'password'});
     },
   );
 
@@ -228,6 +238,10 @@ void main() {
         importedMatches: 3,
       ),
     ],
+    verify: (_) {
+      expect(analytics.names, ['login']);
+      expect(analytics.events.single.parameters, {'method': 'password'});
+    },
   );
 
   blocTest<AccountBloc, AccountState>(
@@ -248,6 +262,8 @@ void main() {
       verify(() => discard(any())).called(1);
       verifyNever(() => importHistory(any()));
       expect(bloc.state.status, AccountStatus.needsNickname);
+      // Not registered yet: `NicknameBloc` reports the sign-up.
+      expect(analytics.events, isEmpty);
     },
   );
 
@@ -266,6 +282,8 @@ void main() {
       expect(params.provider, SocialProvider.apple);
       expect(params.keepGuestHistory, isTrue);
       expect(bloc.state.status, AccountStatus.completed);
+      expect(analytics.names, ['login']);
+      expect(analytics.events.single.parameters, {'method': 'apple'});
     },
   );
 
@@ -288,6 +306,7 @@ void main() {
         failure: AuthFailure('wrong', code: 'INVALID_CREDENTIALS'),
       ),
     ],
+    verify: (_) => expect(analytics.events, isEmpty),
   );
 
   blocTest<AccountBloc, AccountState>(

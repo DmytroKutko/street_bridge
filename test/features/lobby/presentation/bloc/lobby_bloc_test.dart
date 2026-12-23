@@ -7,6 +7,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:street_bridge/core/audio/audio_service.dart';
 import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
+import 'package:street_bridge/features/lobby/analytics/lobby_analytics.dart';
 import 'package:street_bridge/features/lobby/domain/entities/lobby_realtime_event.dart';
 import 'package:street_bridge/features/lobby/domain/entities/session_context.dart';
 import 'package:street_bridge/features/lobby/domain/entities/table_lobby.dart';
@@ -24,6 +26,8 @@ import 'package:street_bridge/features/lobby/domain/usecases/watch_table_lobby_u
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_bloc.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_event.dart';
 import 'package:street_bridge/features/lobby/presentation/bloc/lobby_state.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockGetCurrentSessionUseCase extends Mock
     implements GetCurrentSessionUseCase;
@@ -53,6 +57,10 @@ class _MockCloseTableUseCase extends Mock implements CloseTableUseCase;
 class _MockAudioService extends Mock implements AudioService;
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockGetCurrentSessionUseCase getCurrentSession;
   late _MockWatchTableLobbyUseCase watchTableLobby;
   late _MockSearchPlayersUseCase searchPlayers;
@@ -149,6 +157,8 @@ void main() {
         leaveTable,
         closeTable,
         audioService,
+        LobbyAnalytics(analytics),
+        GameAnalytics(analytics),
         searchDebounce: debounce,
       );
 
@@ -202,7 +212,64 @@ void main() {
       verify: (_) {
         verify(() => audioService.play(GameSfx.invitePing)).called(1);
         expect(streamController.hasListener, isFalse);
+        expect(analytics.events, isEmpty);
       },
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should log a match started by the host once, then our own leave',
+      build: () {
+        when(() => leaveTable(any()))
+            .thenAnswer((_) async => const Right('aborted_to_lobby'));
+        return buildBloc();
+      },
+      act: (bloc) async {
+        bloc.add(
+          LobbySubscribed(
+            tableId: 'table-1',
+            initialLobby: twoPlayerLobby,
+            currentUserId: 'guest-2',
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        const started = MatchStartedEvent(
+          tableId: 'table-1',
+          matchId: 'match-1',
+          matchNumber: 1,
+          stateVersion: 1,
+        );
+        streamController
+          ..add(const Right(started))
+          ..add(const Right(started));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        bloc.add(const LeaveTableRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      },
+      verify: (_) {
+        expect(analytics.names, ['match_started', 'match_aborted']);
+        expect(analytics.events.first.parameters, {
+          'player_count': 2,
+          'bot_count': 0,
+        });
+        expect(analytics.events.last.parameters, {'reason': 'player_left'});
+      },
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
+      'should not log a start when reopening a table with a running match',
+      build: buildBloc,
+      act: (bloc) => bloc.add(
+        LobbySubscribed(
+          tableId: 'table-1',
+          initialLobby: twoPlayerLobby.copyWith(
+            status: TableStatus.playing,
+            activeMatchId: 'match-1',
+          ),
+          currentUserId: 'host-1',
+        ),
+      ),
+      wait: const Duration(milliseconds: 5),
+      verify: (_) => expect(analytics.events, isEmpty),
     );
   });
 
@@ -286,6 +353,22 @@ void main() {
 
   group('LobbyBloc droppable() guards', () {
     blocTest<LobbyBloc, LobbyState>(
+      'should not log an abort when leaving before a match',
+      build: () {
+        when(() => leaveTable(any()))
+            .thenAnswer((_) async => const Right('left_lobby'));
+        return buildBloc();
+      },
+      seed: () => LobbyState(
+        status: LobbyStatus.ready,
+        lobby: twoPlayerLobby,
+        currentUserId: 'guest-2',
+      ),
+      act: (bloc) => bloc.add(const LeaveTableRequested()),
+      verify: (_) => expect(analytics.events, isEmpty),
+    );
+
+    blocTest<LobbyBloc, LobbyState>(
       'should drop duplicate rapid InvitePlayerRequested events',
       build: () {
         when(() => invitePlayer(any())).thenAnswer((_) async {
@@ -308,6 +391,7 @@ void main() {
       },
       verify: (_) {
         verify(() => invitePlayer(any())).called(1);
+        expect(analytics.names, ['invite_sent']);
       },
     );
 
@@ -364,6 +448,7 @@ void main() {
       ],
       verify: (_) {
         verify(() => startMatch(any())).called(1);
+        expect(analytics.names, ['match_started']);
       },
     );
   });
@@ -404,6 +489,8 @@ void main() {
       verify: (_) {
         verify(() => addBot(const AddBotParams(tableId: 'table-1'))).called(1);
         verify(() => claimBotsNotice(const NoParams())).called(1);
+        expect(analytics.names, ['bot_added']);
+        expect(analytics.events.single.parameters, {'bot_count': 1});
       },
     );
 

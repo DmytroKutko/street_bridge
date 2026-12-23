@@ -36,4 +36,9 @@ abstract class LobbyState with _$LobbyState {
       lobby != null &&
       currentUserId != null &&
       lobby!.hostUserId == currentUserId;
+
+  /// Match in progress at this table, if any.
+  String? get runningMatchId => lobby?.status == TableStatus.playing
+      ? startedMatchId ?? lobby?.activeMatchId
+      : null;
 }

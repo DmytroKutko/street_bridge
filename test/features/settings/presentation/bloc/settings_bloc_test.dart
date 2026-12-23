@@ -8,6 +8,7 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/localization/app_language.dart';
 import 'package:street_bridge/core/theme/app_theme.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/settings/analytics/settings_analytics.dart';
 import 'package:street_bridge/features/settings/domain/entities/app_settings.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_app_language_use_case.dart';
 import 'package:street_bridge/features/settings/domain/usecases/set_sfx_enabled_use_case.dart';
@@ -16,6 +17,8 @@ import 'package:street_bridge/features/settings/presentation/bloc/settings_bloc.
 import 'package:street_bridge/features/settings/presentation/bloc/settings_event.dart';
 import 'package:street_bridge/features/settings/presentation/bloc/settings_state.dart';
 
+import '../../../../helpers/recording_analytics_service.dart';
+
 class _MockWatchSettingsUseCase extends Mock implements WatchSettingsUseCase;
 
 class _MockSetSfxEnabledUseCase extends Mock implements SetSfxEnabledUseCase;
@@ -23,6 +26,10 @@ class _MockSetSfxEnabledUseCase extends Mock implements SetSfxEnabledUseCase;
 class _MockSetAppLanguageUseCase extends Mock implements SetAppLanguageUseCase;
 
 void main() {
+  late RecordingAnalyticsService analytics;
+
+  setUp(() => analytics = RecordingAnalyticsService());
+
   late _MockWatchSettingsUseCase watchSettings;
   late _MockSetSfxEnabledUseCase setSfxEnabled;
   late _MockSetAppLanguageUseCase setAppLanguage;
@@ -46,7 +53,12 @@ void main() {
       final controller = StreamController<Either<Failure, AppSettings>>();
       when(() => watchSettings(any())).thenAnswer((_) => controller.stream);
 
-      final bloc = SettingsBloc(watchSettings, setSfxEnabled, setAppLanguage);
+      final bloc = SettingsBloc(
+        watchSettings,
+        setSfxEnabled,
+        setAppLanguage,
+        SettingsAnalytics(analytics),
+      );
       final states = <SettingsState>[];
       final sub = bloc.stream.listen(states.add);
 
@@ -79,7 +91,12 @@ void main() {
       build: () {
         when(() => setSfxEnabled(any()))
             .thenAnswer((_) async => const Right(unit));
-        return SettingsBloc(watchSettings, setSfxEnabled, setAppLanguage);
+        return SettingsBloc(
+          watchSettings,
+          setSfxEnabled,
+          setAppLanguage,
+          SettingsAnalytics(analytics),
+        );
       },
       act: (bloc) {
         bloc
@@ -100,7 +117,12 @@ void main() {
       build: () {
         when(() => setSfxEnabled(any()))
             .thenAnswer((_) async => const Left(CacheFailure('Write failed')));
-        return SettingsBloc(watchSettings, setSfxEnabled, setAppLanguage);
+        return SettingsBloc(
+          watchSettings,
+          setSfxEnabled,
+          setAppLanguage,
+          SettingsAnalytics(analytics),
+        );
       },
       act: (bloc) => bloc.add(const ToggleSfxRequested(enabled: false)),
       expect: () => const [SettingsState(sfxEnabled: false), SettingsState()],
@@ -111,7 +133,12 @@ void main() {
       build: () {
         when(() => setAppLanguage(any()))
             .thenAnswer((_) async => const Right(unit));
-        return SettingsBloc(watchSettings, setSfxEnabled, setAppLanguage);
+        return SettingsBloc(
+          watchSettings,
+          setSfxEnabled,
+          setAppLanguage,
+          SettingsAnalytics(analytics),
+        );
       },
       act: (bloc) => bloc
         ..add(const AppLanguageChanged(AppLanguage.uk))
@@ -129,15 +156,24 @@ void main() {
             const SetAppLanguageParams(language: AppLanguage.en),
           ),
         ]);
+        expect(analytics.names, List.filled(2, 'language_changed'));
       },
     );
 
     blocTest<SettingsBloc, SettingsState>(
       'should skip persistence when the selected language is unchanged',
-      build: () => SettingsBloc(watchSettings, setSfxEnabled, setAppLanguage),
+      build: () => SettingsBloc(
+        watchSettings,
+        setSfxEnabled,
+        setAppLanguage,
+        SettingsAnalytics(analytics),
+      ),
       act: (bloc) => bloc.add(const AppLanguageChanged(AppLanguage.system)),
       expect: () => const <SettingsState>[],
-      verify: (_) => verifyNever(() => setAppLanguage(any())),
+      verify: (_) {
+        verifyNever(() => setAppLanguage(any()));
+        expect(analytics.events, isEmpty);
+      },
     );
 
     blocTest<SettingsBloc, SettingsState>(
@@ -145,13 +181,19 @@ void main() {
       build: () {
         when(() => setAppLanguage(any()))
             .thenAnswer((_) async => const Left(CacheFailure('Write failed')));
-        return SettingsBloc(watchSettings, setSfxEnabled, setAppLanguage);
+        return SettingsBloc(
+          watchSettings,
+          setSfxEnabled,
+          setAppLanguage,
+          SettingsAnalytics(analytics),
+        );
       },
       act: (bloc) => bloc.add(const AppLanguageChanged(AppLanguage.uk)),
       expect: () => const [
         SettingsState(appLanguage: AppLanguage.uk),
         SettingsState(),
       ],
+      verify: (_) => expect(analytics.events, isEmpty),
     );
   });
 }

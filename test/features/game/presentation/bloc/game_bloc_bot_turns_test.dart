@@ -8,6 +8,7 @@ import 'package:street_bridge/core/error/failures.dart';
 import 'package:street_bridge/core/network/connectivity_service.dart';
 import 'package:street_bridge/core/network/realtime_connection_service.dart';
 import 'package:street_bridge/core/usecases/use_case.dart';
+import 'package:street_bridge/features/game/analytics/game_analytics.dart';
 import 'package:street_bridge/features/game/domain/entities/game_realtime_event.dart';
 import 'package:street_bridge/features/game/domain/entities/match_pause_state.dart';
 import 'package:street_bridge/features/game/domain/entities/move_receipt.dart';
@@ -29,6 +30,8 @@ import 'package:street_bridge/features/game/domain/usecases/watch_table_presence
 import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_event.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+
+import '../../../../helpers/recording_analytics_service.dart';
 
 class _MockGetMatchState extends Mock implements GetMatchStateUseCase;
 
@@ -218,6 +221,7 @@ void main() {
           connectivity,
           audio,
           Talker(settings: TalkerSettings(enabled: false)),
+          GameAnalytics(RecordingAnalyticsService()),
           graceDuration: const Duration(milliseconds: 25),
           botHostDelay: _hostDelay,
           botFallbackDelay: _fallbackDelay,
