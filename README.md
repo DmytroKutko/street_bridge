@@ -134,3 +134,7 @@ skills/
 Step-by-step smoke tests live in [`docs/qa/smoke-tests.md`](docs/qa/smoke-tests.md) (`SMK-01`..`SMK-12`, each `Preconditions → Steps → Expected Result`) following a **Docs-as-Code** approach. An AI agent can run the whole suite on two Android emulators through the UI tree (`Semantics` identifiers) and report `Passed / Failed` by following [`skills/project/qa-smoke-runner.md`](skills/project/qa-smoke-runner.md). Any change to a user-facing flow or identifier updates the affected cases in the same Pull Request.
 
 > In larger product teams, test cases and QA plans may alternatively live in external tools such as Notion, Google Docs, or Jira and be accessed by agents via MCP.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
