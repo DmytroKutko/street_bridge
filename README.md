@@ -1,8 +1,20 @@
 # Street Bridge
 
-**Street Bridge** is a cross-platform card game built with **Flutter** and **Flame** (Android, iOS, Web, and Linux) with an integrated **Supabase (TypeScript / Postgres / Realtime)** backend in the same repository.
+![A match in Street Bridge: three opponents around the table and the player's cards at the bottom](docs/images/gameplay.jpg)
 
-> This repository is in early active development. Architecture, UI design, backend services, and gameplay features are being added iteratively.
+**Street Bridge** is an online card game for 2 to 4 players, played with a 36-card deck. You can play with friends or against bots.
+
+<table>
+<tr><td><a href="https://dmytrokutko.github.io/street_bridge/"><img src="docs/images/play.png" alt="Play in browser" width="172"></a></td><td>Start a match right away, nothing to install.</td></tr>
+<tr><td><a href="https://github.com/DmytroKutko/street_bridge/releases/latest/download/street-bridge.apk"><img src="docs/images/android.png" alt="Android APK" width="172"></a></td><td>Install the latest stable version on your phone.</td></tr>
+<tr><td><a href="docs/game-rules.md"><img src="docs/images/rules.png" alt="Game rules" width="172"></a></td><td>Learn how turns, special cards and scoring work.</td></tr>
+</table>
+
+## How it is built
+
+* **Client:** Flutter and Flame with Clean Architecture. One codebase for Android, iOS, web and Linux.
+* **Backend:** Supabase with Postgres, Realtime and TypeScript Edge Functions, in this same repository.
+* **AI agents:** the project is developed with AI agents. Their instructions are open: start with [`AGENTS.md`](AGENTS.md) and [`skills/`](skills/).
 
 ## Download (Android)
 
