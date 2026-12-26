@@ -1,6 +1,6 @@
 # Street Bridge
 
-![A match in Street Bridge: three opponents around the table and the player's cards at the bottom](docs/images/gameplay.jpg)
+![A match in Street Bridge: an opponent across the table and the player's cards at the bottom](docs/images/gameplay.jpg)
 
 **Street Bridge** is an online card game for 2 to 4 players, played with a 36-card deck. You can play with friends or against bots.
 
