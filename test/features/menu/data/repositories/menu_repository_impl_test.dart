@@ -268,7 +268,8 @@ void main() {
   group('MenuRepositoryImpl.openProjectLink', () {
     const expectedUrls = {
       ProjectLink.github: 'https://github.com/DmytroKutko/street_bridge',
-      ProjectLink.youtube: 'https://www.youtube.com',
+      ProjectLink.youtube:
+          'https://www.youtube.com/playlist?list=PLGDxsJl_AiSM',
     };
 
     for (final MapEntry(key: link, value: url) in expectedUrls.entries) {

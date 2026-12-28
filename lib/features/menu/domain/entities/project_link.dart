@@ -4,8 +4,7 @@
 enum ProjectLink {
   github('https://github.com/DmytroKutko/street_bridge'),
 
-  // TODO(DmytroKutko): replace with the channel URL once it is ready.
-  youtube('https://www.youtube.com');
+  youtube('https://www.youtube.com/playlist?list=PLGDxsJl_AiSM');
 
   ProjectLink(this._url);
 
