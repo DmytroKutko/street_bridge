@@ -926,7 +926,7 @@ Manual Android check. Run it only when a change touches `lib/core/crash/`, the F
 **Expected Result**
 * Step 1: the buttons read `Open the project on GitHub` and `Open YouTube`; they share the look of `menu_exit_button`, light up on hover and show the label as a tooltip.
 * Step 2: a new browser tab opens `https://github.com/DmytroKutko/street_bridge`; the game tab stays on the Main Menu.
-* Step 3: a new browser tab opens `https://www.youtube.com` (temporary, until the channel link is set); the game tab stays on the Main Menu.
+* Step 3: a new browser tab opens the public `Street Bridge` playlist `https://www.youtube.com/playlist?list=PLGDxsJl_AiSM` with its videos listed; the game tab stays on the Main Menu.
 * Step 4: the buttons are horizontally centered in the footer, between the status and the version on wide windows and in a row above them on phone widths; nothing overlaps or is cut off.
 * Step 5: the labels read `Відкрити проєкт на GitHub` and `Відкрити YouTube`.
 * Step 6: neither `menu_github_button` nor `menu_youtube_button` exists; the footer shows only `menu_online_status` and `menu_app_version`.
