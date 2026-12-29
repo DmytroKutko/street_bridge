@@ -10,6 +10,7 @@ void main() {
   const patterns = [
     AppRoutes.splash,
     AppRoutes.menu,
+    AppRoutes.rules,
     AppRoutes.tablePattern,
     AppRoutes.history,
     AppRoutes.account,
@@ -70,7 +71,7 @@ void main() {
 
   test('should name every app route', () {
     expect(patterns.map(screenNameForRoute), everyElement(isNotNull));
-    expect(patterns.map(screenNameForRoute).toSet(), hasLength(6));
+    expect(patterns.map(screenNameForRoute).toSet(), hasLength(7));
     expect(screenNameForRoute('/unknown'), isNull);
   });
 }

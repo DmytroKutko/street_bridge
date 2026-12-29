@@ -45,7 +45,7 @@ Run this self-review checklist on `git diff` during Stage 4 of `skills/personal/
 * [ ] Flame components handle presentation/input only and bridge state exclusively through `flame_bloc` with selective `listenWhen` filters.
 * [ ] Zero object allocations inside `update(double dt)` and `render(Canvas canvas)`; temporary effects/particles use `removeOnFinish: true`.
 * [ ] Audio SFX and shared sprites/SVGs are preloaded in `onLoad()`; playing cards render procedurally (4 shared suit SVGs + `Roboto` Bold ranks).
-* [ ] For runtime/UI PRs: `--profile` session logs, `adb logcat`, and `adb shell dumpsys gfxinfo` were audited with no crashes, ANRs, unhandled exceptions, or unexplained jank spikes.
+* [ ] For runtime/UI PRs: `--profile` session logs, and (when an Android emulator was used) `adb logcat` and `adb shell dumpsys gfxinfo` were audited with no crashes, ANRs, unhandled exceptions, or unexplained jank spikes.
 
 ---
 

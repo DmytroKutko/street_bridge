@@ -71,6 +71,7 @@ All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); W
 | --- | --- | --- | --- |
 | `/splash` | `SplashScreen` | Cold-start auth, profile provisioning, SFX preload | Auto-redirects to `/menu` once `GuestProfile` is ensured and `presence:players` + `user:<uid>` connect |
 | `/menu` | `MainMenuScreen` | Midnight Club Main Menu + live Online status + contextual Reconnect | Listens globally for `invite_received` on `user:<uid>` |
+| `/menu/rules` | `GameGuideScreen` | Player guide: the game rules as one scrolling post | Opened by **`Game Rules`** in the Main Menu. Nested under `/menu`, so the menu stays alive below it and system / browser back returns there |
 | `/table/:tableId` | `GameTableScreen` | Unified Flame Game Table canvas + Flutter overlays (Lobby, Active Match, Paused Match, Match Finished) | Redirects to `/menu` if table is `closed` or player is kicked |
 | `/account` | `AccountScreen` | `Sign in` / `Register` tabs (email + password, + nickname when registering), forgot password, Google / Apple buttons | Reached from the Main Menu guest pill and Options → Account; guest import dialog is shown from here |
 | `/account/nickname` | `NicknameScreen` | Pick a nickname for a signed-in account without a registered profile | Redirect target when `/profiles/ensure` returns `409 REGISTRATION_REQUIRED`; `Sign out` returns to a new guest |
@@ -94,10 +95,11 @@ All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); W
   * **Top-Right:** Pixel-notched **`Exit`** button (Tabler exit SVG).
     * If the user is seated at a table or has an active/paused match awaiting reconnect, tapping **`Exit`** first calls `POST /tables/:tableId/leave` (immediately ending the wait for other players) before untracking Presence and closing the app (`SystemNavigator.pop()` on mobile/desktop; "refresh to continue" notice on Web). Exit **never signs out**: the next launch returns as the same guest.
 * **Center Menu Panel (`bgPanelDark` `#0E1D31` + `3 px` pixel-notched border):**
-  * **Primary Buttons (ONLY 2 buttons, centered text, no icons):**
+  * **Primary Buttons (ONLY 3 buttons, centered text, no icons):**
     1. **`Create Table`** — disabled while an active reconnectable match exists, while still seated at a table, or while offline. Calls `POST /tables`, updates `presence:players` to `in_table`, and navigates to `/table/:tableId`.
        * **`Return to Table`** replaces it when `GET /tables/current` reports an open `activeTable` without a reconnectable match (e.g. the app was killed while waiting in a lobby). It navigates back to `/table/:tableId`, where the player can continue or **`Leave`** — so a stale seat never blocks `POST /tables` (`409 ALREADY_IN_TABLE`).
-    2. **`Options`** — opens the **Options Modal**.
+    2. **`Game Rules`** — opens the player guide (`/menu/rules`, §2.8). Needs no connection; disabled only while the menu is busy.
+    3. **`Options`** — opens the **Options Modal**.
   * **Contextual Reconnect Section (hidden by default; shown ONLY after a long disconnect while the player's paused/active match is still alive):**
     * Displays highlighted status banner (`"Match in progress — paused"`).
     * **`Reconnect`** button — calls `POST /game/:matchId/resume`, updates Presence to `in_table`, and navigates straight back into `/table/:tableId`.
@@ -227,6 +229,16 @@ All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); W
 * **Bots:** a match with at least one bot (`withBots`) shows a **`With bots`** badge (`history_with_bots_badge`) under the result badge and a robot icon before each bot name (`MatchHistoryPlayerSummary.isBot`). Bot matches are saved in history but skip the rating; bots have no history of their own.
 * Wrapped in `Skeletonizer` while loading; displays clean empty state when no completed matches exist yet.
 
+### 2.8 Game Rules Screen (`/menu/rules`)
+* **Purpose:** explains the game to a player in one short illustrated post (no slides, up to 2 minutes of reading): the match, a turn, chapters for `6`, `7`, `8`, `A`, `J`, «Bridge!», counting points and the 125 line. Content follows [`docs/game-rules.md`](game-rules.md); where that document and the rules code differ, the guide describes what the game really does.
+* **Feature module:** `lib/features/guide/` (`domain/turn_example.dart` + presentation, no BLoC and no backend calls).
+* **Computed examples:** the outcomes shown for `7`, `8` and `A` ("neighbour +4 cards, skips", "plays again") come from `applyTurn` of the rules engine through `playTurnExample`, and card prices from `cardPoints`. Changing a rule changes the guide; `test/features/guide/domain/` checks the claims made in words.
+* **Table size picker:** `2` / `3` / `4` players in the `7` and `A` chapters (shared choice, default `3`) recomputes their examples.
+* **Layout:** always dark Midnight Club. One column up to `899 px`, text beside the figure from `900 px`; there the text stays in view while a longer figure scrolls. A neon cable runs through the chapter plugs and lights up down to the reading line.
+* **Motion:** the page grows from the menu panel as a pixel-notched frame (`460 ms`), the hero hand fans out, and the cards of each example are put down in play order when they scroll into view. Under reduce motion everything is shown complete at once.
+* **Controls:** touch, wheel and scrollbar; `↑` `↓` `PgUp` `PgDn` `Space` `Shift+Space` `Home` `End` scroll and `Esc` closes. Close: `✕` in the fixed top bar, **`Back to Menu`** at the end, system or browser back.
+* **Invites:** an invite that arrives while the guide is open returns the player to the Main Menu, where the invite modal is shown. The Flame backdrop is paused while the guide covers it.
+
 ---
 
 ## 3. Flutter Clean Architecture Feature Blueprint (`lib/`)
@@ -253,6 +265,7 @@ lib/
     ├── auth/               # Anonymous guest default + registered accounts (AccountRepository), guest history import, biometric unlock (BiometricRepository), POST /profiles/ensure + local profile cache
     ├── settings/           # Sound Effects (SFX) toggle + AppThemeMode preference
     ├── menu/               # Main Menu, presence:players tracking, contextual Reconnect, incoming invite listener
+    ├── guide/              # Game rules post (/menu/rules) with examples computed by the rules engine
     ├── lobby/              # Private table creation, progressive Add Player 1->2->3, digit search, Add Bot / Remove, one-time bots notice, Kick, Start
     ├── game/               # Pure Dart rules parity (domain/rules/), GameBloc, Flame canvas, Pause/Reconnect/Abort
     └── history/            # Completed (±125) Match History (Supabase + Drift cache), With bots badge
@@ -341,6 +354,7 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Main Menu | `menu_create_table_button` | Primary `Create Table` button |
 | Main Menu | `menu_return_to_table_button` | Primary `Return to Table` button (still seated after relaunch) |
 | Main Menu | `menu_options_button` | Primary `Options` button |
+| Main Menu | `menu_rules_button` | Primary `Game Rules` button → `/menu/rules` |
 | Main Menu | `menu_reconnect_button` | Contextual `Reconnect` button (long disconnect) |
 | Main Menu | `menu_leave_paused_button` | Contextual `Leave Match` button |
 | Main Menu | `menu_online_status` | Bottom-left connection status label |
@@ -420,6 +434,11 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 | Match History | `history_with_bots_badge` | `With bots` badge on a match card that included a bot |
 | Match History | `history_refresh_button` | Refresh history list |
 | Match History | `history_retry_button` | Retry after load error |
+| Game Rules | `rules_scroll_view` | Scrolling post |
+| Game Rules | `rules_close_button` | `✕` in the top bar, back to Main Menu |
+| Game Rules | `rules_seven_players_<2\|3\|4>` | Table size of the `7` examples (semantics `selected` when active) |
+| Game Rules | `rules_ace_players_<2\|3\|4>` | Table size of the ace examples (same shared choice) |
+| Game Rules | `rules_back_to_menu_button` | `Back to Menu` at the end of the post |
 
 ---
 
@@ -427,7 +446,7 @@ Every interactive Flutter control MUST provide both `ValueKey('<id>')` and `Sema
 
 All user-facing copy lives in `assets/translations/en.json` and `assets/translations/uk.json` under dot-separated `snake_case` namespaces. Both files keep strictly identical key sets, `{placeholder}` sets per key, and non-empty values; `test/core/localization/translations_parity_test.dart` (part of `./scripts/verify.sh`) enforces this, and also that every static key the client translates (`'a.b'.tr(` / `.plural(`) exists in both files and that `uk.json` holds no English copies (allow-list: `common.app_name`, `game.score_pill`). Toasts and snackbars carry translation keys (e.g. a refused move toasts `failureMessageKey(failure)`). Supported locales are `[en, uk]` (`lib/core/localization/app_locales.dart`), fallback `en`, `saveLocale: false` (the language is stored via `AppLanguage` in `ReactivePreferences`, not by `easy_localization`). Count strings use `plural` with `ignorePluralRules: false` (English `one` / `other`; Ukrainian `one` / `few` / `many` / `other`), e.g. `game.cards_short`, `account.import.body`, `account.toasts.imported`, `account.guest_matches_hint`. The backend stays English: the client maps canonical error codes to keys with `failureMessageKey(Failure)` (`lib/core/error/failure_message_key.dart`) and translates them with `failureMessage(Failure)` (`lib/core/localization/failure_message.dart`); UI never shows the raw backend `message`.
 * `common.*` (`actions.close`, `actions.cancel`, `actions.retry`, `actions.leave`, `status.online`, `status.reconnecting`, `status.offline`, `status.busy`)
-* `main_menu.*` (`create_table`, `options`, `exit`, `reconnect`, `leave_match`, `paused_banner`)
+* `main_menu.*` (`create_table`, `rules`, `options`, `exit`, `reconnect`, `leave_match`, `paused_banner`)
 * `options.*` (`title`, `sound_effects`, `language` (row and picker title; language names are never translated), account / biometric / logout copy)
 * `common.errors.*` (`codes.<code>` for backend error codes, `rules.<code>` for game-rule codes with the `RULE_` prefix stripped, plus `generic` for unknown codes; aliases cover `NETWORK_ERROR`, `UNSUPPORTED_PLATFORM`, `NICKNAME_*`, `INVITE_EXPIRED`)
 * `account.*` (sign-in / register forms, nickname rules, import and biometric dialogs, errors)
@@ -437,3 +456,4 @@ All user-facing copy lives in `assets/translations/en.json` and `assets/translat
 * `pause.*` (`title`, `waiting_for_player`, `end_game_now`, `host_closed_toast`, `returned_to_lobby_toast`)
 * `match_end.*` (`title`, `winner`, `loser`, `play_again`, `close_table`, `waiting_host_rematch`, `losses_label`)
 * `history.*` (`title`, `empty_state`, `score_over_limit`, `instant_negative_win`, `with_bots`)
+* `guide.*` (`title`, `close`, `hero`, `seats`, one group per chapter: `goal`, `turn`, `six`, `seven`, `eight`, `ace`, `jack`, `bridge`, `points`, `limit`); `**words**` are highlighted by `GuideText`

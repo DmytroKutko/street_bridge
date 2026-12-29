@@ -7,7 +7,7 @@ Product analytics use **Firebase Analytics (GA4)**. Events are typed methods in 
 | Event | Parameters | When it is logged | Source |
 | --- | --- | --- | --- |
 | `app_open` | – | App start with a working Firebase setup | `lib/bootstrap.dart` |
-| `screen_view` | `screen_name`: `splash`, `main_menu`, `game_table`, `match_history`, `account`, `nickname` | The visible route changes (modals are not screens) | `ScreenViewTracker` |
+| `screen_view` | `screen_name`: `splash`, `main_menu`, `game_rules`, `game_table`, `match_history`, `account`, `nickname` | The visible route changes (modals are not screens) | `ScreenViewTracker` |
 | `guest_session_started` | – | A guest session is ready; once per guest and app run | `AuthAnalytics` |
 | `sign_up` | `method`: `password`, `google`, `apple`, `other` | A registered profile exists, i.e. the nickname was accepted | `AuthAnalytics` |
 | `login` | `method` (same values) | Sign-in to an account that is already registered | `AuthAnalytics` |

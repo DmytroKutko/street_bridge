@@ -91,6 +91,7 @@
   "main_menu": {
     "create_table": "Create Table",
     "return_to_table": "Return to Table",
+    "rules": "Game Rules",
     "options": "Options",
     "exit": "Exit",
     "history": "History",
@@ -273,6 +274,97 @@
     "loser_tag": "LOSS",
     "points_short": "{score} pts",
     "with_bots": "With bots"
+  },
+  "guide": {
+    "title": "Game rules",
+    "close": "Close the rules",
+    "hero": {
+      "title": "How to play Street Bridge",
+      "lead": "Get rid of your cards before anyone else. The fewer points you have, the better."
+    },
+    "seats": {
+      "you": "You",
+      "neighbour": "Neighbour",
+      "player": "Player {number}",
+      "draws": {
+        "one": "+{count} card",
+        "other": "+{count} cards"
+      },
+      "skips": "skips",
+      "next": "next move",
+      "again": "plays again"
+    },
+    "seat_picker": "Players at the table",
+    "goal": {
+      "title": "The match",
+      "deal": "Everyone gets **5 cards** and plays clockwise until someone runs out. Cards left in hand turn into points. Go **over 125** and you lose the match.",
+      "table_label": "On the table",
+      "hand_label": "Your 5 cards"
+    },
+    "turn": {
+      "title": "Your turn",
+      "match": "Play a card of the same **suit** or **rank**. Cards of one rank can go down together.",
+      "draw": "Can't play? **Draw one card.** If it doesn't fit either, pass.",
+      "same_rank": "Same rank",
+      "same_suit": "Same suit",
+      "any_jack": "A jack fits anything",
+      "no_match": "Doesn't fit",
+      "chain_caption": "Two kings in one move",
+      "special": "6, 7, 8, jack and ace have special effects."
+    },
+    "six": {
+      "title": "6: cover it",
+      "rule": "Cover a 6 **in the same move**: with its suit, another 6 or a jack. No cover, no 6.",
+      "case_suit": "Same suit",
+      "case_six": "Another 6, then its suit",
+      "case_jack": "Any jack",
+      "case_chain": "Then more of the same rank",
+      "case_bare": "No cover: not allowed"
+    },
+    "seven": {
+      "title": "7: draw 2 and skip",
+      "rule": "Your neighbour on the left **draws 2 and skips**. Each extra 7 gives them 2 more cards and skips one more player.",
+      "loop": "Everyone skipped? You play again."
+    },
+    "eight": {
+      "title": "8: draw 1",
+      "rule": "Your neighbour draws **1 card for every 8** but still plays.",
+      "finish": "Go out on a 7 or an 8, and they still draw."
+    },
+    "ace": {
+      "title": "A: skip a turn",
+      "rule": "Your neighbour **skips a turn** but draws nothing. Each extra ace skips one more player.",
+      "combo": "Everyone skipped? You can keep adding cards **in the same move**.",
+      "combo_title": "One move with 3 players",
+      "combo_caption": "After the 7s and the aces the turn came back to you. The 9 passed it on."
+    },
+    "jack": {
+      "title": "J: name the suit",
+      "rule": "A jack goes on **any card**, and you choose the next suit.",
+      "choose": "You choose the next suit"
+    },
+    "bridge": {
+      "title": "Bridge!",
+      "rule": "Four cards of one rank in a row end the round **at once**, no matter who played them. Everyone counts their cards.",
+      "opening": "The round's opening card counts too, and four 6s need no cover."
+    },
+    "points": {
+      "title": "Counting points",
+      "end": "After each round, add up the cards **left in your hand**.",
+      "jack": "Went out on a jack? **Minus 20 points** for each one.",
+      "example": "Left in hand",
+      "jack_finish": "Last move: two jacks"
+    },
+    "limit": {
+      "title": "The 125 line",
+      "carry": "Points add up from round to round. The table shows **losses**, so fewer is better.",
+      "over": "Over 125",
+      "over_body": "You lose the match.",
+      "exact": "Exactly 125",
+      "exact_body": "Your score drops back to 0.",
+      "below": "Below −125",
+      "below_body": "You win at once, everyone else loses."
+    }
   },
   "account": {
     "title": "Account",
