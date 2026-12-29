@@ -103,7 +103,6 @@ class _SeatLine extends StatelessWidget {
             const SizedBox(width: AppSpacing.xs),
             Flexible(
               child: Wrap(
-                alignment: WrapAlignment.end,
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.xxs,
                 children: [
