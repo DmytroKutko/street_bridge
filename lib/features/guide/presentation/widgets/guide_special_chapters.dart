@@ -19,12 +19,7 @@ class SixChapter extends StatelessWidget {
     return GuideChapter(
       rank: CardRank.six,
       title: 'guide.six.title'.tr(),
-      paragraphs: [
-        'guide.six.rule'.tr(),
-        'guide.six.chain'.tr(),
-        'guide.six.no_cover'.tr(),
-        'guide.six.bridge'.tr(),
-      ],
+      paragraphs: ['guide.six.rule'.tr()],
       figure: GuideFigure(
         children: [
           _CoverCase('6:spades K:spades', 'guide.six.case_suit'.tr()),
@@ -85,11 +80,7 @@ class SevenChapter extends StatelessWidget {
     return GuideChapter(
       rank: CardRank.seven,
       title: 'guide.seven.title'.tr(),
-      paragraphs: [
-        'guide.seven.rule'.tr(),
-        'guide.seven.stack'.tr(),
-        'guide.seven.loop'.tr(),
-      ],
+      paragraphs: ['guide.seven.rule'.tr(), 'guide.seven.loop'.tr()],
       figure: GuideFigure(
         children: [
           SeatCountPicker(
@@ -148,11 +139,7 @@ class AceChapter extends StatelessWidget {
     return GuideChapter(
       rank: CardRank.ace,
       title: 'guide.ace.title'.tr(),
-      paragraphs: [
-        'guide.ace.rule'.tr(),
-        'guide.ace.loop'.tr(),
-        'guide.ace.combo'.tr(),
-      ],
+      paragraphs: ['guide.ace.rule'.tr(), 'guide.ace.combo'.tr()],
       figure: GuideFigure(
         children: [
           SeatCountPicker(
@@ -188,11 +175,7 @@ class JackChapter extends StatelessWidget {
     return GuideChapter(
       rank: CardRank.jack,
       title: 'guide.jack.title'.tr(),
-      paragraphs: [
-        'guide.jack.rule'.tr(),
-        'guide.jack.several'.tr(),
-        'guide.jack.cost'.tr(),
-      ],
+      paragraphs: ['guide.jack.rule'.tr()],
       figure: GuideFigure(
         children: [
           Column(

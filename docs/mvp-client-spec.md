@@ -230,7 +230,7 @@ All Crashlytics calls live behind `CrashReportingService` (`lib/core/crash/`); W
 * Wrapped in `Skeletonizer` while loading; displays clean empty state when no completed matches exist yet.
 
 ### 2.8 Game Rules Screen (`/menu/rules`)
-* **Purpose:** explains the game to a player in one long post (no slides): the match, a turn, all cards at a glance, chapters for `6`, `7`, `8`, `A`, `J`, «Bridge!», counting points and the 125 line. Content follows [`docs/game-rules.md`](game-rules.md); where that document and the rules code differ, the guide describes what the game really does.
+* **Purpose:** explains the game to a player in one short illustrated post (no slides, up to 2 minutes of reading): the match, a turn, chapters for `6`, `7`, `8`, `A`, `J`, «Bridge!», counting points and the 125 line. Content follows [`docs/game-rules.md`](game-rules.md); where that document and the rules code differ, the guide describes what the game really does.
 * **Feature module:** `lib/features/guide/` (`domain/turn_example.dart` + presentation, no BLoC and no backend calls).
 * **Computed examples:** the outcomes shown for `7`, `8` and `A` ("neighbour +4 cards, skips", "plays again") come from `applyTurn` of the rules engine through `playTurnExample`, and card prices from `cardPoints`. Changing a rule changes the guide; `test/features/guide/domain/` checks the claims made in words.
 * **Table size picker:** `2` / `3` / `4` players in the `7` and `A` chapters (shared choice, default `3`) recomputes their examples.
@@ -456,4 +456,4 @@ All user-facing copy lives in `assets/translations/en.json` and `assets/translat
 * `pause.*` (`title`, `waiting_for_player`, `end_game_now`, `host_closed_toast`, `returned_to_lobby_toast`)
 * `match_end.*` (`title`, `winner`, `loser`, `play_again`, `close_table`, `waiting_host_rematch`, `losses_label`)
 * `history.*` (`title`, `empty_state`, `score_over_limit`, `instant_negative_win`, `with_bots`)
-* `guide.*` (`title`, `close`, `hero`, `seats`, one group per chapter: `goal`, `turn`, `overview`, `six`, `seven`, `eight`, `ace`, `jack`, `bridge`, `points`, `limit`); `**words**` are highlighted by `GuideText`
+* `guide.*` (`title`, `close`, `hero`, `seats`, one group per chapter: `goal`, `turn`, `six`, `seven`, `eight`, `ace`, `jack`, `bridge`, `points`, `limit`); `**words**` are highlighted by `GuideText`

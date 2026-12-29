@@ -32,14 +32,14 @@ class GuideMoveCase extends StatelessWidget {
   final int seatCount;
   final String? title;
 
-  /// Replaces the automatic "who plays next" line.
+  /// Explains a longer move under its rows.
   final String? caption;
 
   @override
   Widget build(BuildContext context) {
     final title = this.title;
+    final caption = this.caption;
     final outcomes = playTurnExample(seatCount: seatCount, cards: cards);
-    final next = outcomes.firstWhere((seat) => seat.playsNext).seatIndex;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -50,15 +50,10 @@ class GuideMoveCase extends StatelessWidget {
         GuideCardRow(cards: cards, cardWidth: 60),
         const SizedBox(height: AppSpacing.sm),
         for (final outcome in outcomes) _SeatLine(outcome: outcome),
-        const SizedBox(height: AppSpacing.xs),
-        GuideCaption(
-          caption ??
-              (next == 0
-                  ? 'guide.seats.again_caption'.tr()
-                  : 'guide.seats.next_caption'.tr(
-                      namedArgs: {'player': guideSeatName(next)},
-                    )),
-        ),
+        if (caption != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          GuideCaption(caption),
+        ],
       ],
     );
   }
@@ -95,23 +90,18 @@ class _SeatLine extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  guideSeatName(outcome.seatIndex),
-                  maxLines: 1,
-                  style: AppTypography.gameHud(
-                    fontSize: 14,
-                    color: outcome.isSkipped
-                        ? AppColors.textSecondary
-                        : AppColors.textLight,
-                  ),
+              child: Text(
+                guideSeatName(outcome.seatIndex),
+                style: AppTypography.gameHud(
+                  fontSize: 14,
+                  color: outcome.isSkipped
+                      ? AppColors.textSecondary
+                      : AppColors.textLight,
                 ),
               ),
             ),
+            const SizedBox(width: AppSpacing.xs),
             Flexible(
-              flex: 2,
               child: Wrap(
                 alignment: WrapAlignment.end,
                 spacing: AppSpacing.sm,

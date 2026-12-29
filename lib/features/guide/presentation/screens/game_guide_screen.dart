@@ -44,7 +44,6 @@ class _GameGuideScreenState extends State<GameGuideScreen> {
       const GuideHero(),
       const GoalChapter(),
       const TurnChapter(),
-      const OverviewChapter(),
       const SixChapter(),
       SevenChapter(seatCount: _seatCount, onSeatCountChanged: _setSeatCount),
       const EightChapter(),

@@ -972,7 +972,7 @@ Manual visual check, needed only when the icon files change.
 **Expected Result**
 * Step 1: a pixel-notched frame grows from the middle to full screen and a hand of nine cards fans out; the top bar reads `Game rules`. On A the URL ends with `#/menu/rules`.
 * Step 2: scrolling is smooth, the neon cable lights up along the chapters, cards are put down one by one and none stays missing.
-* Step 3: with 2 players one 7 already reads `Everyone skips, so you play again.`; with 4 players three 7s give the neighbour `+6 cards` and return the turn. The ace chapter shows the same table size.
+* Step 3: with 2 players one 7 already marks the row `You` with `plays again`; with 4 players three 7s give the neighbour `+6 cards` and return the turn. The ace chapter shows the same table size.
 * Step 4: every way returns to the Main Menu; Android back does not close the app.
 * Step 5: nothing overflows or is cut off; from `900 px` the text stands beside the figures.
 * Step 6: all text is Ukrainian (`Правила гри`), without raw keys.

@@ -19,11 +19,7 @@ class BridgeChapter extends StatelessWidget {
     return GuideChapter(
       suit: CardSuit.clubs,
       title: 'guide.bridge.title'.tr(),
-      paragraphs: [
-        'guide.bridge.rule'.tr(),
-        'guide.bridge.opening'.tr(),
-        'guide.bridge.count'.tr(),
-      ],
+      paragraphs: ['guide.bridge.rule'.tr(), 'guide.bridge.opening'.tr()],
       figure: GuideFigure(
         children: [
           Column(
@@ -168,7 +164,7 @@ class LimitChapter extends StatelessWidget {
     return GuideChapter(
       suit: CardSuit.hearts,
       title: 'guide.limit.title'.tr(),
-      paragraphs: ['guide.limit.carry'.tr(), 'guide.limit.losses'.tr()],
+      paragraphs: ['guide.limit.carry'.tr()],
       figure: const GuideFigure(children: [GuideScoreLine()]),
     );
   }
