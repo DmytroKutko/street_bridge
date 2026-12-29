@@ -91,6 +91,7 @@
   "main_menu": {
     "create_table": "Create Table",
     "return_to_table": "Return to Table",
+    "rules": "Game Rules",
     "options": "Options",
     "exit": "Exit",
     "history": "History",
@@ -273,6 +274,122 @@
     "loser_tag": "LOSS",
     "points_short": "{score} pts",
     "with_bots": "With bots"
+  },
+  "guide": {
+    "title": "Game rules",
+    "close": "Close the rules",
+    "hero": {
+      "title": "How to play Street Bridge",
+      "lead": "Get rid of your cards before anyone else. Whatever stays in your hand turns into points, and points lose matches."
+    },
+    "seats": {
+      "you": "You",
+      "neighbour": "Neighbour",
+      "player": "Player {number}",
+      "draws": {
+        "one": "+{count} card",
+        "other": "+{count} cards"
+      },
+      "skips": "skips",
+      "next": "next move",
+      "again": "plays again",
+      "next_caption": "Next to play: {player}.",
+      "again_caption": "Everyone skips, so you play again."
+    },
+    "seat_picker": "Players at the table",
+    "goal": {
+      "title": "The match",
+      "deal": "2 to 4 players share a deck of **36 cards**, from 6 to ace. In each round everyone gets **5 cards**, and one more is turned face up to start the pile.",
+      "opening": "That first card has no effect: a 6 needs no cover, and nobody draws for a 7.",
+      "flow": "Turns go clockwise until someone plays their last card. The cards left in hand are counted as points, and a new round begins. The match ends when a score goes **over 125**.",
+      "lead": "The host leads the first round. After that, whoever ended the previous round goes first.",
+      "table_label": "On the table",
+      "hand_label": "Your 5 cards"
+    },
+    "turn": {
+      "title": "Your turn",
+      "match": "Play a card that matches the top one by **suit** or by **rank**. A **jack** goes on anything.",
+      "chain": "You can add more cards of the **same rank** in the same move. The last one sets the suit for the next player.",
+      "draw": "Nothing fits, or you'd rather wait? **Draw one card.** If it fits, you can play it right away; if not, pass. You can't pass without drawing first.",
+      "reshuffle": "When the deck runs out, the pile is shuffled and becomes the new deck.",
+      "same_rank": "Same rank",
+      "same_suit": "Same suit",
+      "any_jack": "A jack fits anything",
+      "no_match": "Doesn't fit",
+      "chain_caption": "Two kings in one move. The next player needs a spade, a king or a jack."
+    },
+    "overview": {
+      "title": "Cards at a glance",
+      "body": "Five ranks do something special. The other four are quiet, though tens, queens and kings still cost points.",
+      "six": "Must be covered in the same move",
+      "seven": "Neighbour draws 2 and skips",
+      "eight": "Neighbour draws 1 and still plays",
+      "ace": "Neighbour skips, draws nothing",
+      "jack": "Goes on any card, and you name the suit",
+      "quiet": "No effect"
+    },
+    "six": {
+      "title": "6: cover it",
+      "rule": "A 6 can't be the last card of your move. Cover it **in the same move** with the same suit, another 6 or a jack.",
+      "chain": "If you cover it with another 6, that one needs cover too. After the cover you can keep adding cards of its rank.",
+      "no_cover": "No cover in hand? Then the 6 has to wait: draw a card, and if it doesn't help, pass. You can't go out on a bare 6 either.",
+      "bridge": "The only exception is four 6s in a row. That is a Bridge, and the round ends at once.",
+      "case_suit": "Covered by the same suit",
+      "case_six": "Another 6, then a card of its suit",
+      "case_jack": "A jack covers any 6",
+      "case_chain": "Covered, then more of the same rank",
+      "case_bare": "Nothing on top: this move isn't allowed"
+    },
+    "seven": {
+      "title": "7: draw 2 and skip",
+      "rule": "The player to your left takes **2 cards and loses a turn**. A 7 doesn't need cover.",
+      "stack": "Sevens add up. All the cards go to that **same neighbour**, two for every 7, and each 7 skips one more player.",
+      "loop": "You never skip yourself. With as many 7s as opponents, or more, the turn comes back to you."
+    },
+    "eight": {
+      "title": "8: draw 1",
+      "rule": "The player to your left takes **1 card for every 8** and then plays as usual.",
+      "finish": "If you go out on a 7 or an 8, your neighbour still draws, and those cards count as their points."
+    },
+    "ace": {
+      "title": "A: skip a turn",
+      "rule": "The player to your left **loses a turn** but draws nothing. Two aces skip two players, three aces skip three.",
+      "loop": "Just like with 7s, an ace for every opponent brings the turn back to you.",
+      "combo": "When everyone is skipped, you don't have to stop: keep adding any card that fits **in the same move**.",
+      "combo_title": "One move with 3 players",
+      "combo_caption": "Two 7s skip both opponents, so you go on. Two aces skip them again. The 9 passes the turn to your neighbour, who is now 4 cards richer."
+    },
+    "jack": {
+      "title": "J: name the suit",
+      "rule": "A jack goes on **any card**, even on a 6. You choose the suit the next player has to follow.",
+      "several": "Playing several jacks at once? You choose once, for the last one.",
+      "cost": "Don't hold on to it for too long: a jack left in hand costs more than any other card.",
+      "choose": "You choose the next suit"
+    },
+    "bridge": {
+      "title": "Bridge!",
+      "rule": "Four cards of the same rank in a row end the round **immediately**. You can play them alone or together with other players.",
+      "opening": "The face-up card that starts the round counts as well.",
+      "count": "Then everyone counts the cards in hand, including the player who completed the Bridge."
+    },
+    "points": {
+      "title": "Counting points",
+      "end": "A round ends when someone plays their last card, when a Bridge lands, or when there is nothing left to draw or shuffle. Then everyone adds the **cards left in hand** to their score.",
+      "jack": "Going out on a jack pays off: **minus 20 points** for every jack at the end of your last move.",
+      "example": "Left in hand",
+      "jack_finish": "Last move: two jacks"
+    },
+    "limit": {
+      "title": "The 125 line",
+      "carry": "Your score carries over from round to round, and the line decides the match.",
+      "losses": "The table counts **losses**, not wins, so a smaller number is better. After the match the host can start another one.",
+      "over": "Over 125",
+      "over_body": "The match is lost. Everyone over the line gets a loss.",
+      "exact": "Exactly 125",
+      "exact_body": "Lucky: your score drops back to 0.",
+      "below": "Below −125",
+      "below_body": "You win the match at once, and everyone else gets a loss."
+    }
   },
   "account": {
     "title": "Account",

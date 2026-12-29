@@ -13,6 +13,8 @@ import 'package:street_bridge/features/auth/presentation/screens/nickname_screen
 import 'package:street_bridge/features/auth/presentation/screens/splash_screen.dart';
 import 'package:street_bridge/features/game/presentation/bloc/game_bloc.dart';
 import 'package:street_bridge/features/game/presentation/screens/game_table_screen.dart';
+import 'package:street_bridge/features/guide/presentation/screens/game_guide_screen.dart';
+import 'package:street_bridge/features/guide/presentation/widgets/guide_page.dart';
 import 'package:street_bridge/features/history/presentation/bloc/history_bloc.dart';
 import 'package:street_bridge/features/history/presentation/bloc/history_event.dart';
 import 'package:street_bridge/features/history/presentation/screens/match_history_screen.dart';
@@ -79,6 +81,13 @@ GoRouter createAppRouter({
             child: MainMenuScreen(initialToast: initialToast),
           );
         },
+        routes: [
+          GoRoute(
+            path: AppRoutes.rulesSegment,
+            pageBuilder: (context, state) =>
+                GuidePage(key: state.pageKey, child: const GameGuideScreen()),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.tablePattern,

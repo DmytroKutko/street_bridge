@@ -64,6 +64,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 | SMK-39 | Crash reports reach Crashlytics with readable stacks | B (manual) |
 | SMK-40 | GitHub and YouTube buttons in the Web Main Menu | A, B |
 | SMK-41 | Launcher and browser icons show the four neon aces | B, Web (manual) |
+| SMK-42 | Game Rules: open, read, table size, close | A, B |
 
 ---
 
@@ -83,7 +84,7 @@ Step-by-step smoke cases for the playable MVP. Each case is written so a human t
 * Splash navigates to the Main Menu without showing `splash_retry_button`.
 * `menu_guest_pill` shows `Guest_` + 4 digits; A and B have **different** codes (record `codeA`, `codeB`).
 * `menu_online_status` reads `Online`.
-* `menu_create_table_button`, `menu_options_button`, `menu_history_button`, `menu_exit_button` are present; `menu_reconnect_button` and `menu_return_to_table_button` are absent.
+* `menu_create_table_button`, `menu_rules_button`, `menu_options_button`, `menu_history_button`, `menu_exit_button` are present; `menu_reconnect_button` and `menu_return_to_table_button` are absent.
 
 ---
 
@@ -950,3 +951,30 @@ Manual visual check, needed only when the icon files change.
 * Steps 1–2: four neon aces on dark navy; no card is cut by the mask and no lighter or darker square is visible around them.
 * Step 3: the tab shows the four aces, not the Flutter logo.
 * Step 4: the installed icon shows the aces, and the title bar and launch screen are dark navy, not blue.
+
+---
+
+## SMK-42 — Game Rules: open, read, table size, close
+
+**Preconditions**
+* A (Web) and B (Android) are on the Main Menu, not seated, in English.
+
+**Steps**
+1. On both, tap `menu_rules_button` and watch the opening.
+2. On B, scroll `rules_scroll_view` by touch to the end; on A do the same with the mouse wheel, then press `Home`, `PgDn`, `Space` and `End`.
+3. In the chapter `7: draw 2 and skip`, tap `rules_seven_players_2`, then `rules_seven_players_4`, and read the examples; scroll on to the ace chapter and read which `rules_ace_players_<n>` is selected.
+4. Leave and reopen the guide four times: with `rules_close_button`, with `rules_back_to_menu_button` at the end, with Android back on B, and with browser back and `Esc` on A.
+5. On A, repeat step 1 at `1440×900`, `768×1024`, `390×844` and `320×568`, taking screenshots.
+6. Switch to Ukrainian on both and scroll through the guide again.
+7. On B, turn on *Remove animations* in the Android accessibility settings and open the guide.
+8. With the guide open on B, invite B from A (SMK-04 steps).
+
+**Expected Result**
+* Step 1: a pixel-notched frame grows from the middle to full screen and a hand of nine cards fans out; the top bar reads `Game rules`. On A the URL ends with `#/menu/rules`.
+* Step 2: scrolling is smooth, the neon cable lights up along the chapters, cards are put down one by one and none stays missing.
+* Step 3: with 2 players one 7 already reads `Everyone skips, so you play again.`; with 4 players three 7s give the neighbour `+6 cards` and return the turn. The ace chapter shows the same table size.
+* Step 4: every way returns to the Main Menu; Android back does not close the app.
+* Step 5: nothing overflows or is cut off; from `900 px` the text stands beside the figures.
+* Step 6: all text is Ukrainian (`Правила гри`), without raw keys.
+* Step 7: the guide appears at once, with all cards in place.
+* Step 8: B returns to the Main Menu and sees the invite modal.

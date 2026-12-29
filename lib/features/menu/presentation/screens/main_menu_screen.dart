@@ -53,6 +53,17 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     }
   }
 
+  /// Stops the backdrop while an opaque route (the rules) covers the menu.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (TickerMode.valuesOf(context).enabled) {
+      _backdropGame.resumeEngine();
+    } else {
+      _backdropGame.pauseEngine();
+    }
+  }
+
   String _resolveToast(String raw) => switch (raw) {
     'invite.cancelled' ||
     'invite.expired' ||
@@ -120,6 +131,18 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
               _showSnackBar(context, _resolveFailure(failure), isError: true);
             }
             context.read<MenuBloc>().add(const MenuToastConsumed());
+          },
+        ),
+        BlocListener<MenuBloc, MenuState>(
+          listenWhen: (previous, current) =>
+              previous.incomingInvite == null && current.incomingInvite != null,
+          listener: (context, _) {
+            // The invite modal lives in the menu and expires, so a player
+            // reading the rules is brought back to answer it.
+            final router = GoRouter.of(context);
+            if (router.state.matchedLocation == AppRoutes.rules) {
+              router.go(AppRoutes.menu);
+            }
           },
         ),
         BlocListener<MenuBloc, MenuState>(
