@@ -71,10 +71,11 @@ abstract final class AppTypography {
 
   static TextStyle body({
     double fontSize = 15,
+    FontWeight fontWeight = FontWeight.w400,
     Color color = AppColors.textSecondary,
   }) => GoogleFonts.roboto(
     fontSize: fontSize,
-    fontWeight: FontWeight.w400,
+    fontWeight: fontWeight,
     color: color,
     height: 1.35,
   );

@@ -81,7 +81,7 @@ Before asking the user to test on a device or open a PR, verify all applicable c
 
 For any UI, navigation, Flame, state, or full-stack runtime change:
 
-1. **Choose Target(s):** Based on what changed, the Orchestrator selects the most relevant target form factor(s) — Android **Phone AVD**, Android **Tablet AVD**, **Web (Chrome)**, or **Linux desktop** (see `skills/personal/my-emulator.md`).
+1. **Choose Target(s):** Based on what changed, the Orchestrator selects the most relevant target form factor(s) — Android **Phone AVD**, Android **Tablet AVD**, **Web (Chrome)**, or **Linux desktop** (see `skills/personal/my-emulator.md`). For UI and layout checks the browser at phone, tablet and desktop viewport sizes is enough; an emulator is optional.
 2. **Ask User to Launch:** Summarize what was built and verified, state the chosen target(s), and ask whether to launch the `--profile` build now.
 3. **Launch via `worker-lite` (on confirmation):**
    * Boot the selected emulator / prepare the target device (and start local Supabase via `./scripts/supabase-dev-up.sh` if backend integration is involved).

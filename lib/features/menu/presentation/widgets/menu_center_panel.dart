@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:street_bridge/core/responsive/responsive_layout.dart';
+import 'package:street_bridge/core/router/app_routes.dart';
 import 'package:street_bridge/core/theme/app_colors.dart';
 import 'package:street_bridge/core/theme/app_spacing.dart';
 import 'package:street_bridge/core/widgets/pixel_button.dart';
@@ -14,7 +16,7 @@ import 'package:street_bridge/features/menu/presentation/widgets/menu_reconnect_
 import 'package:street_bridge/gen/assets.gen.dart';
 
 /// Center Main Menu column containing the neon Street Bridge logo, optional
-/// paused-match reconnect strip, and the 2-button Midnight Club panel.
+/// paused-match reconnect strip, and the 3-button Midnight Club panel.
 class MenuCenterPanel extends StatelessWidget {
   const MenuCenterPanel({required this.formFactor, super.key});
 
@@ -179,6 +181,17 @@ class _PrimaryMenuButtonsPanel extends StatelessWidget {
                         )
                       : null,
                 ),
+              const SizedBox(height: AppSpacing.md),
+              PixelButton(
+                semanticsId: 'menu_rules_button',
+                label: 'main_menu.rules'.tr(),
+                expand: true,
+                height: buttonHeight,
+                fontSize: buttonFontSize,
+                onPressed: slice.isBusy
+                    ? null
+                    : () => context.go(AppRoutes.rules),
+              ),
               const SizedBox(height: AppSpacing.md),
               PixelButton(
                 semanticsId: 'menu_options_button',

@@ -21,6 +21,12 @@ export PATH="$HOME/.local/opt/flutter/bin:$HOME/Android/Sdk/platform-tools:$HOME
 | **Web (Chrome)** | `chrome` | `> 1024 px` (`1440 × 900` wide desktop) | Desktop responsive layout, mouse hover/click input, Web CORS & `!kIsWeb` safety checks (also fallback for tablet viewport sizing) |
 | **Linux Desktop** | `linux` | Wide desktop native window | Fast local native desktop sanity checks when applicable |
 
+### The Browser Is Enough
+
+For UI and layout QA, a Web build in the browser with the viewport switched to phone, tablet and desktop sizes (DevTools device mode, e.g. `390 × 844`, `834 × 1194`, `1440 × 900`) is sufficient. An Android emulator is optional: do not block on one that hangs or fails to boot, continue in the browser and state in the report that Android was not checked.
+
+Use an emulator when the change depends on Android itself (native plugins, permissions, biometrics, signing/R8, app lifecycle) or when the user asks for it.
+
 ---
 
 ## 2. Discovering & Starting Emulators (`flutter emulators` / `android` CLI / `adb`)

@@ -32,6 +32,7 @@ final class ScreenViewTracker {
 String? screenNameForRoute(String? pattern) => switch (pattern) {
   AppRoutes.splash => 'splash',
   AppRoutes.menu => 'main_menu',
+  AppRoutes.rules => 'game_rules',
   AppRoutes.tablePattern => 'game_table',
   AppRoutes.history => 'match_history',
   AppRoutes.account => 'account',
